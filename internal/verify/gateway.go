@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/pkg/types"
 )
 
@@ -21,21 +22,21 @@ type Gateway struct {
 	EvidenceDir string
 	// Handoff is the phase-gate handoff packet with acceptance criteria for
 	// coverage gap detection (Check 7). When nil, the check is skipped.
-	Handoff *Handoff
-}
-
-// Handoff represents a phase-gate handoff packet containing acceptance criteria
-// that must be covered by task intents or completion checks.
-type Handoff struct {
-	AcceptanceCriteria []string `json:"acceptance_criteria"`
+	Handoff *core.SpecHandoffPacket
 }
 
 // RunChecks executes all 10 gate checks and returns an aggregate GateReport.
 // Each check is now implemented as an exported function in binary_checks.go.
-func (g *Gateway) RunChecks(dag *types.TaskDAG) *types.GateReport {
+func (g *Gateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
 	root := g.RootDir
 	if root == "" {
 		root, _ = os.Getwd()
+	}
+
+	// Use parameter handoff if provided, otherwise fall back to Gateway's stored handoff.
+	hf := handoff
+	if hf == nil {
+		hf = g.Handoff
 	}
 
 	checks := []types.HardBlock{
@@ -45,7 +46,7 @@ func (g *Gateway) RunChecks(dag *types.TaskDAG) *types.GateReport {
 		CheckLogIntegrity(root),
 		CheckStateReplay(root),
 		CheckEvidenceMissing(root, g.EvidenceDir),
-		CheckCoverage(dag, g.Handoff),
+		CheckCoverage(dag, hf),
 		CheckTraceability(dag),
 		CheckBuildFailure(root),
 		CheckHumanDecisionRequired(root),
@@ -60,6 +61,11 @@ func (g *Gateway) RunChecks(dag *types.TaskDAG) *types.GateReport {
 		})
 	}
 	drifts = append(drifts, generateAdvisoryFlags(dag, root)...)
+
+	// Wire multi-dimensional drift detection.
+	if driftReport := DetectAllDrift(hf, dag, root); driftReport != nil {
+		drifts = append(drifts, DriftToAdvisoryFlags(driftReport)...)
+	}
 
 	return AggregateResults(checks, drifts)
 }
@@ -77,10 +83,8 @@ func generateAdvisoryFlags(dag *types.TaskDAG, root string) []types.AdvisoryFlag
 		checkSuspiciousComplexity(root),
 		checkSecurityConcern(root),
 		checkPerformanceRisk(root),
-		{Name: "UX Concern", Severity: "low", Description: "Stub check — no UX review automated"},
 		checkMaintainability(root),
-		{Name: "Business Logic Ambiguity", Severity: "low", Description: "Stub check — no business logic ambiguity detection automated"},
-		{Name: "Product Direction", Severity: "low", Description: "Stub check — product direction alignment not automated"},
+		{Name: "Independent Review Skipped", Severity: "medium", Description: "No external independent review has been performed"},
 	}
 	return flags
 }
@@ -299,30 +303,3 @@ func checkMaintainability(root string) types.AdvisoryFlag {
 }
 
 // --- Aggregate gate helpers ---------------------------------------------------
-
-// SpecReadinessGate returns a GateReport with all 10 spec-readiness checks set to
-// NOT_VERIFIED. Placeholder until the SpecEngine wires real validation.
-func SpecReadinessGate() *types.GateReport {
-	return notVerifiedReport("Spec Check")
-}
-
-// PlanReadinessGate returns a GateReport with all 10 plan-readiness checks set to
-// NOT_VERIFIED. Placeholder until the PlanEngine wires real validation.
-func PlanReadinessGate() *types.GateReport {
-	return notVerifiedReport("Plan Check")
-}
-
-func notVerifiedReport(prefix string) *types.GateReport {
-	blocks := make([]types.HardBlock, 10)
-	for i := range blocks {
-		blocks[i] = types.HardBlock{
-			Name:   fmt.Sprintf("%s %d", prefix, i+1),
-			Passed: false,
-			Evidence: "NOT_VERIFIED",
-		}
-	}
-	return &types.GateReport{
-		Result:     types.GateNOTVERIFIED,
-		HardBlocks: blocks,
-	}
-}

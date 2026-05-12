@@ -3,26 +3,132 @@ package confirm
 import (
 	"fmt"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/autoforge/autoforge/pkg/types"
 )
 
 // Surface satisfies the core.ConfirmationSurface interface.
-// It is a minimal wrapper that delegates to the standalone RenderCard function.
-// RenderCard is pure — no side effects, no event logging.
-type Surface struct{}
+// It enforces single-card lifecycle: CREATED→PRESENTED→PENDING→RESOLVED/EXPIRED.
+type Surface struct {
+	mu          sync.Mutex
+	pendingCard *types.DecisionCard
+	Tracker     *QualityTracker
+}
 
-// RenderCard satisfies core.ConfirmationSurface by delegating to the standalone function.
-func (Surface) RenderCard(report *types.GateReport, currentState types.State) *types.DecisionCard {
+// RenderCard satisfies core.ConfirmationSurface by delegating to the standalone function
+// and enforcing single-card semantics.
+func (s *Surface) RenderCard(report *types.GateReport, currentState types.State) *types.DecisionCard {
 	if report == nil {
 		return nil
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// Single-card enforcement: only one card PENDING at a time.
+	if s.pendingCard != nil && s.pendingCard.Status == types.CardPENDING {
+		return nil // caller must check for nil — means "card already pending"
+	}
+
 	card := RenderCard(*report, currentState)
+	card.Status = types.CardCREATED
+	card.CreatedAt = time.Now()
+	s.pendingCard = &card
+
+	if s.Tracker != nil {
+		s.Tracker.RecordDecision(DecisionRecord{
+			CardID:  card.ID,
+			Status:  "CREATED",
+			Latency: 0,
+		})
+	}
+
 	return &card
 }
 
+// PresentCard transitions a CREATED card to PRESENTED and sets the expiry.
+func (s *Surface) PresentCard(cardID string, timeout time.Duration) (*types.DecisionCard, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pendingCard == nil || s.pendingCard.ID != cardID {
+		return nil, fmt.Errorf("card %q not found", cardID)
+	}
+	if s.pendingCard.Status != types.CardCREATED {
+		return nil, fmt.Errorf("card %q is %s, expected CREATED", cardID, s.pendingCard.Status)
+	}
+
+	s.pendingCard.Status = types.CardPRESENTED
+	s.pendingCard.ExpiresAt = time.Now().Add(timeout)
+	return s.pendingCard, nil
+}
+
+// ActivateCard transitions a PRESENTED card to PENDING (awaiting human response).
+func (s *Surface) ActivateCard(cardID string) (*types.DecisionCard, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pendingCard == nil || s.pendingCard.ID != cardID {
+		return nil, fmt.Errorf("card %q not found", cardID)
+	}
+	if s.pendingCard.Status != types.CardPRESENTED {
+		return nil, fmt.Errorf("card %q is %s, expected PRESENTED", cardID, s.pendingCard.Status)
+	}
+
+	s.pendingCard.Status = types.CardPENDING
+	return s.pendingCard, nil
+}
+
+// ResolveCard resolves a PENDING card with the given outcome.
+func (s *Surface) ResolveCard(cardID string, outcome types.ResolutionOutcome) (*types.DecisionCard, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pendingCard == nil || s.pendingCard.ID != cardID {
+		return nil, fmt.Errorf("card %q not found", cardID)
+	}
+	if s.pendingCard.Status != types.CardPENDING {
+		return nil, fmt.Errorf("card %q is %s, expected PENDING", cardID, s.pendingCard.Status)
+	}
+
+	s.pendingCard.Status = types.CardRESOLVED
+	s.pendingCard.Resolution = outcome
+	return s.pendingCard, nil
+}
+
+// CheckExpiry checks if the pending card has expired and transitions it.
+// Returns true if the card was expired (caller should transition machine to BLOCKED).
+func (s *Surface) CheckExpiry() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pendingCard == nil {
+		return false
+	}
+	if s.pendingCard.Status != types.CardPENDING {
+		return false
+	}
+	if time.Now().Before(s.pendingCard.ExpiresAt) {
+		return false
+	}
+
+	s.pendingCard.Status = types.CardEXPIRED
+	return true
+}
+
+// PendingCard returns the current pending card, or nil.
+func (s *Surface) PendingCard() *types.DecisionCard {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pendingCard == nil {
+		return nil
+	}
+	cp := *s.pendingCard
+	return &cp
+}
+
 // RenderCard creates a 5-line DecisionCard from a GateReport and the current state.
-// The from_state is the current State and to_state is derived from the GateResult.
 // Pure function — no side effects, no event logging.
 func RenderCard(report types.GateReport, currentState types.State) types.DecisionCard {
 	passed := 0
@@ -35,20 +141,12 @@ func RenderCard(report types.GateReport, currentState types.State) types.Decisio
 
 	toState := deriveToState(report.Result, currentState)
 
-	// Line 1: Gate transition summary
 	gateStr := fmt.Sprintf("Gate: %s → %s | %s | %d/%d checks passed",
 		currentState, toState, report.Result, passed, total)
 
-	// Line 2: Changed summary
 	changedStr := formatChanged(report)
-
-	// Line 3: Needs review — yellow/red items only
 	needsReviewStr := formatNeedsReview(report)
-
-	// Line 4: Risk assessment
 	riskStr := formatRisk(report)
-
-	// Line 5: Decision
 	decisionStr := formatDecision(report)
 
 	return types.DecisionCard{

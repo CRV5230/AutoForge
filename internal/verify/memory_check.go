@@ -71,7 +71,12 @@ func CheckEventLogReplay(root string) types.HardBlock {
 				To string `json:"to"`
 			}
 			if err := json.Unmarshal(e.Payload, &v); err == nil && v.To != "" {
-				lastState = parseStateFromName(v.To)
+				for s := types.State(0); s <= types.StateABORTED; s++ {
+					if s.String() == v.To {
+						lastState = s
+						break
+					}
+				}
 			}
 		}
 	}
@@ -82,27 +87,6 @@ func CheckEventLogReplay(root string) types.HardBlock {
 		Passed:   true,
 		Evidence: fmt.Sprintf("VERIFIED (replayed %d event(s), final state: %s)", len(entries), lastState.String()),
 	}
-}
-
-// parseStateFromName maps state name strings to State enum values.
-func parseStateFromName(name string) types.State {
-	stateMap := map[string]types.State{
-		"IDLE":                   types.StateIDLE,
-		"RUNNING":                types.StateRUNNING,
-		"FAILED_CLASSIFIED":      types.StateFAILED_CLASSIFIED,
-		"RETRYING":               types.StateRETRYING,
-		"FIX_TASK_CREATED":       types.StateFIX_TASK_CREATED,
-		"REPLAN_REQUIRED":        types.StateREPLAN_REQUIRED,
-		"SPEC_REVISION_REQUIRED": types.StateSPEC_REVISION_REQUIRED,
-		"HUMAN_REQUIRED":         types.StateHUMAN_REQUIRED,
-		"BLOCKED":                types.StateBLOCKED,
-		"RECOVERED":              types.StateRECOVERED,
-		"ABORTED":                types.StateABORTED,
-	}
-	if s, ok := stateMap[name]; ok {
-		return s
-	}
-	return types.StateIDLE
 }
 
 // CheckProjectionConsistency verifies that the state projection file matches

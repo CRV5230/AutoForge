@@ -12,8 +12,38 @@ import (
 
 	"github.com/autoforge/autoforge/internal/cli"
 	"github.com/autoforge/autoforge/internal/core"
+	"github.com/autoforge/autoforge/internal/spec"
 	"github.com/autoforge/autoforge/pkg/types"
 )
+
+// mockPlanEngine implements core.PlanEngine for tests.
+type mockPlanEngine struct{}
+
+func (m *mockPlanEngine) BuildDAG(spec *core.SpecHandoffPacket) (*types.TaskDAG, error) {
+	return &types.TaskDAG{
+		Tasks: []types.Task{
+			{ID: "T1", Intent: "test task", Status: types.TaskPending},
+		},
+	}, nil
+}
+func (m *mockPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport { return &types.GateReport{} }
+func (m *mockPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
+	return []types.Task{{ID: "T1", Intent: "test task", Status: types.TaskPending}}, nil
+}
+
+// mockVerifyGateway implements core.VerificationGateway for tests.
+type mockVerifyGateway struct{}
+
+func (m *mockVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
+
+// mockConfirmSurface implements core.ConfirmationSurface for tests.
+type mockConfirmSurface struct{}
+
+func (m *mockConfirmSurface) RenderCard(report *types.GateReport, currentState types.State) *types.DecisionCard {
+	return &types.DecisionCard{ID: "card-1", Status: types.CardCREATED}
+}
 
 func TestVersionCommand(t *testing.T) {
 	cmd := cli.NewVersionCmd("0.1.0-test")
@@ -29,7 +59,7 @@ func TestVersionCommand(t *testing.T) {
 
 func TestStatusCommand(t *testing.T) {
 	m := core.NewMachine(nil)
-	cmd := cli.NewStatusCmd(m)
+	cmd := cli.NewStatusCmd(&cli.Runtime{Machine: m})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -112,7 +142,7 @@ func TestInitIdempotent(t *testing.T) {
 
 func TestCommandsRegistered(t *testing.T) {
 	m := core.NewMachine(nil)
-	rootCmd := cli.NewRootCmd(m, nil, nil, nil, nil, nil, "0.1.0")
+	rootCmd := cli.NewRootCmd(&cli.Runtime{Machine: m, Version: "0.1.0"})
 
 	names := make(map[string]bool)
 	for _, cmd := range rootCmd.Commands() {
@@ -127,7 +157,7 @@ func TestCommandsRegistered(t *testing.T) {
 
 func TestGateCommand(t *testing.T) {
 	m := core.NewMachine(nil)
-	cmd := cli.NewGateCmd(m)
+	cmd := cli.NewGateCmd(&cli.Runtime{Machine: m})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -317,7 +347,8 @@ func TestMemoryCheckInvalidJSON(t *testing.T) {
 }
 
 func TestInterviewCommand(t *testing.T) {
-	cmd := cli.NewInterviewCmd()
+	engine := spec.NewInterviewEngine()
+	cmd := cli.NewInterviewCmd(&cli.Runtime{SpecEngine: engine})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -329,7 +360,7 @@ func TestInterviewCommand(t *testing.T) {
 }
 
 func TestPlanCommand(t *testing.T) {
-	cmd := cli.NewPlanCmd()
+	cmd := cli.NewPlanCmd(&cli.Runtime{SpecEngine: spec.NewInterviewEngine(), PlanEngine: &mockPlanEngine{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -342,31 +373,34 @@ func TestPlanCommand(t *testing.T) {
 
 func TestRunCommand(t *testing.T) {
 	m := core.NewMachine(nil)
-	cmd := cli.NewRunCmd(m)
+	cmd := cli.NewRunCmd(&cli.Runtime{Machine: m, PlanEngine: &mockPlanEngine{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
 
 	out := buf.String()
-	if !strings.Contains(out, "State machine started: RUNNING") {
-		t.Errorf("output = %q, want containing 'State machine started: RUNNING'", out)
+	if !strings.Contains(out, "Dispatching task") {
+		t.Errorf("output = %q, want containing 'Dispatching task'", out)
 	}
 }
 
 func TestMcpCommand(t *testing.T) {
-	cmd := cli.NewMCPCmd()
+	m := core.NewMachine(nil)
+	cmd := cli.NewMCPCmd(&cli.Runtime{Machine: m, SpecEngine: spec.NewInterviewEngine(), PlanEngine: &mockPlanEngine{}, VerifyGateway: &mockVerifyGateway{}, ConfirmSurface: &mockConfirmSurface{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	// Verify command is wired and has --help output.
+	cmd.SetArgs([]string{"--help"})
+	cmd.Execute()
 
 	out := buf.String()
-	if !strings.Contains(out, "MCP server: not yet implemented") {
-		t.Errorf("output = %q, want containing 'MCP server: not yet implemented'", out)
+	if !strings.Contains(out, "JSON-RPC") {
+		t.Errorf("output = %q, want containing 'JSON-RPC'", out)
 	}
 }
 
 func TestVerifyCommand(t *testing.T) {
-	cmd := cli.NewVerifyCmd()
+	cmd := cli.NewVerifyCmd(&cli.Runtime{VerifyGateway: &mockVerifyGateway{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)

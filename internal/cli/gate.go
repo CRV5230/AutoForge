@@ -4,13 +4,12 @@ import (
 	"os"
 
 	"github.com/autoforge/autoforge/internal/confirm"
-	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/verify"
 	"github.com/spf13/cobra"
 )
 
 // NewGateCmd creates the "autoforge gate" cobra command.
-func NewGateCmd(machine *core.Machine) *cobra.Command {
+func NewGateCmd(rt *Runtime) *cobra.Command {
 	return &cobra.Command{
 		Use:   "gate",
 		Short: "Evaluate and display a gate summary",
@@ -22,8 +21,8 @@ func NewGateCmd(machine *core.Machine) *cobra.Command {
 				return
 			}
 			g := &verify.Gateway{RootDir: dir}
-			report := g.RunChecks(nil)
-			card := confirm.RenderCard(*report, machine.CurrentState())
+			report := g.RunChecks(nil, nil)
+			card := confirm.RenderCard(*report, rt.Machine.CurrentState())
 			cmd.Println(card.Gate)
 			cmd.Println(card.Changed)
 			cmd.Println(card.NeedsReview)

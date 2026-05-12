@@ -1,18 +1,16 @@
 package cli
 
 import (
-	"github.com/autoforge/autoforge/internal/verify"
 	"github.com/spf13/cobra"
 )
 
 // NewVerifyCmd creates the "autoforge verify" cobra command.
-func NewVerifyCmd() *cobra.Command {
+func NewVerifyCmd(rt *Runtime) *cobra.Command {
 	return &cobra.Command{
 		Use:   "verify",
 		Short: "Run gate verification checks",
 		Run: func(cmd *cobra.Command, args []string) {
-			g := &verify.Gateway{}
-			report := g.RunChecks(nil)
+			report := rt.VerifyGateway.RunChecks(nil, nil)
 			cmd.Printf("Gate: %s\n", report.Result)
 			cmd.Println("Checks:")
 			for _, hb := range report.HardBlocks {

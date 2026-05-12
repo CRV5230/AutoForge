@@ -2,9 +2,13 @@ package mcp
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"github.com/autoforge/autoforge/internal/confirm"
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/verify"
 	"github.com/autoforge/autoforge/pkg/types"
@@ -19,6 +23,7 @@ type Handler struct {
 	PlanEngine     core.PlanEngine
 	VerifyGateway  core.VerificationGateway
 	ConfirmSurface core.ConfirmationSurface
+	DAG            *types.TaskDAG
 }
 
 // NewHandler creates a new Handler with the given dependencies.
@@ -82,6 +87,20 @@ func (h *Handler) handleTaskDispatch(raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("task_id is required")
 	}
 
+	if h.Machine.CurrentState() != types.StateRUNNING {
+		return nil, fmt.Errorf("machine not running (current state: %s)", h.Machine.CurrentState())
+	}
+
+	if h.EventLog != nil {
+		id, _ := generateEventID()
+		payload, _ := json.Marshal(map[string]string{"task_id": p.TaskID})
+		h.EventLog.Append(types.EventLogEntry{
+			EventID:   id,
+			EventType: types.EventTaskDispatched,
+			Payload:   payload,
+		})
+	}
+
 	return map[string]any{
 		"task_id": p.TaskID,
 		"status":  "dispatched",
@@ -108,12 +127,26 @@ func (h *Handler) handleTaskComplete(raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("evidence is required")
 	}
 
-	return map[string]any{
-		"task_id":  p.TaskID,
-		"status":   "completed",
-		"evidence": p.Evidence,
-		"message":  fmt.Sprintf("Task %q marked as completed", p.TaskID),
-	}, nil
+	result, err := h.Machine.CompleteTaskAndAdvance(p.TaskID, json.RawMessage(p.Evidence), h.DAG)
+	if err != nil {
+		return nil, fmt.Errorf("complete task: %w", err)
+	}
+
+	response := map[string]any{
+		"task_id":    p.TaskID,
+		"new_state":  result.NewState.String(),
+		"next_action": string(result.NextAction),
+	}
+	if result.NextTask != nil {
+		response["next_task"] = result.NextTask.ID
+	}
+	if result.FailureClass != nil {
+		response["failure_class"] = result.FailureClass.String()
+	}
+	if result.RecoveryStrategy != nil {
+		response["recovery_action"] = result.RecoveryStrategy.Action
+	}
+	return response, nil
 }
 
 // handleStatus returns the current state machine status.
@@ -139,8 +172,12 @@ func (h *Handler) handleVerifyRun(raw json.RawMessage) (any, error) {
 		}
 	}
 
-	g := &verify.Gateway{}
-	report := g.RunChecks(nil)
+	var report *types.GateReport
+	if h.VerifyGateway != nil {
+		report = h.VerifyGateway.RunChecks(nil, h.DAG)
+	} else {
+		report = (&verify.Gateway{}).RunChecks(nil, nil)
+	}
 
 	// Convert report to a map for the MCP response.
 	hardBlocks := make([]map[string]any, 0, len(report.HardBlocks))
@@ -167,9 +204,6 @@ func (h *Handler) handleVerifyRun(raw json.RawMessage) (any, error) {
 		"advisory_flags": advisoryFlags,
 		"drift_detected": report.DriftDetected,
 	}
-
-	_ = h.VerifyGateway // Future: use injected gateway
-	_ = p
 
 	return result, nil
 }
@@ -253,10 +287,6 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("decision is required")
 	}
 
-	decisionCard := types.DecisionCard{
-		ID: p.CardID,
-	}
-
 	var resolution types.ResolutionOutcome
 	switch p.Decision {
 	case "approve":
@@ -269,14 +299,50 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("invalid decision %q: must be one of: approve, revise, block", p.Decision)
 	}
 
-	decisionCard.Resolution = resolution
+	recordedAt := time.Now()
 
-	_ = h.ConfirmSurface // Future: delegate to injected confirmation surface
+	// Log the decision event.
+	if h.EventLog != nil {
+		id, _ := generateEventID()
+		payload, _ := json.Marshal(map[string]string{
+			"card_id":  p.CardID,
+			"outcome":  p.Decision,
+			"feedback": p.Feedback,
+		})
+		h.EventLog.Append(types.EventLogEntry{
+			EventID:   id,
+			EventType: types.EventDecisionResponded,
+			Payload:   payload,
+		})
+	}
+
+	// Record decision in quality tracker if the surface has one.
+	if s, ok := h.ConfirmSurface.(*confirm.Surface); ok && s.Tracker != nil {
+		latency := recordedAt.Sub(s.PendingCard().CreatedAt)
+		confirm.RecordDecisionOnResolve(s, p.CardID, p.Decision, latency)
+	}
+
+	// Drive the machine based on the decision outcome.
+	switch resolution {
+	case types.ResolutionAPPROVED:
+		if err := h.Machine.Transition(types.StateRUNNING, "human_approved"); err != nil {
+			return nil, fmt.Errorf("transition to RUNNING: %w", err)
+		}
+	case types.ResolutionBLOCKED:
+		if err := h.Machine.Transition(types.StateBLOCKED, "human_blocked"); err != nil {
+			return nil, fmt.Errorf("transition to BLOCKED: %w", err)
+		}
+	case types.ResolutionREVISED:
+		if err := h.Machine.Transition(types.StateRUNNING, "human_approved"); err != nil {
+			return nil, fmt.Errorf("transition to RUNNING: %w", err)
+		}
+	}
 
 	response := map[string]any{
 		"card_id":   p.CardID,
 		"decision":  p.Decision,
 		"resolution": resolution.String(),
+		"new_state":  h.Machine.CurrentState().String(),
 		"message":   fmt.Sprintf("Decision card %q resolved as %s", p.CardID, p.Decision),
 	}
 
@@ -285,4 +351,13 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 	}
 
 	return response, nil
+}
+
+// generateEventID returns a hex-encoded random 64-bit event identifier.
+func generateEventID() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }

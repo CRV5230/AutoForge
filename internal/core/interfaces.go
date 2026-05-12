@@ -15,6 +15,9 @@ type SpecEngine interface {
 	RunInterview() (*SpecHandoffPacket, error)
 	ReadinessGate(spec *SpecHandoffPacket) *types.GateReport
 	HandoffPacket() (*SpecHandoffPacket, error)
+	Ask(question, answer string) bool
+	RoundCount() int
+	Convergence() bool
 }
 
 // SpecHandoffPacket is the compact spec snapshot passed to the Plan Engine.
@@ -45,7 +48,7 @@ type PlanEngine interface {
 
 // VerificationGateway is the phase-gate verification interface.
 type VerificationGateway interface {
-	RunChecks(dag *types.TaskDAG) *types.GateReport
+	RunChecks(handoff *SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport
 }
 
 // ConfirmationSurface is the human decision card rendering interface.

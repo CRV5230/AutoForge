@@ -9,6 +9,7 @@ import (
 
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/mcp"
+	"github.com/autoforge/autoforge/pkg/types"
 )
 
 // TestMCP_HandlerDispatchesAllTools verifies the MCP Handler can dispatch all 6 tools.
@@ -60,6 +61,15 @@ func TestMCP_HandlerDispatchesAllTools(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// decision.respond requires HUMAN_REQUIRED state.
+			if tt.tool == "autoforge.decision.respond" {
+				if err := machine.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); err != nil {
+					t.Fatalf("pre-condition FAILED_CLASSIFIED failed: %v", err)
+				}
+				if err := machine.Transition(types.StateHUMAN_REQUIRED, "class_7_8"); err != nil {
+					t.Fatalf("pre-condition HUMAN_REQUIRED failed: %v", err)
+				}
+			}
 			result, err := handler.Dispatch(context.Background(), tt.tool, json.RawMessage(tt.params))
 			if err != nil {
 				t.Fatalf("Dispatch %q failed: %v", tt.tool, err)
@@ -246,6 +256,8 @@ func TestMCP_DecisionRespondHandlesAllDecisions(t *testing.T) {
 	machine := core.NewMachine(logger)
 	handler := &mcp.Handler{Machine: machine}
 
+	machine.Start()
+
 	decisions := []string{"approve", "revise", "block"}
 	expectedResolutions := map[string]string{
 		"approve": "APPROVED",
@@ -255,6 +267,14 @@ func TestMCP_DecisionRespondHandlesAllDecisions(t *testing.T) {
 
 	for _, dec := range decisions {
 		t.Run(dec, func(t *testing.T) {
+			// Set up HUMAN_REQUIRED pre-condition for decision.respond.
+			if err := machine.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); err != nil {
+				t.Fatalf("pre-condition FAILED_CLASSIFIED failed: %v", err)
+			}
+			if err := machine.Transition(types.StateHUMAN_REQUIRED, "class_7_8"); err != nil {
+				t.Fatalf("pre-condition HUMAN_REQUIRED failed: %v", err)
+			}
+
 			params := `{"card_id":"card-` + dec + `","decision":"` + dec + `"}`
 			result, err := handler.Dispatch(context.Background(), "autoforge.decision.respond", json.RawMessage(params))
 			if err != nil {
@@ -279,6 +299,14 @@ func TestMCP_DecisionRespondWithFeedback(t *testing.T) {
 	logger := &inMemLogger{}
 	machine := core.NewMachine(logger)
 	handler := &mcp.Handler{Machine: machine}
+
+	machine.Start()
+	if err := machine.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); err != nil {
+		t.Fatalf("pre-condition FAILED_CLASSIFIED failed: %v", err)
+	}
+	if err := machine.Transition(types.StateHUMAN_REQUIRED, "class_7_8"); err != nil {
+		t.Fatalf("pre-condition HUMAN_REQUIRED failed: %v", err)
+	}
 
 	params := `{"card_id":"card-1","decision":"revise","feedback":"Need better test coverage"}`
 	result, err := handler.Dispatch(context.Background(), "autoforge.decision.respond", json.RawMessage(params))

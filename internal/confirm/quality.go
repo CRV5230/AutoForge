@@ -2,6 +2,7 @@ package confirm
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,8 +23,9 @@ type QualityMetrics struct {
 // DecisionRecord is a single observed decision for quality tracking.
 type DecisionRecord struct {
 	CardID           string
-	RiskClass        string // "low", "medium", "high"
-	Outcome          string // "approved", "revised", "blocked"
+	Status           string        // "CREATED", "APPROVED", "REVISED", "BLOCKED"
+	RiskClass        string        // "low", "medium", "high"
+	Outcome          string        // "approved", "revised", "blocked"
 	Latency          time.Duration
 	ExpandedEvidence bool
 	HadRegret        bool
@@ -51,6 +53,28 @@ func (qt *QualityTracker) RecordDecision(record DecisionRecord) {
 	defer qt.mu.Unlock()
 	qt.decisions = append(qt.decisions, record)
 }
+
+// TotalDecisions returns the number of recorded decisions.
+func (qt *QualityTracker) TotalDecisions() int {
+	qt.mu.Lock()
+	defer qt.mu.Unlock()
+	return len(qt.decisions)
+}
+
+// RecordDecisionOnResolve records a resolution outcome with latency, if the
+// surface has a tracker. Nil-safe.
+func RecordDecisionOnResolve(s *Surface, cardID, outcome string, latency time.Duration) {
+	if s == nil || s.Tracker == nil {
+		return
+	}
+	s.Tracker.RecordDecision(DecisionRecord{
+		CardID:  cardID,
+		Status:  strings.ToUpper(outcome),
+		Outcome: outcome,
+		Latency: latency,
+	})
+}
+
 
 // Compute computes all quality metrics from recorded decisions.
 func (qt *QualityTracker) Compute() QualityMetrics {

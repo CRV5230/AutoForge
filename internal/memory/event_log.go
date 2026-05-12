@@ -17,7 +17,7 @@ import (
 type EventLog struct {
 	filePath    string
 	file        *os.File
-	mu          sync.Mutex
+	mu          sync.RWMutex
 	lastChecksum string
 }
 
@@ -150,6 +150,9 @@ func (l *EventLog) Append(entry types.EventLogEntry) error {
 // all entries. If fromEventID is non-empty it returns entries starting from
 // (and including) that event ID.
 func (l *EventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+
 	f, err := os.Open(l.filePath)
 	if err != nil {
 		if os.IsNotExist(err) {

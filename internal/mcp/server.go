@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sync"
 )
 
 // ToolDispatcher is the minimal boundary between the MCP transport layer
@@ -50,11 +51,20 @@ type MCPServer struct {
 	Addr       string
 	dispatcher ToolDispatcher
 	ln         net.Listener
+	wg         sync.WaitGroup
+	ctx        context.Context
+	cancel     context.CancelFunc
 }
 
 // NewMCPServer creates a new MCPServer with the given ToolDispatcher.
 func NewMCPServer(addr string, dispatcher ToolDispatcher) *MCPServer {
-	return &MCPServer{Addr: addr, dispatcher: dispatcher}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &MCPServer{
+		Addr:       addr,
+		dispatcher: dispatcher,
+		ctx:        ctx,
+		cancel:     cancel,
+	}
 }
 
 // SetDispatcher sets the tool dispatcher.
@@ -62,7 +72,7 @@ func (s *MCPServer) SetDispatcher(d ToolDispatcher) {
 	s.dispatcher = d
 }
 
-// Start begins listening and serving HTTP.
+// Start begins listening and serving HTTP. Blocks until Stop() is called.
 func (s *MCPServer) Start() error {
 	ln, err := net.Listen("tcp", s.Addr)
 	if err != nil {
@@ -74,16 +84,33 @@ func (s *MCPServer) Start() error {
 	return http.Serve(ln, mux)
 }
 
-// Stop stops the server.
+// Stop performs graceful shutdown: closes the listener to stop new connections,
+// cancels the context, and waits for in-flight requests to drain.
 func (s *MCPServer) Stop() error {
-	if s.ln != nil {
-		return s.ln.Close()
+	if s.ln == nil {
+		return nil
 	}
+	// Close listener first — unblocks http.Serve, stops new connections.
+	if err := s.ln.Close(); err != nil {
+		return err
+	}
+	// Signal in-flight handlers to wrap up.
+	s.cancel()
+	// Wait for in-flight requests to complete.
+	s.wg.Wait()
 	return nil
 }
 
 // ServeHTTP handles incoming HTTP requests on /jsonrpc.
 func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Track in-flight requests and recover from panics.
+	s.wg.Add(1)
+	defer s.wg.Done()
+	defer func() {
+		if rec := recover(); rec != nil {
+			writeError(w, nil, -32603, fmt.Sprintf("Internal error: %v", rec))
+		}
+	}()
 	var req JSONRPCRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, nil, -32700, "Parse error")

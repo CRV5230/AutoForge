@@ -17,6 +17,7 @@ type Machine struct {
 	mu              sync.Mutex
 	eventLog        EventLogger
 	transitionCount int
+	planEngine      PlanEngine
 }
 
 // NewMachine creates a new Machine starting at the IDLE state.
@@ -168,8 +169,8 @@ func (m *Machine) applyStateTransition(ev types.EventLogEntry) error {
 	if err := json.Unmarshal(ev.Payload, &payload); err != nil {
 		return fmt.Errorf("unmarshal state transition: %w", err)
 	}
-	for s, name := range stateNames {
-		if name == payload.To {
+	for s := types.State(0); s <= types.StateABORTED; s++ {
+		if s.String() == payload.To {
 			m.state = s
 			m.transitionCount++
 			return nil
@@ -185,8 +186,8 @@ func (m *Machine) applyRecoveryAction(ev types.EventLogEntry) error {
 	if err := json.Unmarshal(ev.Payload, &payload); err != nil {
 		return fmt.Errorf("unmarshal recovery action: %w", err)
 	}
-	for s, name := range stateNames {
-		if name == payload.ToState {
+	for s := types.State(0); s <= types.StateABORTED; s++ {
+		if s.String() == payload.ToState {
 			m.state = s
 			m.transitionCount++
 			return nil
@@ -243,7 +244,9 @@ func (m *Machine) CompleteTaskAndAdvance(taskID string, evidence json.RawMessage
 	}
 
 	// Success path.
-	m.logTaskEvent(types.EventTaskCompleted, taskID, evidence)
+	if err := m.logTaskEvent(types.EventTaskCompleted, taskID, evidence); err != nil {
+		return nil, fmt.Errorf("log task completed: %w", err)
+	}
 
 	// Mark the task completed in the DAG so frontier recomputation works.
 	if dag != nil {
@@ -257,13 +260,20 @@ func (m *Machine) CompleteTaskAndAdvance(taskID string, evidence json.RawMessage
 
 	// If we have a DAG, recompute the active frontier.
 	if dag != nil {
-		frontier := ActiveFrontier(dag)
+		var frontier []types.Task
+		if m.planEngine != nil {
+			frontier, _ = m.planEngine.ActiveFrontier(dag)
+		} else {
+			frontier = ActiveFrontier(dag)
+		}
 		if len(frontier) > 0 {
 			next := frontier[0]
 			result.NextAction = types.ActionDISPATCH_TASK
 			result.NextTask = &next
 			result.NewState = types.StateRUNNING
-			m.logTaskEvent(types.EventTaskDispatchRequested, next.ID, nil)
+			if err := m.logTaskEvent(types.EventTaskDispatchRequested, next.ID, nil); err != nil {
+				return nil, fmt.Errorf("log task dispatch: %w", err)
+			}
 			return result, nil
 		}
 	}
@@ -275,7 +285,9 @@ func (m *Machine) CompleteTaskAndAdvance(taskID string, evidence json.RawMessage
 }
 
 func (m *Machine) handleTaskFailure(taskID string, evidence json.RawMessage, result *types.AdvanceResult) (*types.AdvanceResult, error) {
-	m.logTaskEvent(types.EventTaskFailed, taskID, evidence)
+	if err := m.logTaskEvent(types.EventTaskFailed, taskID, evidence); err != nil {
+		return nil, fmt.Errorf("log task failed: %w", err)
+	}
 
 	errMsg := ""
 	var evPayload map[string]any
@@ -288,7 +300,9 @@ func (m *Machine) handleTaskFailure(taskID string, evidence json.RawMessage, res
 	fi := ClassifyFailure(fmt.Errorf("%s", errMsg), string(evidence), taskID)
 	rs := RecoveryStrategyFor(fi.Class)
 
-	m.logFailureClassified(fi, rs)
+	if err := m.logFailureClassified(fi, rs); err != nil {
+		return nil, fmt.Errorf("log failure classified: %w", err)
+	}
 
 	result.FailureClass = &fi.Class
 	result.RecoveryStrategy = &rs
@@ -327,58 +341,62 @@ func (m *Machine) handleTaskFailure(taskID string, evidence json.RawMessage, res
 	return result, nil
 }
 
-func (m *Machine) logTaskEvent(et types.EventType, taskID string, evidence json.RawMessage) {
+func (m *Machine) logTaskEvent(et types.EventType, taskID string, evidence json.RawMessage) error {
 	if m.eventLog == nil {
-		return
+		return nil
 	}
-	id, _ := generateEventID()
-	payload, _ := json.Marshal(map[string]any{
+	id, err := generateEventID()
+	if err != nil {
+		return fmt.Errorf("generate event id: %w", err)
+	}
+	payload, err := json.Marshal(map[string]any{
 		"task_id":  taskID,
 		"evidence": string(evidence),
 	})
+	if err != nil {
+		return fmt.Errorf("marshal payload: %w", err)
+	}
 	entry := types.EventLogEntry{
 		EventID:   id,
 		EventType: et,
 		Timestamp: time.Now(),
 		Payload:   payload,
 	}
-	m.eventLog.Append(entry)
+	return m.eventLog.Append(entry)
 }
 
-func (m *Machine) logFailureClassified(fi FailureInfo, rs types.RecoveryStrategy) {
+func (m *Machine) logFailureClassified(fi FailureInfo, rs types.RecoveryStrategy) error {
 	if m.eventLog == nil {
-		return
+		return nil
 	}
-	id, _ := generateEventID()
-	payload, _ := json.Marshal(map[string]any{
-		"class":       fi.Class.String(),
-		"message":     fi.Message,
-		"task_id":     fi.TaskID,
+	id, err := generateEventID()
+	if err != nil {
+		return fmt.Errorf("generate event id: %w", err)
+	}
+	payload, err := json.Marshal(map[string]any{
+		"class":        fi.Class.String(),
+		"message":      fi.Message,
+		"task_id":      fi.TaskID,
 		"auto_recover": rs.AutoRecover,
-		"action":      rs.Action,
+		"action":       rs.Action,
 	})
+	if err != nil {
+		return fmt.Errorf("marshal payload: %w", err)
+	}
 	entry := types.EventLogEntry{
 		EventID:   id,
 		EventType: types.EventFailureClassified,
 		Timestamp: time.Now(),
 		Payload:   payload,
 	}
-	m.eventLog.Append(entry)
+	return m.eventLog.Append(entry)
 }
 
-// State names for Replay deserialization.
-var stateNames = map[types.State]string{
-	types.StateIDLE:                   "IDLE",
-	types.StateRUNNING:                "RUNNING",
-	types.StateFAILED_CLASSIFIED:      "FAILED_CLASSIFIED",
-	types.StateRETRYING:               "RETRYING",
-	types.StateFIX_TASK_CREATED:       "FIX_TASK_CREATED",
-	types.StateREPLAN_REQUIRED:        "REPLAN_REQUIRED",
-	types.StateSPEC_REVISION_REQUIRED: "SPEC_REVISION_REQUIRED",
-	types.StateHUMAN_REQUIRED:         "HUMAN_REQUIRED",
-	types.StateBLOCKED:                "BLOCKED",
-	types.StateRECOVERED:              "RECOVERED",
-	types.StateABORTED:                "ABORTED",
+// SetPlanEngine injects a PlanEngine for frontier delegation in CompleteTaskAndAdvance.
+func (m *Machine) SetPlanEngine(pe PlanEngine) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.planEngine = pe
 }
 
 // ActiveFrontier extracts runnable tasks from a DAG whose dependencies are satisfied.

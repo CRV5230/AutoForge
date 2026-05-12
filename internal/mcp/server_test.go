@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // stubDispatcher is a minimal ToolDispatcher for tests.
@@ -215,4 +216,101 @@ func TestToolNames(t *testing.T) {
 			t.Fatalf("tool[%d].Name = %q, want %q", i, tools[i].Name, name)
 		}
 	}
+}
+
+// panicDispatcher panics in Dispatch for panic-recovery testing.
+type panicDispatcher struct{}
+
+func (p *panicDispatcher) ListTools(ctx context.Context) ([]ToolDefinition, error) {
+	return ToolDefinitions(), nil
+}
+func (p *panicDispatcher) Dispatch(ctx context.Context, toolName string, params json.RawMessage) (any, error) {
+	panic("boom")
+}
+
+func TestMCPServer_GracefulShutdown(t *testing.T) {
+	d := newStubDispatcher()
+	s := NewMCPServer(":0", d)
+
+	// Start in background.
+	errCh := make(chan error, 1)
+	go func() { errCh <- s.Start() }()
+
+	// Wait for the server to start listening.
+	time.Sleep(50 * time.Millisecond)
+
+	port := s.Port()
+	if port == 0 {
+		t.Fatal("expected non-zero port after start")
+	}
+	_ = port
+
+	// Graceful stop.
+	if err := s.Stop(); err != nil {
+		t.Fatalf("Stop() failed: %v", err)
+	}
+
+	// After Stop(), the server should unblock Start().
+	select {
+	case err := <-errCh:
+		// Listener close produces "use of closed network connection" — expected.
+		if err != nil && !contains(err.Error(), "closed") {
+			t.Errorf("Start() returned unexpected error: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Start() did not return within 2s of Stop()")
+	}
+}
+
+func TestServeHTTP_PanicRecovery(t *testing.T) {
+	d := &panicDispatcher{}
+	s := NewMCPServer("", d)
+
+	params, _ := json.Marshal(map[string]any{
+		"name":      "autoforge.status",
+		"arguments": map[string]any{},
+	})
+
+	type callReq struct {
+		JSONRPC string          `json:"jsonrpc"`
+		Method  string          `json:"method"`
+		ID      int             `json:"id"`
+		Params  json.RawMessage `json:"params"`
+	}
+
+	body, _ := json.Marshal(callReq{
+		JSONRPC: "2.0",
+		Method:  "tools/call",
+		ID:      1,
+		Params:  params,
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/jsonrpc", bytes.NewReader(body))
+	w := httptest.NewRecorder()
+
+	// Should not panic — panic recovery in ServeHTTP catches it.
+	s.ServeHTTP(w, req)
+
+	var resp JSONRPCResponse
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if resp.Error == nil {
+		t.Fatal("expected error from panic recovery, got nil")
+	}
+	if resp.Error.Code != -32603 {
+		t.Errorf("expected error code -32603, got %d", resp.Error.Code)
+	}
+	if !contains(resp.Error.Message, "Internal error") {
+		t.Errorf("expected 'Internal error' in message, got: %s", resp.Error.Message)
+	}
+}
+
+func contains(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
 }

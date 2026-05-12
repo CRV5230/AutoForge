@@ -52,18 +52,23 @@ func main() {
 	specEngine := spec.NewInterviewEngine()
 	planEngine := plan.NewDAGBuilder()
 	verifyGateway := &verify.Gateway{}
-	confirmSurface := confirm.Surface{}
+	qualityTracker := confirm.NewQualityTracker()
+	confirmSurface := &confirm.Surface{Tracker: qualityTracker}
+
+	// Inject PlanEngine into Machine for frontier delegation.
+	machine.SetPlanEngine(planEngine)
 
 	// 5. Wire engines to CLI or MCP server based on mode.
-	rootCmd := cli.NewRootCmd(
-		machine,
-		eventLog,
-		specEngine,
-		planEngine,
-		verifyGateway,
-		confirmSurface,
-		Version,
-	)
+	rt := &cli.Runtime{
+		Machine:        machine,
+		EventLog:       eventLog,
+		SpecEngine:     specEngine,
+		PlanEngine:     planEngine,
+		VerifyGateway:  verifyGateway,
+		ConfirmSurface: confirmSurface,
+		Version:        Version,
+	}
+	rootCmd := cli.NewRootCmd(rt)
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

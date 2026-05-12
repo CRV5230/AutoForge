@@ -1,4 +1,4 @@
-.PHONY: build test test-cover lint vet clean
+.PHONY: build test test-cover lint vet bench clean
 
 # AutoForge V2 — Codex enhancement harness build targets.
 
@@ -16,6 +16,9 @@ lint:
 
 vet:
 	go vet ./...
+
+bench:
+	go test -bench=. -benchmem ./internal/memory/ ./internal/verify/
 
 clean:
 	rm -f autoforge

@@ -27,6 +27,7 @@ var validTransitions = map[types.State][]Transition{
 		{From: types.StateFAILED_CLASSIFIED, To: types.StateREPLAN_REQUIRED, Trigger: "class_4_5"},
 		{From: types.StateFAILED_CLASSIFIED, To: types.StateSPEC_REVISION_REQUIRED, Trigger: "class_6"},
 		{From: types.StateFAILED_CLASSIFIED, To: types.StateHUMAN_REQUIRED, Trigger: "class_7_8"},
+		{From: types.StateFAILED_CLASSIFIED, To: types.StateABORTED, Trigger: "unrecoverable"},
 	},
 	types.StateRETRYING: {
 		{From: types.StateRETRYING, To: types.StateRUNNING, Trigger: "retry_success"},
@@ -47,7 +48,9 @@ var validTransitions = map[types.State][]Transition{
 	},
 	types.StateBLOCKED: {
 		{From: types.StateBLOCKED, To: types.StateRUNNING, Trigger: "unblocked"},
+		{From: types.StateBLOCKED, To: types.StateABORTED, Trigger: "unrecoverable"},
 	},
+	types.StateABORTED: {},
 	types.StateRECOVERED: {
 		{From: types.StateRECOVERED, To: types.StateIDLE, Trigger: "session_start"},
 	},

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/pkg/types"
 )
 
@@ -16,7 +17,7 @@ import (
 
 func TestRunChecks_WithNilDAG(t *testing.T) {
 	g := &Gateway{}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	if report == nil {
 		t.Fatal("expected non-nil report")
@@ -42,7 +43,7 @@ func TestRunChecks_WithNilDAG(t *testing.T) {
 func TestRunChecks_WithEmptyDAG(t *testing.T) {
 	g := &Gateway{}
 	dag := &types.TaskDAG{}
-	report := g.RunChecks(dag)
+	report := g.RunChecks(nil, dag)
 
 	if report == nil {
 		t.Fatal("expected non-nil report")
@@ -61,7 +62,7 @@ func TestRunChecks_WithPopulatedDAG(t *testing.T) {
 			{ID: "t2", Intent: "second"},
 		},
 	}
-	report := g.RunChecks(dag)
+	report := g.RunChecks(nil, dag)
 
 	c3 := report.HardBlocks[2]
 	// DAG with valid tasks should now PASS.
@@ -80,7 +81,7 @@ func TestRunChecks_RequiredFilesExist(t *testing.T) {
 	}
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c2 := report.HardBlocks[1]
 	if !c2.Passed {
@@ -92,7 +93,7 @@ func TestRunChecks_RequiredFilesMissing(t *testing.T) {
 	// Point at a temp directory that has neither file.
 	dir := t.TempDir()
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c2 := report.HardBlocks[1]
 	if c2.Passed {
@@ -105,7 +106,7 @@ func TestRunChecks_RequiredFilesMissing(t *testing.T) {
 func TestEventLogIntegrity_NoFile(t *testing.T) {
 	dir := t.TempDir()
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c4 := report.HardBlocks[3]
 	if c4.Name != "Log Integrity" {
@@ -126,7 +127,7 @@ func TestEventLogIntegrity_ValidChain(t *testing.T) {
 	entries := writeTestEventLog(t, logDir, 3)
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c4 := report.HardBlocks[3]
 	if !c4.Passed {
@@ -149,7 +150,7 @@ func TestEventLogIntegrity_BrokenChain(t *testing.T) {
 	rewriteEventLog(t, logDir, entries)
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c4 := report.HardBlocks[3]
 	if c4.Passed {
@@ -172,7 +173,7 @@ func TestEventLogIntegrity_EmptyFile(t *testing.T) {
 	}
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c4 := report.HardBlocks[3]
 	if !c4.Passed {
@@ -185,7 +186,7 @@ func TestEventLogIntegrity_EmptyFile(t *testing.T) {
 func TestStateReplay_NoLog(t *testing.T) {
 	dir := t.TempDir()
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c5 := report.HardBlocks[4]
 	if c5.Name != "State Replay" {
@@ -222,7 +223,7 @@ func TestStateReplay_ValidLog(t *testing.T) {
 	rewriteEventLog(t, logDir, entries)
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c5 := report.HardBlocks[4]
 	if !c5.Passed {
@@ -258,7 +259,7 @@ func TestStateReplay_EmptyLog(t *testing.T) {
 	rewriteEventLog(t, logDir, entries)
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c5 := report.HardBlocks[4]
 	if !c5.Passed {
@@ -274,7 +275,7 @@ func TestStateReplay_EmptyLog(t *testing.T) {
 func TestTaskEvidence_NoDir(t *testing.T) {
 	dir := t.TempDir()
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c6 := report.HardBlocks[5]
 	if c6.Name != "Evidence Missing" {
@@ -296,7 +297,7 @@ func TestTaskEvidence_WithFiles(t *testing.T) {
 	}
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c6 := report.HardBlocks[5]
 	if !c6.Passed {
@@ -315,7 +316,7 @@ func TestTaskEvidence_EmptyDir(t *testing.T) {
 	}
 
 	g := &Gateway{RootDir: dir}
-	report := g.RunChecks(nil)
+	report := g.RunChecks(nil, nil)
 
 	c6 := report.HardBlocks[5]
 	if c6.Passed {
@@ -341,7 +342,7 @@ func TestCheck7_CoverageGap_AllCovered(t *testing.T) {
 		{ID: "t1", Intent: "implement user login", CompletionCheck: "tests pass"},
 		{ID: "t2", Intent: "user registration", CompletionCheck: "covers registration"},
 	}}
-	handoff := &Handoff{AcceptanceCriteria: []string{"login", "registration"}}
+	handoff := &core.SpecHandoffPacket{AcceptanceCriteria: []string{"login", "registration"}}
 	hb := CheckCoverage(dag, handoff)
 	if !hb.Passed {
 		t.Errorf("expected PASSED when all criteria covered, got: %s", hb.Evidence)
@@ -352,7 +353,7 @@ func TestCheck7_CoverageGap_Uncovered(t *testing.T) {
 	dag := &types.TaskDAG{Tasks: []types.Task{
 		{ID: "t1", Intent: "login", CompletionCheck: ""},
 	}}
-	handoff := &Handoff{AcceptanceCriteria: []string{"login", "payment", "logout"}}
+	handoff := &core.SpecHandoffPacket{AcceptanceCriteria: []string{"login", "payment", "logout"}}
 	hb := CheckCoverage(dag, handoff)
 	if hb.Passed {
 		t.Errorf("expected FAILED with uncovered criteria, got: %s", hb.Evidence)
@@ -481,8 +482,8 @@ func TestAdvisoryFlags_Generated(t *testing.T) {
 		t.Fatal(err)
 	}
 	flags := generateAdvisoryFlags(nil, dir)
-	if len(flags) != 10 {
-		t.Fatalf("expected 10 advisory flags, got %d", len(flags))
+	if len(flags) != 8 {
+		t.Fatalf("expected 8 advisory flags, got %d", len(flags))
 	}
 	expectedNames := []string{
 		"Architecture Drift",
@@ -491,10 +492,8 @@ func TestAdvisoryFlags_Generated(t *testing.T) {
 		"Suspicious Complexity",
 		"Security Concern",
 		"Performance Risk",
-		"UX Concern",
 		"Maintainability",
-		"Business Logic Ambiguity",
-		"Product Direction",
+		"Independent Review Skipped",
 	}
 	for i, name := range expectedNames {
 		if flags[i].Name != name {
@@ -508,44 +507,6 @@ func TestAdvisoryFlags_Generated(t *testing.T) {
 		}
 		if f.Description == "" {
 			t.Errorf("flag %q has empty description", f.Name)
-		}
-	}
-}
-
-// --- SpecReadinessGate / PlanReadinessGate -----------------------------------
-
-func TestSpecReadinessGate(t *testing.T) {
-	report := SpecReadinessGate()
-	if report == nil {
-		t.Fatal("expected non-nil report")
-	}
-	if report.Result != types.GateNOTVERIFIED {
-		t.Errorf("expected NOT_VERIFIED, got %v", report.Result)
-	}
-	if len(report.HardBlocks) != 10 {
-		t.Fatalf("expected 10 hard blocks, got %d", len(report.HardBlocks))
-	}
-	for i, c := range report.HardBlocks {
-		if c.Passed {
-			t.Errorf("check %d should not be passed", i+1)
-		}
-	}
-}
-
-func TestPlanReadinessGate(t *testing.T) {
-	report := PlanReadinessGate()
-	if report == nil {
-		t.Fatal("expected non-nil report")
-	}
-	if report.Result != types.GateNOTVERIFIED {
-		t.Errorf("expected NOT_VERIFIED, got %v", report.Result)
-	}
-	if len(report.HardBlocks) != 10 {
-		t.Fatalf("expected 10 hard blocks, got %d", len(report.HardBlocks))
-	}
-	for i, c := range report.HardBlocks {
-		if c.Passed {
-			t.Errorf("check %d should not be passed", i+1)
 		}
 	}
 }
@@ -835,8 +796,10 @@ func writeTestEventLog(t *testing.T, logDir string, n int) []types.EventLogEntry
 			Payload:   payload,
 			PrevHash:  prevChecksum,
 		}
-		raw := entry.EventID + string(entry.EventType) + entry.Timestamp.UTC().Format(time.RFC3339Nano) + string(entry.Payload)
-		h := sha256.Sum256([]byte(raw))
+		// Compute checksum via JSON-marshal-then-SHA256, matching EventLog.Append.
+		entry.Checksum = ""
+		data, _ := json.Marshal(entry)
+		h := sha256.Sum256(data)
 		entry.Checksum = hex.EncodeToString(h[:])
 		prevChecksum = entry.Checksum
 		entries[i] = entry

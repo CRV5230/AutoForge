@@ -137,7 +137,7 @@ func TestE2E_HappyPath(t *testing.T) {
 	}
 
 	gateway := &verify.Gateway{RootDir: dir}
-	report := gateway.RunChecks(dag)
+	report := gateway.RunChecks(nil, dag)
 	if report == nil {
 		t.Fatal("gateway returned nil report")
 	}
@@ -230,7 +230,7 @@ func TestE2E_ConfirmCardThroughPipeline(t *testing.T) {
 
 	// Run verify checks and render results via both renderers.
 	gateway := &verify.Gateway{RootDir: dir}
-	report := gateway.RunChecks(nil)
+	report := gateway.RunChecks(nil, nil)
 
 	// Structured card.
 	structCard := confirm.RenderCard(*report, machine.CurrentState())

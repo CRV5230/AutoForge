@@ -2,6 +2,7 @@ package plan
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/autoforge/autoforge/internal/core"
@@ -96,6 +97,21 @@ func (b *DAGBuilder) BuildDAG(handoff *core.SpecHandoffPacket) (*types.TaskDAG, 
 
 	// Step 8: Convert candidates to Tasks and Edges
 	tasks, _ := candidatesToTasks(workstreams)
+
+	// Step 8a: Validate each task against the 8 rule checks (advisory only).
+	for i := range tasks {
+		pt := &PlanTask{
+			Task:                   tasks[i],
+			ReviewableDiffEstimate: 3,
+			TestsIncluded:          true,
+			IntentClarity:          "clear",
+		}
+		violations := ValidateTask(pt)
+		for _, v := range violations {
+			tasks[i].CompletionCheck = strings.TrimSpace(tasks[i].CompletionCheck + " [WARN: " + v + "]")
+		}
+	}
+
 	edges := buildEdges(tasks, workstreams, crossModuleDeps, handoff)
 
 	// Step 9: Validate DAG structure
@@ -399,15 +415,14 @@ func candidatesToTasks(workstreams map[string]*Workstream) ([]types.Task, map[st
 
 	// Sort: high-risk first, then medium, then low
 	riskOrder := map[string]int{"high": 0, "medium": 1, "low": 2}
-	for i := 0; i < len(flat); i++ {
-		for j := i + 1; j < len(flat); j++ {
-			ri := riskOrder[flat[i].cand.RiskLevel]
-			rj := riskOrder[flat[j].cand.RiskLevel]
-			if ri > rj {
-				flat[i], flat[j] = flat[j], flat[i]
-			}
+	sort.SliceStable(flat, func(i, j int) bool {
+		ri := riskOrder[flat[i].cand.RiskLevel]
+		rj := riskOrder[flat[j].cand.RiskLevel]
+		if ri != rj {
+			return ri < rj // high first
 		}
-	}
+		return flat[i].modName < flat[j].modName // tie-break: module name
+	})
 
 	var tasks []types.Task
 	taskID := 1

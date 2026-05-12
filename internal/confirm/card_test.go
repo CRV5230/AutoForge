@@ -3,6 +3,7 @@ package confirm
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/autoforge/autoforge/pkg/types"
 )
@@ -182,5 +183,132 @@ func TestRenderCard_NoHardBlocks(t *testing.T) {
 	}
 	if !strings.Contains(card.Decision, "Review required") {
 		t.Errorf("Decision = %q, want 'Review required'", card.Decision)
+	}
+}
+
+func TestSurfaceRenderCard(t *testing.T) {
+	s := &Surface{}
+	report := &types.GateReport{
+		Result: types.GateVERIFIED,
+		HardBlocks: []types.HardBlock{
+			{Name: "build", Passed: true, Evidence: "ok"},
+		},
+	}
+	card := s.RenderCard(report, types.StateRUNNING)
+	if card == nil {
+		t.Fatal("expected card, got nil")
+	}
+	if card.Status != types.CardCREATED {
+		t.Errorf("expected CREATED, got %s", card.Status)
+	}
+}
+
+func TestDecisionCard_Lifecycle(t *testing.T) {
+	s := &Surface{}
+	report := &types.GateReport{
+		Result: types.GateVERIFIED,
+		HardBlocks: []types.HardBlock{
+			{Name: "build", Passed: true},
+		},
+	}
+
+	// CREATED
+	card := s.RenderCard(report, types.StateRUNNING)
+	if card == nil {
+		t.Fatal("expected card, got nil")
+	}
+	if card.Status != types.CardCREATED {
+		t.Fatalf("expected CREATED, got %s", card.Status)
+	}
+
+	// CREATED → PRESENTED
+	_, err := s.PresentCard(card.ID, time.Hour)
+	if err != nil {
+		t.Fatalf("PresentCard failed: %v", err)
+	}
+	if s.pendingCard.Status != types.CardPRESENTED {
+		t.Errorf("expected PRESENTED, got %s", s.pendingCard.Status)
+	}
+
+	// PRESENTED → PENDING
+	_, err = s.ActivateCard(card.ID)
+	if err != nil {
+		t.Fatalf("ActivateCard failed: %v", err)
+	}
+	if s.pendingCard.Status != types.CardPENDING {
+		t.Errorf("expected PENDING, got %s", s.pendingCard.Status)
+	}
+
+	// PENDING → RESOLVED
+	_, err = s.ResolveCard(card.ID, types.ResolutionAPPROVED)
+	if err != nil {
+		t.Fatalf("ResolveCard failed: %v", err)
+	}
+	if s.pendingCard.Status != types.CardRESOLVED {
+		t.Errorf("expected RESOLVED, got %s", s.pendingCard.Status)
+	}
+	if s.pendingCard.Resolution != types.ResolutionAPPROVED {
+		t.Errorf("expected APPROVED resolution, got %s", s.pendingCard.Resolution)
+	}
+}
+
+func TestDecisionCard_TimeoutExpiry(t *testing.T) {
+	s := &Surface{}
+	report := &types.GateReport{
+		Result: types.GateREQUIRESHUMAN,
+		HardBlocks: []types.HardBlock{
+			{Name: "check", Passed: false},
+		},
+	}
+
+	card := s.RenderCard(report, types.StateRUNNING)
+	if card == nil {
+		t.Fatal("expected card, got nil")
+	}
+	_, err := s.PresentCard(card.ID, 1*time.Millisecond)
+	if err != nil {
+		t.Fatalf("PresentCard failed: %v", err)
+	}
+	_, err = s.ActivateCard(card.ID)
+	if err != nil {
+		t.Fatalf("ActivateCard failed: %v", err)
+	}
+
+	time.Sleep(5 * time.Millisecond)
+
+	if !s.CheckExpiry() {
+		t.Error("expected CheckExpiry to return true after timeout")
+	}
+	if s.pendingCard.Status != types.CardEXPIRED {
+		t.Errorf("expected EXPIRED, got %s", s.pendingCard.Status)
+	}
+}
+
+func TestDecisionCard_SingleCardEnforced(t *testing.T) {
+	s := &Surface{}
+	report := &types.GateReport{
+		Result: types.GateREQUIRESHUMAN,
+		HardBlocks: []types.HardBlock{
+			{Name: "check", Passed: false},
+		},
+	}
+
+	card1 := s.RenderCard(report, types.StateRUNNING)
+	if card1 == nil {
+		t.Fatal("expected first card, got nil")
+	}
+	_, err := s.PresentCard(card1.ID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ActivateCard(card1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Second RenderCard while one is PENDING should return nil.
+	card2 := s.RenderCard(report, types.StateRUNNING)
+	if card2 != nil {
+		t.Error("expected nil from RenderCard when card already pending (single-card enforcement)")
 	}
 }

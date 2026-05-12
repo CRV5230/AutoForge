@@ -1,17 +1,14 @@
 package verify
 
 import (
-	"bufio"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/memory"
 	"github.com/autoforge/autoforge/pkg/types"
 )
@@ -117,7 +114,9 @@ func CheckDAGValid(dag *types.TaskDAG) types.HardBlock {
 	}
 }
 
-// CheckLogIntegrity verifies the event log's SHA-256 hash chain.
+// CheckLogIntegrity verifies the event log's SHA-256 hash chain
+// by delegating to memory.EventLog.Validate(), which uses the same
+// JSON-marshal-then-SHA256 algorithm as EventLog.Append.
 func CheckLogIntegrity(root string) types.HardBlock {
 	eventLogPath := filepath.Join(root, ".autoforge", "event.log")
 	if _, err := os.Stat(eventLogPath); os.IsNotExist(err) {
@@ -128,7 +127,7 @@ func CheckLogIntegrity(root string) types.HardBlock {
 		}
 	}
 
-	file, err := os.Open(eventLogPath)
+	log, err := memory.NewEventLog(eventLogPath)
 	if err != nil {
 		return types.HardBlock{
 			Name:     "Log Integrity",
@@ -136,57 +135,26 @@ func CheckLogIntegrity(root string) types.HardBlock {
 			Evidence: fmt.Sprintf("FAILED (cannot open event log: %v)", err),
 		}
 	}
-	defer file.Close()
+	defer log.Close()
 
-	var prevChecksum string
-	lineNo := 0
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		lineNo++
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
-		}
-
-		var entry types.EventLogEntry
-		if err := json.Unmarshal([]byte(line), &entry); err != nil {
-			return types.HardBlock{
-				Name:     "Log Integrity",
-				Passed:   false,
-				Evidence: fmt.Sprintf("FAILED (malformed JSON at line %d: %v)", lineNo, err),
-			}
-		}
-
-		raw := entry.EventID + string(entry.EventType) + entry.Timestamp.UTC().Format(time.RFC3339Nano) + string(entry.Payload)
-		h := sha256.Sum256([]byte(raw))
-		computed := hex.EncodeToString(h[:])
-		if computed != entry.Checksum {
-			return types.HardBlock{
-				Name:     "Log Integrity",
-				Passed:   false,
-				Evidence: fmt.Sprintf("FAILED (checksum mismatch at line %d)", lineNo),
-			}
-		}
-
-		if lineNo > 1 && entry.PrevHash != prevChecksum {
-			return types.HardBlock{
-				Name:     "Log Integrity",
-				Passed:   false,
-				Evidence: fmt.Sprintf("FAILED (hash chain broken at line %d)", lineNo),
-			}
-		}
-		prevChecksum = entry.Checksum
-	}
-
-	if err := scanner.Err(); err != nil {
+	if err := log.Validate(); err != nil {
 		return types.HardBlock{
 			Name:     "Log Integrity",
 			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (error reading event log: %v)", err),
+			Evidence: fmt.Sprintf("FAILED (hash chain broken: %v)", err),
 		}
 	}
 
-	if lineNo == 0 {
+	entries, err := log.Replay("")
+	if err != nil {
+		return types.HardBlock{
+			Name:     "Log Integrity",
+			Passed:   false,
+			Evidence: fmt.Sprintf("FAILED (replay: %v)", err),
+		}
+	}
+
+	if len(entries) == 0 {
 		return types.HardBlock{
 			Name:     "Log Integrity",
 			Passed:   true,
@@ -197,7 +165,7 @@ func CheckLogIntegrity(root string) types.HardBlock {
 	return types.HardBlock{
 		Name:     "Log Integrity",
 		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d entries, hash chain intact)", lineNo),
+		Evidence: fmt.Sprintf("VERIFIED (%d entries, hash chain intact)", len(entries)),
 	}
 }
 
@@ -263,7 +231,7 @@ func CheckStateReplay(root string) types.HardBlock {
 }
 
 // CheckCoverage verifies that all acceptance criteria are covered by tasks.
-func CheckCoverage(dag *types.TaskDAG, handoff *Handoff) types.HardBlock {
+func CheckCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {
 	if dag == nil || handoff == nil || len(handoff.AcceptanceCriteria) == 0 {
 		return types.HardBlock{
 			Name:     "Coverage",
