@@ -1,0 +1,33 @@
+# AutoForge V2 gitignore
+
+# Build output
+/autoforge
+
+# Runtime state (generated)
+.autoforge/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dotfiles (not part of the project)
+.bash_profile
+.bashrc
+.gitconfig
+.profile
+.ripgreprc
+.zprofile
+.zshrc
+
+# OMC runtime state
+.omc/
+
+# Claude Code local config
+.claude/
+
+# MCP config
+.mcp.json

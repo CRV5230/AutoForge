@@ -1,0 +1,413 @@
+package core
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/autoforge/autoforge/pkg/types"
+)
+
+// Machine is the AutoForge V2 state machine.
+type Machine struct {
+	state           types.State
+	mu              sync.Mutex
+	eventLog        EventLogger
+	transitionCount int
+}
+
+// NewMachine creates a new Machine starting at the IDLE state.
+func NewMachine(eventLog EventLogger) *Machine {
+	return &Machine{
+		state:    types.StateIDLE,
+		eventLog: eventLog,
+	}
+}
+
+// Start transitions from IDLE to RUNNING via the "start" trigger.
+func (m *Machine) Start() error {
+	return m.Transition(types.StateRUNNING, "start")
+}
+
+// Stop transitions from RUNNING to RECOVERED via the "all_done" trigger.
+func (m *Machine) Stop() error {
+	return m.Transition(types.StateRECOVERED, "all_done")
+}
+
+// CurrentState returns the current state of the machine.
+func (m *Machine) CurrentState() types.State {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.state
+}
+
+// Transition attempts to transition to the given state with the given trigger.
+// Returns an error if the transition is not valid from the current state.
+func (m *Machine) Transition(to types.State, trigger string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	from := m.state
+	if !IsValidTransition(from, to, trigger) {
+		return fmt.Errorf("invalid transition from %s to %s with trigger %q", from, to, trigger)
+	}
+
+	m.state = to
+	m.transitionCount++
+
+	if m.eventLog != nil {
+		if err := m.logTransition(from, to, trigger); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// logTransition creates and appends a state transition event log entry.
+func (m *Machine) logTransition(from, to types.State, trigger string) error {
+	id, err := generateEventID()
+	if err != nil {
+		return fmt.Errorf("generate event id: %w", err)
+	}
+
+	payload := map[string]string{
+		"from":    from.String(),
+		"to":      to.String(),
+		"trigger": trigger,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("marshal payload: %w", err)
+	}
+
+	entry := types.EventLogEntry{
+		EventID:   id,
+		EventType: types.EventStateTransition,
+		Timestamp: time.Now(),
+		Payload:   raw,
+	}
+
+	return m.eventLog.Append(entry)
+}
+
+// generateEventID returns a hex-encoded random 64-bit event identifier.
+func generateEventID() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// CanTransition checks whether a transition to the given state with the given trigger
+// is valid from the current state.
+func (m *Machine) CanTransition(to types.State, trigger string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return IsValidTransition(m.state, to, trigger)
+}
+
+// Replay reconstructs the machine state by applying events in order.
+// Replay is deterministic: no goroutines, no Codex, no verification, no new events,
+// no wall-clock time dependencies, no external files beyond the event payloads.
+func (m *Machine) Replay(events []types.EventLogEntry) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for i, ev := range events {
+		if err := m.apply(ev); err != nil {
+			return fmt.Errorf("replay: event %d (%s): %w", i, ev.EventID, err)
+		}
+	}
+	return nil
+}
+
+// apply dispatches a single event to its typed handler.
+func (m *Machine) apply(ev types.EventLogEntry) error {
+	switch ev.EventType {
+	case types.EventStateTransition:
+		return m.applyStateTransition(ev)
+	case types.EventTaskDispatched, types.EventTaskDispatchRequested:
+		return nil // acknowledged, no state change
+	case types.EventTaskCompleted:
+		return nil // acknowledged
+	case types.EventTaskFailed:
+		return nil // acknowledged
+	case types.EventFailureClassified:
+		return nil // acknowledged
+	case types.EventRecoveryAction:
+		return m.applyRecoveryAction(ev)
+	case types.EventDecisionRequested, types.EventDecisionCardCreated:
+		return nil // acknowledged
+	case types.EventDecisionResponded, types.EventHumanDecision:
+		return m.applyDecisionResponded(ev)
+	case types.EventGateResult:
+		return nil // acknowledged
+	case types.EventSpecChanged, types.EventPlanChanged:
+		return nil // acknowledged
+	case types.EventMemoryCheck, types.EventDriftDetected:
+		return nil // acknowledged
+	case types.EventCheckpoint:
+		return nil // acknowledged
+	case types.EventAllDone:
+		return m.applyAllDone(ev)
+	default:
+		return fmt.Errorf("unknown event type: %s", ev.EventType)
+	}
+}
+
+func (m *Machine) applyStateTransition(ev types.EventLogEntry) error {
+	var payload struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+		return fmt.Errorf("unmarshal state transition: %w", err)
+	}
+	for s, name := range stateNames {
+		if name == payload.To {
+			m.state = s
+			m.transitionCount++
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown target state: %s", payload.To)
+}
+
+func (m *Machine) applyRecoveryAction(ev types.EventLogEntry) error {
+	var payload struct {
+		ToState string `json:"to_state"`
+	}
+	if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+		return fmt.Errorf("unmarshal recovery action: %w", err)
+	}
+	for s, name := range stateNames {
+		if name == payload.ToState {
+			m.state = s
+			m.transitionCount++
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown recovery target state: %s", payload.ToState)
+}
+
+func (m *Machine) applyDecisionResponded(ev types.EventLogEntry) error {
+	var payload struct {
+		Outcome string `json:"outcome"`
+	}
+	if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+		return fmt.Errorf("unmarshal decision response: %w", err)
+	}
+	switch payload.Outcome {
+	case "approved":
+		m.state = types.StateRUNNING
+	case "blocked":
+		m.state = types.StateBLOCKED
+	case "revised":
+		m.state = types.StateRUNNING
+	default:
+		return fmt.Errorf("unknown decision outcome: %s", payload.Outcome)
+	}
+	m.transitionCount++
+	return nil
+}
+
+func (m *Machine) applyAllDone(ev types.EventLogEntry) error {
+	m.state = types.StateRECOVERED
+	m.transitionCount++
+	return nil
+}
+
+// CompleteTaskAndAdvance atomically completes a task, classifies any failure,
+// and returns the next action. Synchronous: no goroutines, no Codex calls.
+func (m *Machine) CompleteTaskAndAdvance(taskID string, evidence json.RawMessage, dag *types.TaskDAG) (*types.AdvanceResult, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.state != types.StateRUNNING {
+		return nil, fmt.Errorf("cannot complete task in state %s", m.state)
+	}
+
+	result := &types.AdvanceResult{NewState: m.state}
+
+	// Determine success/failure from evidence content.
+	var evPayload map[string]any
+	if err := json.Unmarshal(evidence, &evPayload); err == nil {
+		if status, ok := evPayload["status"].(string); ok && status == "failed" {
+			return m.handleTaskFailure(taskID, evidence, result)
+		}
+	}
+
+	// Success path.
+	m.logTaskEvent(types.EventTaskCompleted, taskID, evidence)
+
+	// Mark the task completed in the DAG so frontier recomputation works.
+	if dag != nil {
+		for i := range dag.Tasks {
+			if dag.Tasks[i].ID == taskID {
+				dag.Tasks[i].Status = types.TaskCompleted
+				break
+			}
+		}
+	}
+
+	// If we have a DAG, recompute the active frontier.
+	if dag != nil {
+		frontier := ActiveFrontier(dag)
+		if len(frontier) > 0 {
+			next := frontier[0]
+			result.NextAction = types.ActionDISPATCH_TASK
+			result.NextTask = &next
+			result.NewState = types.StateRUNNING
+			m.logTaskEvent(types.EventTaskDispatchRequested, next.ID, nil)
+			return result, nil
+		}
+	}
+
+	// No tasks left — check if all done.
+	result.NextAction = types.ActionRUN_VERIFICATION
+	result.NewState = types.StateRUNNING
+	return result, nil
+}
+
+func (m *Machine) handleTaskFailure(taskID string, evidence json.RawMessage, result *types.AdvanceResult) (*types.AdvanceResult, error) {
+	m.logTaskEvent(types.EventTaskFailed, taskID, evidence)
+
+	errMsg := ""
+	var evPayload map[string]any
+	if err := json.Unmarshal(evidence, &evPayload); err == nil {
+		if msg, ok := evPayload["error"].(string); ok {
+			errMsg = msg
+		}
+	}
+
+	fi := ClassifyFailure(fmt.Errorf("%s", errMsg), string(evidence), taskID)
+	rs := RecoveryStrategyFor(fi.Class)
+
+	m.logFailureClassified(fi, rs)
+
+	result.FailureClass = &fi.Class
+	result.RecoveryStrategy = &rs
+
+	switch fi.Class {
+	case types.FailureTransient:
+		m.state = types.StateRETRYING
+		result.NextAction = types.ActionRETRY_TASK
+	case types.FailureDeterministic:
+		m.state = types.StateFIX_TASK_CREATED
+		result.NextAction = types.ActionCREATE_FIX_TASK
+	case types.FailureTaskDefinition:
+		m.state = types.StateBLOCKED
+		result.NextAction = types.ActionBLOCKED
+	case types.FailurePlanStructural:
+		m.state = types.StateREPLAN_REQUIRED
+		result.NextAction = types.ActionREPLAN_REQUIRED
+	case types.FailureSpecContradiction:
+		m.state = types.StateSPEC_REVISION_REQUIRED
+		result.NextAction = types.ActionSPEC_REVISION_REQUIRED
+	case types.FailureVerificationGap:
+		m.state = types.StateFIX_TASK_CREATED
+		result.NextAction = types.ActionCREATE_FIX_TASK
+	case types.FailureMemoryCorruption:
+		m.state = types.StateHUMAN_REQUIRED
+		result.NextAction = types.ActionMEMORY_CORRUPTED
+	case types.FailureHighRiskIrreversible:
+		m.state = types.StateHUMAN_REQUIRED
+		result.NextAction = types.ActionHUMAN_REQUIRED
+	default:
+		m.state = types.StateRETRYING
+		result.NextAction = types.ActionRETRY_TASK
+	}
+
+	result.NewState = m.state
+	return result, nil
+}
+
+func (m *Machine) logTaskEvent(et types.EventType, taskID string, evidence json.RawMessage) {
+	if m.eventLog == nil {
+		return
+	}
+	id, _ := generateEventID()
+	payload, _ := json.Marshal(map[string]any{
+		"task_id":  taskID,
+		"evidence": string(evidence),
+	})
+	entry := types.EventLogEntry{
+		EventID:   id,
+		EventType: et,
+		Timestamp: time.Now(),
+		Payload:   payload,
+	}
+	m.eventLog.Append(entry)
+}
+
+func (m *Machine) logFailureClassified(fi FailureInfo, rs types.RecoveryStrategy) {
+	if m.eventLog == nil {
+		return
+	}
+	id, _ := generateEventID()
+	payload, _ := json.Marshal(map[string]any{
+		"class":       fi.Class.String(),
+		"message":     fi.Message,
+		"task_id":     fi.TaskID,
+		"auto_recover": rs.AutoRecover,
+		"action":      rs.Action,
+	})
+	entry := types.EventLogEntry{
+		EventID:   id,
+		EventType: types.EventFailureClassified,
+		Timestamp: time.Now(),
+		Payload:   payload,
+	}
+	m.eventLog.Append(entry)
+}
+
+// State names for Replay deserialization.
+var stateNames = map[types.State]string{
+	types.StateIDLE:                   "IDLE",
+	types.StateRUNNING:                "RUNNING",
+	types.StateFAILED_CLASSIFIED:      "FAILED_CLASSIFIED",
+	types.StateRETRYING:               "RETRYING",
+	types.StateFIX_TASK_CREATED:       "FIX_TASK_CREATED",
+	types.StateREPLAN_REQUIRED:        "REPLAN_REQUIRED",
+	types.StateSPEC_REVISION_REQUIRED: "SPEC_REVISION_REQUIRED",
+	types.StateHUMAN_REQUIRED:         "HUMAN_REQUIRED",
+	types.StateBLOCKED:                "BLOCKED",
+	types.StateRECOVERED:              "RECOVERED",
+	types.StateABORTED:                "ABORTED",
+}
+
+// ActiveFrontier extracts runnable tasks from a DAG whose dependencies are satisfied.
+// Delegates to the plan package implementation when available.
+func ActiveFrontier(dag *types.TaskDAG) []types.Task {
+	if dag == nil || len(dag.Tasks) == 0 {
+		return nil
+	}
+	completed := make(map[string]bool)
+	for _, t := range dag.Tasks {
+		if t.Status == types.TaskCompleted {
+			completed[t.ID] = true
+		}
+	}
+	var frontier []types.Task
+	for _, t := range dag.Tasks {
+		if t.Status != types.TaskPending {
+			continue
+		}
+		allDepsMet := true
+		for _, dep := range t.Dependencies {
+			if !completed[dep] {
+				allDepsMet = false
+				break
+			}
+		}
+		if allDepsMet {
+			frontier = append(frontier, t)
+		}
+	}
+	return frontier
+}

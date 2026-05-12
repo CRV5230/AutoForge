@@ -1,0 +1,158 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+)
+
+// ToolDispatcher is the minimal boundary between the MCP transport layer
+// and the business tool handlers. The server depends only on this interface.
+type ToolDispatcher interface {
+	ListTools(ctx context.Context) ([]ToolDefinition, error)
+	Dispatch(ctx context.Context, toolName string, params json.RawMessage) (any, error)
+}
+
+// ToolDefinition describes a single MCP tool.
+type ToolDefinition struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+// JSONRPCRequest represents a JSON-RPC 2.0 request.
+type JSONRPCRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	Method  string          `json:"method"`
+	ID      any             `json:"id"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+// JSONRPCResponse represents a JSON-RPC 2.0 response.
+type JSONRPCResponse struct {
+	JSONRPC string         `json:"jsonrpc"`
+	ID      any            `json:"id"`
+	Result  any            `json:"result,omitempty"`
+	Error   *JSONRPCError  `json:"error,omitempty"`
+}
+
+// JSONRPCError represents a JSON-RPC 2.0 error object.
+type JSONRPCError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// MCPServer is the MCP JSON-RPC server. It owns protocol parsing only;
+// business tool dispatch is delegated to the ToolDispatcher interface.
+type MCPServer struct {
+	Addr       string
+	dispatcher ToolDispatcher
+	ln         net.Listener
+}
+
+// NewMCPServer creates a new MCPServer with the given ToolDispatcher.
+func NewMCPServer(addr string, dispatcher ToolDispatcher) *MCPServer {
+	return &MCPServer{Addr: addr, dispatcher: dispatcher}
+}
+
+// SetDispatcher sets the tool dispatcher.
+func (s *MCPServer) SetDispatcher(d ToolDispatcher) {
+	s.dispatcher = d
+}
+
+// Start begins listening and serving HTTP.
+func (s *MCPServer) Start() error {
+	ln, err := net.Listen("tcp", s.Addr)
+	if err != nil {
+		return fmt.Errorf("mcp: listen: %w", err)
+	}
+	s.ln = ln
+	mux := http.NewServeMux()
+	mux.Handle("/jsonrpc", s)
+	return http.Serve(ln, mux)
+}
+
+// Stop stops the server.
+func (s *MCPServer) Stop() error {
+	if s.ln != nil {
+		return s.ln.Close()
+	}
+	return nil
+}
+
+// ServeHTTP handles incoming HTTP requests on /jsonrpc.
+func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var req JSONRPCRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, nil, -32700, "Parse error")
+		return
+	}
+
+	if s.dispatcher == nil {
+		writeError(w, req.ID, -32603, "No dispatcher configured")
+		return
+	}
+
+	ctx := r.Context()
+
+	switch req.Method {
+	case "tools/list":
+		tools, err := s.dispatcher.ListTools(ctx)
+		if err != nil {
+			writeError(w, req.ID, -32603, fmt.Sprintf("List tools failed: %v", err))
+			return
+		}
+		writeResult(w, req.ID, map[string]any{"tools": tools})
+
+	case "tools/call":
+		var callParams struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &callParams); err != nil {
+			writeError(w, req.ID, -32602, fmt.Sprintf("Invalid params: %v", err))
+			return
+		}
+		if callParams.Name == "" {
+			writeError(w, req.ID, -32602, "Missing tool name in params")
+			return
+		}
+		result, err := s.dispatcher.Dispatch(ctx, callParams.Name, callParams.Arguments)
+		if err != nil {
+			writeError(w, req.ID, -32603, fmt.Sprintf("Tool error: %v", err))
+			return
+		}
+		writeResult(w, req.ID, result)
+
+	default:
+		writeError(w, req.ID, -32601, fmt.Sprintf("Method %q not implemented", req.Method))
+	}
+}
+
+// Port returns the actual listening port, or 0 if not started.
+func (s *MCPServer) Port() int {
+	if s.ln == nil {
+		return 0
+	}
+	return s.ln.Addr().(*net.TCPAddr).Port
+}
+
+func writeError(w http.ResponseWriter, id any, code int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(JSONRPCResponse{
+		JSONRPC: "2.0",
+		ID:      id,
+		Error:   &JSONRPCError{Code: code, Message: message},
+	})
+}
+
+func writeResult(w http.ResponseWriter, id any, result any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(JSONRPCResponse{
+		JSONRPC: "2.0",
+		ID:      id,
+		Result:  result,
+	})
+}
