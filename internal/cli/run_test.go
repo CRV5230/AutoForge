@@ -226,6 +226,13 @@ func TestRunRetryStaleCreatesNewAttemptID(t *testing.T) {
 	if got := run.Attempts["attempt-T1-002"].Status; got != types.AttemptCompleted {
 		t.Fatalf("new attempt status = %s, want completed; attempts=%#v", got, run.Attempts)
 	}
+	logData, err := os.ReadFile(filepath.Join(dir, ".autoforge", "event.log"))
+	if err != nil {
+		t.Fatalf("read event log: %v", err)
+	}
+	if !strings.Contains(string(logData), string(types.EventTaskAttemptRetried)) {
+		t.Fatalf("event log missing retry decision event: %s", string(logData))
+	}
 }
 
 func writeStartedAttempt(t *testing.T, dir, runID, taskID, attemptID string) {

@@ -515,6 +515,14 @@ func prepareRunContext(cmd *cobra.Command, rt *Runtime, requestedRunID string, r
 			}); err != nil {
 				return nil, fmt.Errorf("log stale attempt interrupted: %w", err)
 			}
+			if err := appendRunEvent(rt.EventLog, types.EventTaskAttemptRetried, map[string]any{
+				"run_id":              runID,
+				"previous_attempt_id": attempt.AttemptID,
+				"task_id":             attempt.TaskID,
+				"policy":              stalePolicy,
+			}); err != nil {
+				return nil, fmt.Errorf("log stale attempt retry decision: %w", err)
+			}
 		}
 		entries, err = rt.EventLog.Replay("")
 		if err != nil {
