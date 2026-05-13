@@ -39,8 +39,9 @@ Requires the 'codex' CLI to be installed.
 With --loop, after each execution pass the machine re-plans and continues
 until the gate is VERIFIED and no tasks remain, or --max-loops is reached.
 
-With --resume, the loop restores state from .autoforge/loop.json and continues
-from the last saved iteration.`,
+With --resume, the loop loads .autoforge/loop.json bookkeeping before
+starting a new bounded pass. It is not crash recovery and does not restore
+in-flight task execution.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.HasParent() {
 				if err := rt.BindProjectRuntime(true); err != nil {
@@ -82,7 +83,7 @@ from the last saved iteration.`,
 	cmd.Flags().BoolVar(&useCodex, "codex", false, "Use real Codex CLI execution via MCP subprocess client")
 	cmd.Flags().BoolVar(&useLoop, "loop", false, "Enable continuous autonomous execution loop")
 	cmd.Flags().IntVar(&maxLoops, "max-loops", 10, "Maximum loop iterations (default 10)")
-	cmd.Flags().BoolVar(&autoResume, "resume", false, "Auto-resume from saved loop state")
+	cmd.Flags().BoolVar(&autoResume, "resume", false, "Load saved loop bookkeeping before starting (not crash recovery)")
 	return cmd
 }
 
@@ -140,18 +141,29 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 			logDispatch(rt.EventLog, task.ID)
 		}
 		go func(t types.Task) {
-			ev, err := generateEvidence(useCodex, mcpClient, t)
+			ev, err := evidenceGenerator(useCodex, mcpClient, t)
 			results <- taskEvidence{t, ev, err}
 		}(task)
 	}
 
-	// Phase 2: serial completion. The drain loop iterates exactly len(frontier)
-	// times — the pre-snapshot batch count, not a live DAG query. CompleteTaskAndAdvance
-	// internally recomputes ActiveFrontier at internal/core/machine.go:267, but the
-	// outer loop does not re-read it.
-	completed := 0
+	// Drain every evidence result before completing any task. Evidence generation
+	// remains parallel, but task completion is deterministic: process the original
+	// frontier snapshot order rather than goroutine completion order.
+	resultsByID := make(map[string]taskEvidence, len(frontier))
 	for i := 0; i < len(frontier); i++ {
 		r := <-results
+		resultsByID[r.task.ID] = r
+	}
+
+	// Phase 2: serial completion. The loop iterates over the pre-snapshot frontier,
+	// not a live DAG query. CompleteTaskAndAdvance internally recomputes
+	// ActiveFrontier, but the outer loop does not re-read it.
+	completed := 0
+	for _, task := range frontier {
+		r, ok := resultsByID[task.ID]
+		if !ok {
+			return fmt.Errorf("task %s evidence generation missing result", task.ID)
+		}
 		if r.err != nil {
 			return fmt.Errorf("task %s evidence generation failed: %w", r.task.ID, r.err)
 		}
@@ -167,11 +179,17 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 		}
 
 		evidenceFile := filepath.Join(evidenceDir, r.task.ID+".json")
-		evData, _ := json.MarshalIndent(map[string]any{
-			"task_id": r.task.ID,
-			"status":  "ok",
+		evData, err := json.MarshalIndent(map[string]any{
+			"task_id":  r.task.ID,
+			"status":   "ok",
+			"evidence": evidence,
 		}, "", "  ")
-		os.WriteFile(evidenceFile, evData, 0644)
+		if err != nil {
+			return fmt.Errorf("marshal evidence file for task %s: %w", r.task.ID, err)
+		}
+		if err := os.WriteFile(evidenceFile, evData, 0644); err != nil {
+			return fmt.Errorf("write evidence file for task %s: %w", r.task.ID, err)
+		}
 
 		completed++
 	}
@@ -179,6 +197,10 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 	cmd.Printf("Run pass complete: %d task(s) executed, machine state: %s\n", completed, rt.Machine.CurrentState())
 	return nil
 }
+
+// evidenceGenerator is overridden by tests to force out-of-order parallel
+// evidence results without invoking Codex.
+var evidenceGenerator = generateEvidence
 
 // generateEvidence produces evidence for a task. For simulated mode, evidence is a
 // JSON string. For codex mode, it calls Codex CLI via the shared MCP client.
@@ -197,7 +219,8 @@ func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 		return err
 	}
 
-	// Check for saved loop state.
+	// Check for saved loop bookkeeping. This is intentionally not true crash
+	// recovery: in-flight task execution is not restored.
 	if autoResume {
 		if state, err := loadLoopState(loopDir); err == nil {
 			// Refuse resume if saved state is terminal.
@@ -205,7 +228,7 @@ func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 			case types.StateABORTED.String(), types.StateBLOCKED.String(), types.StateHUMAN_REQUIRED.String():
 				return fmt.Errorf("cannot resume: machine was in terminal state %s", state.MachineState)
 			}
-			cmd.Printf("Resuming loop from iteration %d/%d\n", state.CurrentIteration+1, state.MaxIterations)
+			cmd.Printf("Loaded loop state after iteration %d/%d; starting a new bounded pass (not crash recovery)\n", state.CurrentIteration, state.MaxIterations)
 		}
 	}
 

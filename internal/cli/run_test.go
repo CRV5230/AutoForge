@@ -2,12 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/autoforge/autoforge/internal/core"
+	"github.com/autoforge/autoforge/internal/mcp"
 	"github.com/autoforge/autoforge/pkg/types"
 )
 
@@ -244,6 +247,7 @@ func TestRunLoop_MultiIteration(t *testing.T) {
 		t.Errorf("output = %q, want 'Loop iteration'", out)
 	}
 }
+
 // --- Parallel frontier tests ---
 
 func TestRunParallel_TwoIndependentTasks(t *testing.T) {
@@ -351,7 +355,84 @@ func TestRunParallel_AllTasksComplete(t *testing.T) {
 	}
 }
 
+func TestRunParallel_DeterministicCompletionOrder(t *testing.T) {
+	original := evidenceGenerator
+	t.Cleanup(func() { evidenceGenerator = original })
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+		if task.ID == "T1" {
+			time.Sleep(30 * time.Millisecond)
+		}
+		return fmt.Sprintf(`{"status":"ok","output":"%s done"}`, task.ID), nil
+	}
+
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "slow task", Status: types.TaskPending},
+				{ID: "T2", Intent: "fast task", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+
+	out := buf.String()
+	t1 := strings.Index(out, "→ T1")
+	t2 := strings.Index(out, "→ T2")
+	if t1 < 0 || t2 < 0 {
+		t.Fatalf("output = %q, want completions for T1 and T2", out)
+	}
+	if t1 > t2 {
+		t.Fatalf("completion order = %q, want T1 before T2 despite out-of-order evidence", out)
+	}
+}
+
+func TestRunParallel_DrainsEvidenceResultsBeforeError(t *testing.T) {
+	original := evidenceGenerator
+	t.Cleanup(func() { evidenceGenerator = original })
+	drainedSecond := make(chan struct{})
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+		if task.ID == "T1" {
+			return "", fmt.Errorf("synthetic evidence failure")
+		}
+		time.Sleep(50 * time.Millisecond)
+		close(drainedSecond)
+		return fmt.Sprintf(`{"status":"ok","output":"%s done"}`, task.ID), nil
+	}
+
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "failing task", Status: types.TaskPending},
+				{ID: "T2", Intent: "slow task", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err == nil {
+		t.Fatal("expected evidence generation error")
+	}
+	select {
+	case <-drainedSecond:
+		// ok: runOnce waited for every evidence result before returning T1's error.
+	default:
+		t.Fatal("run returned before draining the second evidence result")
+	}
+}
+
 func TestRun_CodexNotInstalledErrors(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
 	m := core.NewMachine(nil)
 	plan := &stubPlanEngine{
 		dag: &types.TaskDAG{
@@ -372,7 +453,72 @@ func TestRun_CodexNotInstalledErrors(t *testing.T) {
 	}
 }
 
+func TestRun_CodexHealthCheckUsesPATH(t *testing.T) {
+	binDir := t.TempDir()
+	codexPath := filepath.Join(binDir, "codex")
+	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\necho codex-cli-test 9.9.9\n"), 0755); err != nil {
+		t.Fatalf("write fake codex: %v", err)
+	}
+	t.Setenv("PATH", binDir)
+
+	version, err := checkCodexAvailable()
+	if err != nil {
+		t.Fatalf("checkCodexAvailable: %v", err)
+	}
+	if version != "codex-cli-test 9.9.9" {
+		t.Fatalf("version = %q, want fake codex version", version)
+	}
+}
+
+func TestRun_CodexHealthCheckReportsMissingCLI(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+
+	_, err := checkCodexAvailable()
+	if err == nil {
+		t.Fatal("expected missing codex error")
+	}
+	if !strings.Contains(err.Error(), "codex CLI not found") {
+		t.Fatalf("error = %v, want codex CLI not found", err)
+	}
+}
+
 // --- Loop state tests ---
+
+func TestRunLoop_ResumeWordingIsBookkeepingOnly(t *testing.T) {
+	projectDir := t.TempDir()
+	autoforgeDir := filepath.Join(projectDir, ".autoforge")
+	if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+		t.Fatalf("mkdir .autoforge: %v", err)
+	}
+	if err := saveLoopState(autoforgeDir, &LoopState{
+		CurrentIteration: 2,
+		MaxIterations:    5,
+		MachineState:     types.StateRUNNING.String(),
+	}); err != nil {
+		t.Fatalf("saveLoopState: %v", err)
+	}
+
+	m := core.NewMachine(nil)
+	rt := &Runtime{ProjectDir: projectDir, Machine: m, PlanEngine: &stubPlanEngine{}}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("loop", "true")
+	cmd.Flags().Set("resume", "true")
+	cmd.Flags().Set("max-loops", "1")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err != nil && !strings.Contains(err.Error(), "max loops (1) reached") {
+		t.Fatalf("RunE: %v", err)
+	}
+
+	out := buf.String()
+	if !strings.Contains(out, "starting a new bounded pass (not crash recovery)") {
+		t.Fatalf("output = %q, want honest non-crash-recovery wording", out)
+	}
+	if strings.Contains(out, "Resuming loop from iteration") {
+		t.Fatalf("output = %q, should not imply true iteration resume", out)
+	}
+}
 
 func TestLoopState_SaveLoadRoundtrip(t *testing.T) {
 	dir := t.TempDir()
