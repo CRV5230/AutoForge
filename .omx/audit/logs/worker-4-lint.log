@@ -1,0 +1,7 @@
+# lint evidence - worker-4
+timestamp: 2026-05-14T05:38:37+08:00
+## command -v golangci-lint
+## make lint
+golangci-lint run ./...
+make: golangci-lint: No such file or directory
+make: *** [Makefile:15: lint] Error 127

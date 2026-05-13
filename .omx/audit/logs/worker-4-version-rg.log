@@ -1,0 +1,96 @@
+Makefile:6:	go build -ldflags "-X main.Version=0.3.0" -o autoforge ./cmd/autoforge
+README.md:111:## Current Status
+README.md:113:**v0.3.0 closeout** (completed for the conservative single-agent MVP scope)
+README.md:124:See `docs/v0.3.0-closeout-evidence.md` for the closeout proof record.
+cmd/autoforge/main_test.go:50:func TestVersionCommand(t *testing.T) {
+cmd/autoforge/main_test.go:51:	cmd := cli.NewVersionCmd("0.1.0-test")
+cmd/autoforge/main_test.go:147:	rootCmd := cli.NewRootCmd(&cli.Runtime{Machine: m, Version: "0.1.0"})
+cmd/autoforge/main.go:20:// Version is set via ldflags at build time.
+cmd/autoforge/main.go:21:var Version = "0.4.0"
+cmd/autoforge/main.go:41:		Version:        Version,
+pkg/types/report.go:5:const GateReportSchemaVersion = "autoforge.gate_report.v1"
+pkg/types/report.go:11:	SchemaVersion       string            `json:"schema_version"`
+pkg/types/report_test.go:12:		SchemaVersion: GateReportSchemaVersion,
+pkg/types/report_test.go:58:	if got["schema_version"] != GateReportSchemaVersion {
+pkg/types/report_test.go:59:		t.Fatalf("schema_version = %v, want %q", got["schema_version"], GateReportSchemaVersion)
+docs/v0.4.0-closeout-evidence.md:1:# AutoForge V2 v0.4.0 Closeout Evidence
+docs/v0.4.0-closeout-evidence.md:4:**Scope:** v0.4.0 recoverable bounded execution kernel; no UI, SQLite, embedding, distributed workers, or product multi-agent scope.  
+docs/v0.4.0-closeout-evidence.md:5:**Source spec:** `docs/v0.4.0-spec.md`  
+docs/v0.4.0-closeout-evidence.md:6:**Source plan:** `docs/v0.4.0-implementation-plan.md`  
+docs/v0.4.0-closeout-evidence.md:7:**Verdict:** PASS — v0.4.0 implementation and proof completed on the feature branch.
+docs/v0.4.0-closeout-evidence.md:48:Final smoke built a binary with `-ldflags "-X main.Version=0.4.0"` and ran against an isolated project root.
+docs/v0.4.0-closeout-evidence.md:51:autoforge version 0.4.0
+docs/v0.4.0-closeout-evidence.md:79:## v0.4.0 Boundary
+docs/v0.4.0-closeout-evidence.md:92:Deferred beyond v0.4.0:
+docs/alpha-limitations.md:1:# Current Limitations — v0.4.0
+docs/alpha-limitations.md:3:AutoForge V2 v0.4.0 remains a conservative, single-agent Codex enhancement harness. The core state machine, append-only event log, project-root runtime contract, verification gateway, MCP surface, run/attempt projections, bounded execution, crash-recovery detection, and local MCP hardening are implemented and covered by tests.
+docs/alpha-limitations.md:11:v0.4.0 adds run ids, task attempt projections, `TaskInProgress` replay from attempt events, stale attempt detection, `status --run-id`, and explicit retry via `--stale-policy=retry`. By default, stale in-flight attempts block automatic progress. AutoForge does not try to prove arbitrary task side-effect idempotency.
+docs/alpha-limitations.md:23:The project is developed and verified in the current Linux environment. Cross-platform packaging, installers, and release automation are not part of v0.4.0.
+docs/v0.4.0-implementation-plan.md:1:# AutoForge V2 v0.4.0 Implementation Plan — Recoverable Bounded Execution Kernel
+docs/v0.4.0-implementation-plan.md:7:**Baseline:** v0.3.0 PASS; do not reopen v0.3 unless a regression is discovered.
+docs/v0.4.0-implementation-plan.md:13:Proceed with v0.4.0 as a **durability and execution-kernel release**. Do not start UI, SQLite, embedding, distributed worker, or product multi-agent work.
+docs/v0.4.0-implementation-plan.md:35:git checkout -b feature/v0.4.0-recoverable-run-kernel
+docs/v0.4.0-implementation-plan.md:294:If auth hardening breaks stdio MCP or decision replay, revert P4 and keep HTTP local-only warning for v0.4.0 rather than compromising core MCP behavior.
+docs/v0.4.0-implementation-plan.md:300:**Goal:** Prove v0.4.0 behavior end to end and update truthful documentation.
+docs/v0.4.0-implementation-plan.md:309:- new `docs/v0.4.0-closeout-evidence.md`
+docs/v0.4.0-implementation-plan.md:366:- [ ] v0.4.0 branch is created from clean `master`.
+docs/v0.4.0-implementation-plan.md:380:$oh-my-codex:team implement AutoForge V2 v0.4.0 according to .omx/specs/v040-spec.md and .omx/plans/v040-implementation-plan.md. Obey package boundaries. P1 must wait until P0 run path/helper/API is stable. Do not implement UI, SQLite, embedding, or product multi-agent scope.
+docs/v0.4.0-spec.md:1:# AutoForge V2 v0.4.0 Spec — Recoverable Bounded Execution Kernel
+docs/v0.4.0-spec.md:6:**Baseline:** v0.3.0 closeout PASS at `docs/v0.3.0-closeout-evidence.md`  
+docs/v0.4.0-spec.md:13:v0.4.0 should **not** be a UI, SQLite, embedding, or multi-agent milestone. It should be the first durability milestone after v0.3.0: a **recoverable bounded execution kernel**.
+docs/v0.4.0-spec.md:15:v0.3.0 closed path correctness, real gate context, MCP replay credibility, and deterministic run-loop mutation. The explicitly deferred items now define v0.4.0:
+docs/v0.4.0-spec.md:35:5. **Conservative First** — no SQLite, no web UI, no embedding search, and no product multi-agent orchestration in v0.4.0.
+docs/v0.4.0-spec.md:41:### Implemented in v0.3.0
+docs/v0.4.0-spec.md:49:### Deferred into v0.4.0
+docs/v0.4.0-spec.md:59:## 3. v0.4.0 Goal
+docs/v0.4.0-spec.md:75:The following are explicitly out of scope for v0.4.0:
+docs/v0.4.0-spec.md:290:v0.4.0 should harden the local MCP surface without pretending to be a production remote service.
+docs/v0.4.0-spec.md:310:v0.4.0 is complete only if all of the following pass:
+docs/06-mvp-scope.md:4:**状态:** v0.3.0 closeout 后的保守 MVP 真相（2026-05-13）
+docs/06-mvp-scope.md:8:## v0.3.0 Closeout 状态
+docs/06-mvp-scope.md:10:截至 v0.3.0，AutoForge V2 已形成可运行的保守单 Agent MVP：CLI、事件日志、状态机、Spec/Plan/Gate、MCP 基础面、项目根目录 `--dir` 契约、以及 v0.3 run-loop 确定性语义均有测试或一次性 smoke 证据。
+docs/06-mvp-scope.md:12:仍不属于 v0.3.0：真正崩溃恢复、worker pool、多 Agent 产品内协调、SQLite、Web/TUI、embedding search、发布安装器、外部 MCP 安全加固。
+internal/verify/report_test.go:42:	if envelope.SchemaVersion != types.GateReportSchemaVersion {
+internal/verify/report_test.go:43:		t.Fatalf("SchemaVersion = %q", envelope.SchemaVersion)
+internal/mcp/server_test.go:68:func TestInitializeReportsConfiguredServerVersion(t *testing.T) {
+internal/mcp/server_test.go:69:	s := NewMCPServerWithVersion("", newStubDispatcher(), "9.8.7-test")
+docs/v0.3.0-closeout-evidence.md:1:# AutoForge V2 v0.3.0 Closeout Evidence
+docs/v0.3.0-closeout-evidence.md:4:**Scope:** v0.3.0 closeout only; v0.4 features remain deferred.
+docs/v0.3.0-closeout-evidence.md:6:**Verdict:** PASS — v0.3.0 closeout completed after P0/P1/P2 integration and final P3 proof.
+docs/v0.3.0-closeout-evidence.md:15:| P3 Docs/Version/Proof | current P3 commit | version/docs/evidence refresh plus final deterministic proof below |
+docs/v0.3.0-closeout-evidence.md:43:Final smoke built a binary with `-ldflags "-X main.Version=0.3.0"` and ran against an isolated project root.
+docs/v0.3.0-closeout-evidence.md:46:autoforge version 0.3.0
+docs/v0.3.0-closeout-evidence.md:66:## v0.3.0 Boundary
+internal/mcp/server.go:67:	return NewMCPServerWithVersion(addr, dispatcher, "0.3.0")
+internal/mcp/server.go:70:// NewMCPServerWithVersion creates a new MCPServer with the given ToolDispatcher
+internal/mcp/server.go:72:func NewMCPServerWithVersion(addr string, dispatcher ToolDispatcher, version string) *MCPServer {
+internal/mcp/server.go:172:				"protocolVersion": "2024-11-05",
+internal/mcp/server.go:258:	return RunStdioWithVersion(ctx, dispatcher, "0.3.0")
+internal/mcp/server.go:261:// RunStdioWithVersion runs the MCP server in stdio mode and reports version
+internal/mcp/server.go:263:func RunStdioWithVersion(ctx context.Context, dispatcher ToolDispatcher, version string) error {
+internal/verify/report.go:39:		SchemaVersion:       types.GateReportSchemaVersion,
+internal/cli/root.go:24:	rootCmd.AddCommand(NewVersionCmd(rt.Version))
+internal/cli/gate_test.go:118:	if envelope.SchemaVersion != types.GateReportSchemaVersion {
+internal/cli/gate_test.go:119:		t.Fatalf("schema_version = %q, want %q", envelope.SchemaVersion, types.GateReportSchemaVersion)
+internal/cli/run_test.go:112:	rt := &Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+internal/cli/run_test.go:157:	initCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+internal/cli/run_test.go:166:	first := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+internal/cli/run_test.go:175:	resume := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+internal/cli/run_test.go:196:	rt := &Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+internal/cli/run_test.go:234:	rt := &Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+internal/cli/run_test.go:805:	initCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{}})
+internal/cli/run_test.go:814:	runCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+internal/cli/run_test.go:980:	initCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{}})
+internal/cli/run_test.go:993:	root := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{}})
+internal/cli/runtime.go:33:	Version        string
+internal/cli/version.go:5:// NewVersionCmd creates the "autoforge version" cobra command.
+internal/cli/version.go:6:func NewVersionCmd(version string) *cobra.Command {
+internal/cli/verify_test.go:141:	if envelope.SchemaVersion != types.GateReportSchemaVersion {
+internal/cli/verify_test.go:142:		t.Fatalf("schema_version = %q, want %q", envelope.SchemaVersion, types.GateReportSchemaVersion)
+internal/cli/root_test.go:104:		Version:        "test",
+internal/cli/mcp.go:48:				return mcp.RunStdioWithVersion(ctx, handler, rt.Version)
+internal/cli/mcp.go:55:			server := mcp.NewMCPServerWithVersion(addr, handler, rt.Version)
+internal/cli/version_test.go:9:func TestVersionCmd(t *testing.T) {
+internal/cli/version_test.go:10:	cmd := NewVersionCmd("1.2.3-test")
+internal/cli/version_test.go:24:func TestVersionCmd_DefaultVersion(t *testing.T) {
+internal/cli/version_test.go:25:	cmd := NewVersionCmd("")

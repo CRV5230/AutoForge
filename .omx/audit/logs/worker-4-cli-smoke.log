@@ -1,0 +1,58 @@
+# CLI smoke evidence - worker-4
+timestamp: 2026-05-14T05:38:29+08:00
+SMOKE=/tmp/autoforge-v2-worker4-smoke-52808
+## ./autoforge version
+autoforge version 0.4.0
+## ./autoforge --dir $SMOKE init
+Initialized /tmp/autoforge-v2-worker4-smoke-52808/.autoforge/ with event log and config
+## files after init
+/tmp/autoforge-v2-worker4-smoke-52808/.autoforge/config.yaml
+/tmp/autoforge-v2-worker4-smoke-52808/.autoforge/event.log
+## ./autoforge --dir $SMOKE status
+Status: IDLE
+## ./autoforge --dir $SMOKE verify
+Gate: FAILED
+Checks:
+  Test Failure: FAIL [FAILED (pattern ./...: directory prefix . does not contain main module or its selected dependencies)]
+  File Missing: FAIL [FAILED (missing: README.md, go.mod)]
+  DAG Valid: FAIL [NOT_VERIFIED (no DAG loaded)]
+  Log Integrity: PASS [VERIFIED (empty event log)]
+  State Replay: PASS [ADVISORY (no state transitions in log)]
+  Evidence Missing: FAIL [NOT_VERIFIED (no task evidence found)]
+  Coverage: FAIL [NOT_VERIFIED (no handoff or DAG available)]
+  Traceability: FAIL [NOT_VERIFIED (no DAG loaded)]
+  Build Failure: FAIL [FAILED (pattern ./...: directory prefix . does not contain main module or its selected dependencies)]
+  Human Decision Required: FAIL [NOT_VERIFIED (no evidence directory found)]
+Advisory Flags:
+  No DAG loaded (medium): No task DAG available — drift detection skipped
+  Architecture Drift (medium): No drift detected — all directories follow expected layout
+  Module Boundaries (low): No cross-module import violations detected
+  Weak Abstraction (low): No obvious duplicate code patterns detected
+  Suspicious Complexity (medium): No files exceed 500 lines
+  Security Concern (high): No obvious security concerns detected
+  Performance Risk (low): No benchmark files found — performance regression risk
+  Maintainability (medium): All source files have corresponding tests
+  Independent Review Skipped (medium): No external independent review has been performed
+  Spec-Plan Drift: spec (medium): Cannot check spec-plan consistency: missing handoff or DAG
+  Plan-Task Drift: plan (medium): Cannot check plan-task consistency: empty or nil DAG
+  Task-Memory Drift: DAG (low): No DAG tasks to check against memory
+Drift Detected: true
+Error: gate verification FAILED
+Usage:
+  autoforge verify [flags]
+
+Flags:
+  -h, --help            help for verify
+      --json            emit machine-readable gate report JSON
+      --report string   write machine-readable gate report JSON to path
+
+Global Flags:
+      --dir string   project directory (default: current working directory)
+
+gate verification FAILED
+## ./autoforge --dir $SMOKE gate
+Gate: IDLE → BLOCKED | FAILED | 2/10 checks passed
+Changed: drift detected; failures: Test Failure, File Missing, DAG Valid, Evidence Missing, Coverage, Traceability, Build Failure, Human Decision Required
+Needs review: [yellow] No DAG loaded: No task DAG available — drift detection skipped; [yellow] Architecture Drift: No drift detected — all directories follow expected layout; [yellow] Suspicious Complexity: No files exceed 500 lines; [red] Security Concern: No obvious security concerns detected; [yellow] Maintainability: All source files have corresponding tests; [yellow] Independent Review Skipped: No external independent review has been performed; [yellow] Spec-Plan Drift: spec: Cannot check spec-plan consistency: missing handoff or DAG; [yellow] Plan-Task Drift: plan: Cannot check plan-task consistency: empty or nil DAG
+Risk: High — gate checks failed
+Decision: Fix failures / Request human review / Block transition

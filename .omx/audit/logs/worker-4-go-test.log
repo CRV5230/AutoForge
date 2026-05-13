@@ -1,0 +1,25 @@
+# command evidence - worker-4
+timestamp: 2026-05-14T05:37:23+08:00
+
+## git status --short
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+
+## go test ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.030s
+ok  	github.com/autoforge/autoforge/internal/cli	1.933s
+ok  	github.com/autoforge/autoforge/internal/config	(cached)
+ok  	github.com/autoforge/autoforge/internal/confirm	(cached)
+ok  	github.com/autoforge/autoforge/internal/core	(cached)
+ok  	github.com/autoforge/autoforge/internal/mcp	0.684s
+ok  	github.com/autoforge/autoforge/internal/memory	(cached)
+ok  	github.com/autoforge/autoforge/internal/plan	(cached)
+ok  	github.com/autoforge/autoforge/internal/spec	(cached)
+ok  	github.com/autoforge/autoforge/internal/verify	(cached)
+ok  	github.com/autoforge/autoforge/pkg/types	(cached)
+ok  	github.com/autoforge/autoforge/test/integration	(cached)

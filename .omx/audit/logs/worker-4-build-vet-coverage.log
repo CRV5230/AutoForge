@@ -1,0 +1,20 @@
+# vet/build/coverage evidence - worker-4
+timestamp: 2026-05-14T05:37:37+08:00
+
+## go vet ./...
+
+## go test -cover ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.018s	coverage: 0.0% of statements
+ok  	github.com/autoforge/autoforge/internal/cli	0.626s	coverage: 69.2% of statements
+ok  	github.com/autoforge/autoforge/internal/config	(cached)	coverage: 80.0% of statements
+ok  	github.com/autoforge/autoforge/internal/confirm	(cached)	coverage: 84.5% of statements
+ok  	github.com/autoforge/autoforge/internal/core	(cached)	coverage: 85.1% of statements
+ok  	github.com/autoforge/autoforge/internal/mcp	0.343s	coverage: 38.3% of statements
+ok  	github.com/autoforge/autoforge/internal/memory	(cached)	coverage: 50.7% of statements
+ok  	github.com/autoforge/autoforge/internal/plan	(cached)	coverage: 87.6% of statements
+ok  	github.com/autoforge/autoforge/internal/spec	(cached)	coverage: 69.0% of statements
+ok  	github.com/autoforge/autoforge/internal/verify	(cached)	coverage: 63.0% of statements
+ok  	github.com/autoforge/autoforge/pkg/types	(cached)	coverage: 36.1% of statements
+ok  	github.com/autoforge/autoforge/test/integration	(cached)	coverage: [no statements]
+
+## go build ./cmd/autoforge
