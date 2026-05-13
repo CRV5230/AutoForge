@@ -88,6 +88,10 @@ func AggregateResults(blocks []types.HardBlock, flags []types.AdvisoryFlag) *typ
 		}
 	}
 
+	if result == types.GateVERIFIED && len(flags) > 0 {
+		result = types.GateADVISORY
+	}
+
 	return &types.GateReport{
 		Result:        result,
 		HardBlocks:    blocks,

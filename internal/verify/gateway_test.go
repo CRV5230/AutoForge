@@ -717,8 +717,8 @@ func TestAggregateResults_WithAdvisories(t *testing.T) {
 		{Name: "Style Violation", Severity: "low", Description: "some issue"},
 	}
 	report := AggregateResults(blocks, flags)
-	if report.Result != types.GateVERIFIED {
-		t.Errorf("expected VERIFIED, got %v", report.Result)
+	if report.Result != types.GateADVISORY {
+		t.Errorf("expected ADVISORY, got %v", report.Result)
 	}
 	if len(report.AdvisoryFlags) != 1 {
 		t.Errorf("expected 1 advisory flag, got %d", len(report.AdvisoryFlags))
