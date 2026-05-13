@@ -533,8 +533,11 @@ func TestCompleteTaskAndAdvance_Success(t *testing.T) {
 
 	dag := &types.TaskDAG{
 		Tasks: []types.Task{
-			{ID: "T1", Intent: "do thing", Status: types.TaskPending, Dependencies: nil},
-			{ID: "T2", Intent: "do next", Status: types.TaskPending, Dependencies: []string{"T1"}},
+			{ID: "T1", Intent: "do thing", Status: types.TaskPending},
+			{ID: "T2", Intent: "do next", Status: types.TaskPending},
+		},
+		Edges: []types.Edge{
+			{From: "T1", To: "T2", Type: "blocks"},
 		},
 	}
 	result, err := m.CompleteTaskAndAdvance("T1", json.RawMessage(`{"status":"ok"}`), dag)
@@ -929,3 +932,55 @@ func TestHandleTaskFailure_InvalidClass_DefaultsToClass1_2(t *testing.T) {
 		t.Error("expected 'class_1_2' trigger in state transition events")
 	}
 }
+
+
+// --- FAILED_CLASSIFIED semantics tests ---
+
+func TestFAILED_CLASSIFIED_AllSevenOutboundTransitions(t *testing.T) {
+	tests := []struct {
+		failureClass types.FailureClass
+		trigger      string
+		targetState  types.State
+	}{
+		{types.FailureTransient, "class_1_2", types.StateRETRYING},
+		{types.FailureDeterministic, "class_2", types.StateFIX_TASK_CREATED},
+		{types.FailureTaskDefinition, "class_3", types.StateBLOCKED},
+		{types.FailurePlanStructural, "class_4_5", types.StateREPLAN_REQUIRED},
+		{types.FailureSpecContradiction, "class_6", types.StateSPEC_REVISION_REQUIRED},
+		{types.FailureVerificationGap, "class_2", types.StateFIX_TASK_CREATED},
+		{types.FailureMemoryCorruption, "class_7_8", types.StateHUMAN_REQUIRED},
+		{types.FailureHighRiskIrreversible, "class_7_8", types.StateHUMAN_REQUIRED},
+	}
+	for _, tc := range tests {
+		t.Run(tc.failureClass.String(), func(t *testing.T) {
+			if !IsValidTransition(types.StateFAILED_CLASSIFIED, tc.targetState, tc.trigger) {
+				t.Errorf("FAILED_CLASSIFIED --[%s]--> %s should be valid", tc.trigger, tc.targetState)
+			}
+		})
+	}
+	if !IsValidTransition(types.StateFAILED_CLASSIFIED, types.StateABORTED, "unrecoverable") {
+		t.Error("FAILED_CLASSIFIED --[unrecoverable]--> ABORTED should be valid")
+	}
+}
+
+func TestFAILED_CLASSIFIED_NoDirectRunningToRecovery(t *testing.T) {
+	if IsValidTransition(types.StateRUNNING, types.StateRETRYING, "class_1_2") {
+		t.Error("RUNNING --[class_1_2]--> RETRYING should NOT be valid (must route through FAILED_CLASSIFIED)")
+	}
+	if IsValidTransition(types.StateRUNNING, types.StateHUMAN_REQUIRED, "class_7_8") {
+		t.Error("RUNNING --[class_7_8]--> HUMAN_REQUIRED should NOT be valid (must route through FAILED_CLASSIFIED)")
+	}
+	if IsValidTransition(types.StateRUNNING, types.StateBLOCKED, "class_3") {
+		t.Error("RUNNING --[class_3]--> BLOCKED should NOT be valid (must route through FAILED_CLASSIFIED)")
+	}
+}
+
+func TestFAILED_CLASSIFIED_UnrecoverableTriggerValid(t *testing.T) {
+	if !IsValidTransition(types.StateFAILED_CLASSIFIED, types.StateABORTED, "unrecoverable") {
+		t.Error("FAILED_CLASSIFIED --[unrecoverable]--> ABORTED should be valid")
+	}
+	if !IsValidTransition(types.StateBLOCKED, types.StateABORTED, "unrecoverable") {
+		t.Error("BLOCKED --[unrecoverable]--> ABORTED should be valid")
+	}
+}
+

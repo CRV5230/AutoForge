@@ -1,18 +1,24 @@
 package cli
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
+	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/mcp"
+	"github.com/autoforge/autoforge/pkg/types"
 	"github.com/spf13/cobra"
 )
 
 // NewMCPCmd creates the "autoforge mcp" cobra command.
 func NewMCPCmd(rt *Runtime) *cobra.Command {
 	var port int
+	var stdio bool
 
 	cmd := &cobra.Command{
 		Use:   "mcp",
@@ -20,11 +26,19 @@ func NewMCPCmd(rt *Runtime) *cobra.Command {
 		Long: `Start an MCP (Model Context Protocol) JSON-RPC server that Codex
 can connect to for task dispatch, verification, and decision flow.
 
-The server listens on localhost. Use --port 0 for a random port.`,
+The server listens on localhost. Use --port 0 for a random port.
+Use --stdio for line-delimited JSON-RPC over stdin/stdout (for subprocess clients).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			addr := fmt.Sprintf("127.0.0.1:%d", port)
-
+			// Load DAG and spec from disk so handlers have context.
 			handler := mcp.NewHandler(rt.Machine, rt.EventLog, rt.SpecEngine, rt.PlanEngine, rt.VerifyGateway, rt.ConfirmSurface)
+			loadHandlerContext(handler, rt.ProjectDir)
+
+			if stdio {
+				ctx := context.Background()
+				return mcp.RunStdio(ctx, handler)
+			}
+
+			addr := fmt.Sprintf("127.0.0.1:%d", port)
 			server := mcp.NewMCPServer(addr, handler)
 
 			// Start the server in a goroutine.
@@ -67,5 +81,26 @@ The server listens on localhost. Use --port 0 for a random port.`,
 	}
 
 	cmd.Flags().IntVarP(&port, "port", "p", 0, "Port to listen on (0 = random)")
+	cmd.Flags().BoolVar(&stdio, "stdio", false, "Run in stdio mode (line-delimited JSON-RPC over stdin/stdout)")
 	return cmd
+}
+
+// loadHandlerContext loads plan.json and spec.json from disk into the handler
+// so that tools like autoforge.task.complete have access to the current DAG.
+func loadHandlerContext(h *mcp.Handler, projectDir string) {
+	planPath := filepath.Join(projectDir, ".autoforge", "plan.json")
+	if data, err := os.ReadFile(planPath); err == nil {
+		var dag types.TaskDAG
+		if err := json.Unmarshal(data, &dag); err == nil {
+			h.DAG = &dag
+		}
+	}
+
+	specPath := filepath.Join(projectDir, ".autoforge", "spec.json")
+	if data, err := os.ReadFile(specPath); err == nil {
+		var handoff core.SpecHandoffPacket
+		if err := json.Unmarshal(data, &handoff); err == nil && handoff.Goal != "" {
+			h.Handoff = &handoff
+		}
+	}
 }

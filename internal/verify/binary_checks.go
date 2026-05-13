@@ -105,15 +105,21 @@ func CheckDAGValid(dag *types.TaskDAG) types.HardBlock {
 		}
 		taskIDs[t.ID] = true
 	}
-	for _, t := range dag.Tasks {
-		for _, dep := range t.Dependencies {
-			if !taskIDs[dep] {
-				return types.HardBlock{
-					Name:        "DAG Valid",
-					Passed:      false,
-					Evidence:    fmt.Sprintf("FAILED (task %s depends on unknown task %s)", t.ID, dep),
-					Enforcement: "skip_if_missing",
-				}
+	for _, e := range dag.Edges {
+		if !taskIDs[e.From] {
+			return types.HardBlock{
+				Name:        "DAG Valid",
+				Passed:      false,
+				Evidence:    fmt.Sprintf("FAILED (edge source %s is not a known task)", e.From),
+				Enforcement: "skip_if_missing",
+			}
+		}
+		if !taskIDs[e.To] {
+			return types.HardBlock{
+				Name:        "DAG Valid",
+				Passed:      false,
+				Evidence:    fmt.Sprintf("FAILED (edge target %s is not a known task)", e.To),
+				Enforcement: "skip_if_missing",
 			}
 		}
 	}

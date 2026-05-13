@@ -131,15 +131,18 @@ func CheckPlanTaskConsistency(dag *types.TaskDAG) []DriftEntry {
 				Target:    "intent required",
 			})
 		}
-		for _, dep := range t.Dependencies {
-			if !taskIDs[dep] {
-				drifts = append(drifts, DriftEntry{
-					Dimension: "plan-task",
-					Severity:  "high",
-					Message:   fmt.Sprintf("Task %q depends on unknown task %q", t.ID, dep),
-					Source:    t.ID,
-					Target:    dep,
-				})
+		// Edge-based dependency validation.
+		for _, e := range dag.Edges {
+			if e.To == t.ID {
+				if !taskIDs[e.From] {
+					drifts = append(drifts, DriftEntry{
+						Dimension: "plan-task",
+						Severity:  "high",
+						Message:   fmt.Sprintf("Task %q depends on unknown task %q", t.ID, e.From),
+						Source:    t.ID,
+						Target:    e.From,
+					})
+				}
 			}
 		}
 	}

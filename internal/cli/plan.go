@@ -53,10 +53,8 @@ func NewPlanCmd(rt *Runtime) *cobra.Command {
 			for _, t := range dag.Tasks {
 				cmd.Printf("  %s: %s [risk: %s]\n", t.ID, t.Intent, t.RiskLevel)
 			}
-			frontier, err := rt.PlanEngine.ActiveFrontier(dag)
-			if err == nil {
-				cmd.Printf("Active frontier: %d tasks\n", len(frontier))
-			}
+			frontier := dag.ActiveFrontier(nil)
+			cmd.Printf("Active frontier: %d tasks\n", len(frontier))
 			report := plan.PlanReadinessGate(dag, handoff)
 			cmd.Printf("Plan Readiness Gate: %s\n", report.Result)
 			if report.Result != types.GateVERIFIED {

@@ -1,42 +1,45 @@
 package confirm
 
-// CalibratedConfirmationQuality tracks basic calibration statistics for the
-// confirmation surface. It counts regret and surprise events to compute
-// quality rates. MVP: both rates return 0 until calibration data is collected.
+// CalibratedConfirmationQuality tracks calibration statistics for the
+// confirmation surface, delegating to a QualityTracker for computed metrics.
 type CalibratedConfirmationQuality struct {
-	regretCount    int
-	surpriseCount  int
-	totalDecisions int
+	tracker *QualityTracker
+}
+
+// NewCalibratedConfirmationQuality creates a CalibratedConfirmationQuality
+// backed by the given QualityTracker. If tracker is nil, a new empty
+// QualityTracker is created.
+func NewCalibratedConfirmationQuality(tracker *QualityTracker) *CalibratedConfirmationQuality {
+	if tracker == nil {
+		tracker = NewQualityTracker()
+	}
+	return &CalibratedConfirmationQuality{tracker: tracker}
 }
 
 // RecordDecision records an outcome decision for quality tracking.
-// The outcome parameter describes the decision result (e.g. "approved", "revised", "blocked").
+// Constructs a DecisionRecord and delegates to the underlying QualityTracker.
 func (ccq *CalibratedConfirmationQuality) RecordDecision(outcome string) {
-	ccq.totalDecisions++
-	_ = outcome
+	ccq.tracker.RecordDecision(DecisionRecord{
+		Outcome: outcome,
+		Status:  outcome,
+	})
 }
 
-// RegretRate returns the fraction of decisions that resulted in regret.
-// MVP stub: always returns 0.
+// RegretRate returns the fraction of decisions that resulted in regret,
+// computed from the underlying QualityTracker.
 func (ccq *CalibratedConfirmationQuality) RegretRate() float64 {
-	if ccq.totalDecisions == 0 {
-		return 0
-	}
-	// MVP stub: regret tracking not yet implemented.
-	return 0
+	m := ccq.tracker.Compute()
+	return m.RegretRate
 }
 
-// SurpriseRate returns the fraction of decisions that resulted in surprise.
-// MVP stub: always returns 0.
+// SurpriseRate returns the fraction of decisions that resulted in surprise,
+// computed from the underlying QualityTracker.
 func (ccq *CalibratedConfirmationQuality) SurpriseRate() float64 {
-	if ccq.totalDecisions == 0 {
-		return 0
-	}
-	// MVP stub: surprise tracking not yet implemented.
-	return 0
+	m := ccq.tracker.Compute()
+	return m.SurpriseRate
 }
 
 // TotalDecisions returns the total number of decisions recorded.
 func (ccq *CalibratedConfirmationQuality) TotalDecisions() int {
-	return ccq.totalDecisions
+	return ccq.tracker.TotalDecisions()
 }

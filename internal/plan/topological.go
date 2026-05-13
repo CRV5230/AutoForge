@@ -12,12 +12,6 @@ const MaxDAGDepth = 4
 // MaxCriticalPath is the maximum allowed critical path length.
 const MaxCriticalPath = 10
 
-// MinFrontierTasks is the minimum number of runnable tasks in the active frontier.
-const MinFrontierTasks = 3
-
-// MaxFrontierTasks is the maximum number of runnable tasks in the active frontier.
-const MaxFrontierTasks = 5
-
 // TopologicalSort implements Kahn's algorithm on a TaskDAG and returns the
 // topological ordering of task IDs.
 func TopologicalSort(dag *types.TaskDAG) ([]string, error) {
@@ -80,45 +74,6 @@ func CriticalPath(dag *types.TaskDAG) ([]string, int) {
 	}
 
 	return path, maxDist
-}
-
-// ActiveFrontier returns task IDs (not Task structs) that are runnable —
-// all their dependencies (from preceding tasks) are in the completed set.
-// Limits output to 3–5 tasks.
-func ActiveFrontier(dag *types.TaskDAG, completed []string) []string {
-	if dag == nil || len(dag.Tasks) == 0 {
-		return nil
-	}
-
-	completedSet := make(map[string]bool, len(completed))
-	for _, id := range completed {
-		completedSet[id] = true
-	}
-
-	// Build the set of blocked tasks: any task that has an incoming edge
-	// from a task not yet completed.
-	blocked := make(map[string]bool)
-	for _, e := range dag.Edges {
-		if !completedSet[e.From] {
-			blocked[e.To] = true
-		}
-	}
-
-	var frontier []string
-	for _, t := range dag.Tasks {
-		if completedSet[t.ID] {
-			continue
-		}
-		if !blocked[t.ID] {
-			frontier = append(frontier, t.ID)
-		}
-	}
-
-	limit := MaxFrontierTasks
-	if len(frontier) < limit {
-		limit = len(frontier)
-	}
-	return frontier[:limit]
 }
 
 // ValidateDAGConstraints checks all structural constraints on the DAG:

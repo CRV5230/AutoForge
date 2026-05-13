@@ -36,7 +36,6 @@ type Task struct {
 	ID              string     `json:"id" yaml:"id"`
 	Intent          string     `json:"intent" yaml:"intent"`
 	Status          TaskStatus `json:"status" yaml:"status"`
-	Dependencies    []string   `json:"dependencies" yaml:"dependencies"`
 	CompletionCheck string     `json:"completion_check" yaml:"completion_check"`
 	RiskLevel       string     `json:"risk_level" yaml:"risk_level"`
 	Reversible      bool       `json:"reversible" yaml:"reversible"`
@@ -56,4 +55,37 @@ type Edge struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 	Type string `json:"type"` // "blocks", "depends_on"
+}
+
+// ActiveFrontier returns tasks that are pending and whose edge-based dependencies
+// are all satisfied (the blocking task is in the completed set).
+func (dag *TaskDAG) ActiveFrontier(completed []string) []Task {
+	if dag == nil || len(dag.Tasks) == 0 {
+		return nil
+	}
+	inDegree := make(map[string]int)
+	for _, edge := range dag.Edges {
+		if !containsStr(completed, edge.From) {
+			inDegree[edge.To]++
+		}
+	}
+	var frontier []Task
+	for _, t := range dag.Tasks {
+		if t.Status != TaskPending {
+			continue
+		}
+		if inDegree[t.ID] == 0 {
+			frontier = append(frontier, t)
+		}
+	}
+	return frontier
+}
+
+func containsStr(slice []string, s string) bool {
+	for _, v := range slice {
+		if v == s {
+			return true
+		}
+	}
+	return false
 }

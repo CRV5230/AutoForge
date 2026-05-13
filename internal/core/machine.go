@@ -263,12 +263,8 @@ func (m *Machine) CompleteTaskAndAdvance(taskID string, evidence json.RawMessage
 
 	// If we have a DAG, recompute the active frontier.
 	if dag != nil {
-		var frontier []types.Task
-		if m.planEngine != nil {
-			frontier, _ = m.planEngine.ActiveFrontier(dag)
-		} else {
-			frontier = ActiveFrontier(dag)
-		}
+		completedIDs := completedTaskIDs(dag)
+		frontier := dag.ActiveFrontier(completedIDs)
 		if len(frontier) > 0 {
 			next := frontier[0]
 			result.NextAction = types.ActionDISPATCH_TASK
@@ -431,33 +427,17 @@ func (m *Machine) SetPlanEngine(pe PlanEngine) {
 	m.planEngine = pe
 }
 
-// ActiveFrontier extracts runnable tasks from a DAG whose dependencies are satisfied.
-// Delegates to the plan package implementation when available.
-func ActiveFrontier(dag *types.TaskDAG) []types.Task {
-	if dag == nil || len(dag.Tasks) == 0 {
+// completedTaskIDs returns the IDs of all completed tasks in the DAG.
+func completedTaskIDs(dag *types.TaskDAG) []string {
+	if dag == nil {
 		return nil
 	}
-	completed := make(map[string]bool)
+	var ids []string
 	for _, t := range dag.Tasks {
 		if t.Status == types.TaskCompleted {
-			completed[t.ID] = true
+			ids = append(ids, t.ID)
 		}
 	}
-	var frontier []types.Task
-	for _, t := range dag.Tasks {
-		if t.Status != types.TaskPending {
-			continue
-		}
-		allDepsMet := true
-		for _, dep := range t.Dependencies {
-			if !completed[dep] {
-				allDepsMet = false
-				break
-			}
-		}
-		if allDepsMet {
-			frontier = append(frontier, t)
-		}
-	}
-	return frontier
+	return ids
 }
+

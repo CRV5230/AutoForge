@@ -109,12 +109,12 @@ func TestE2E_HappyPath(t *testing.T) {
 	// --- Phase 4: Run (simulate task execution) ---
 	completed := make([]string, 0)
 	for i := 0; i < len(dag.Tasks); i++ {
-		frontier := plan.ActiveFrontier(dag, completed)
+		frontier := dag.ActiveFrontier(completed)
 		if len(frontier) == 0 {
 			break
 		}
 		// Complete the first frontier task.
-		taskID := frontier[0]
+		taskID := frontier[0].ID
 		completed = append(completed, taskID)
 
 		// Simulate task completion by updating status.
@@ -245,7 +245,7 @@ func TestE2E_ConfirmCardThroughPipeline(t *testing.T) {
 	}
 
 	// New metrics tracking.
-	metrics := &confirm.CalibratedConfirmationQuality{}
+	metrics := confirm.NewCalibratedConfirmationQuality(nil)
 	metrics.RecordDecision("approved")
 	metrics.RecordDecision("revised")
 	if metrics.TotalDecisions() != 2 {

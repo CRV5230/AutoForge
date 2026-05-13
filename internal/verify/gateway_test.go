@@ -553,7 +553,10 @@ func TestCheckDAGValid_DuplicateID(t *testing.T) {
 func TestCheckDAGValid_UnknownDep(t *testing.T) {
 	dag := &types.TaskDAG{
 		Tasks: []types.Task{
-			{ID: "t1", Dependencies: []string{"t99"}},
+			{ID: "t1"},
+		},
+		Edges: []types.Edge{
+			{From: "t99", To: "t1", Type: "blocks"},
 		},
 	}
 	hb := CheckDAGValid(dag)

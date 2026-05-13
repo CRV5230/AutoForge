@@ -106,7 +106,10 @@ func TestPlanTaskConsistency_ValidDAG(t *testing.T) {
 	dag := &types.TaskDAG{
 		Tasks: []types.Task{
 			{ID: "t1", Intent: "first task"},
-			{ID: "t2", Intent: "second task", Dependencies: []string{"t1"}},
+			{ID: "t2", Intent: "second task"},
+		},
+		Edges: []types.Edge{
+			{From: "t1", To: "t2", Type: "blocks"},
 		},
 	}
 	drifts := CheckPlanTaskConsistency(dag)
@@ -130,7 +133,10 @@ func TestPlanTaskConsistency_EmptyIntent(t *testing.T) {
 func TestPlanTaskConsistency_UnknownDependency(t *testing.T) {
 	dag := &types.TaskDAG{
 		Tasks: []types.Task{
-			{ID: "t1", Intent: "task", Dependencies: []string{"t99"}},
+			{ID: "t1", Intent: "task"},
+		},
+		Edges: []types.Edge{
+			{From: "t99", To: "t1", Type: "blocks"},
 		},
 	}
 	drifts := CheckPlanTaskConsistency(dag)

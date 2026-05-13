@@ -53,7 +53,10 @@ func TestCompleteTaskAndAdvance_LogError_Propagated(t *testing.T) {
 	dag := &types.TaskDAG{
 		Tasks: []types.Task{
 			{ID: "T1", Intent: "do thing", Status: types.TaskPending},
-			{ID: "T2", Intent: "do next", Status: types.TaskPending, Dependencies: []string{"T1"}},
+			{ID: "T2", Intent: "do next", Status: types.TaskPending},
+		},
+		Edges: []types.Edge{
+			{From: "T1", To: "T2", Type: "blocks"},
 		},
 	}
 	// First task completes and triggers a dispatch log for T2.

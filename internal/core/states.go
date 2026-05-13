@@ -20,6 +20,12 @@ var validTransitions = map[types.State][]Transition{
 		{From: types.StateRUNNING, To: types.StateHUMAN_REQUIRED, Trigger: "phase_complete"},
 		{From: types.StateRUNNING, To: types.StateRECOVERED, Trigger: "all_done"},
 	},
+// StateFAILED_CLASSIFIED is a transient routing state. The machine never dwells
+// here — handleTaskFailure logs two sequential transitions (RUNNING→FAILED_CLASSIFIED
+// then FAILED_CLASSIFIED→recovery_target) while holding m.mu, then sets m.state
+// directly to the recovery target. The in-memory bypass is intentional: the event log
+// records both transitions for correct replay reconstruction via Replay(). No state
+// handler exists for FAILED_CLASSIFIED because it has zero dwell time.
 	types.StateFAILED_CLASSIFIED: {
 		{From: types.StateFAILED_CLASSIFIED, To: types.StateRETRYING, Trigger: "class_1_2"},
 		{From: types.StateFAILED_CLASSIFIED, To: types.StateFIX_TASK_CREATED, Trigger: "class_2"},

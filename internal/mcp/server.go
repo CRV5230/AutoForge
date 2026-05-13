@@ -1,11 +1,13 @@
 package mcp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"sync"
 )
 
@@ -112,7 +114,6 @@ func (s *MCPServer) Stop() error {
 
 // ServeHTTP handles incoming HTTP requests on /jsonrpc.
 func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// Track in-flight requests and recover from panics.
 	s.wg.Add(1)
 	defer s.wg.Done()
 	defer func() {
@@ -126,25 +127,64 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	resp := s.processRequest(r.Context(), req)
+	if resp.Error != nil {
+		writeError(w, resp.ID, resp.Error.Code, resp.Error.Message)
+		return
+	}
+	writeResult(w, resp.ID, resp.Result)
+}
+
+// processRequest handles a single JSON-RPC request against the configured
+// dispatcher and returns a response. Extracted from ServeHTTP so it can be
+// shared with the stdio transport path.
+func (s *MCPServer) processRequest(ctx context.Context, req JSONRPCRequest) JSONRPCResponse {
+	// Handle protocol-level methods that don't require a dispatcher.
+	switch req.Method {
+	case "initialize":
+		return JSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result: map[string]any{
+				"protocolVersion": "2024-11-05",
+				"capabilities": map[string]any{
+					"tools": map[string]any{},
+				},
+				"serverInfo": map[string]any{
+					"name":    "autoforge",
+					"version": "0.2.0-beta",
+				},
+			},
+		}
+	}
+
 	s.dispatcherMu.RLock()
 	dispatcher := s.dispatcher
 	s.dispatcherMu.RUnlock()
 
 	if dispatcher == nil {
-		writeError(w, req.ID, -32603, "No dispatcher configured")
-		return
+		return JSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Error:   &JSONRPCError{Code: -32603, Message: "No dispatcher configured"},
+		}
 	}
-
-	ctx := r.Context()
 
 	switch req.Method {
 	case "tools/list":
 		tools, err := dispatcher.ListTools(ctx)
 		if err != nil {
-			writeError(w, req.ID, -32603, fmt.Sprintf("List tools failed: %v", err))
-			return
+			return JSONRPCResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &JSONRPCError{Code: -32603, Message: fmt.Sprintf("List tools failed: %v", err)},
+			}
 		}
-		writeResult(w, req.ID, map[string]any{"tools": tools})
+		return JSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  map[string]any{"tools": tools},
+		}
 
 	case "tools/call":
 		var callParams struct {
@@ -152,23 +192,97 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Arguments json.RawMessage `json:"arguments"`
 		}
 		if err := json.Unmarshal(req.Params, &callParams); err != nil {
-			writeError(w, req.ID, -32602, fmt.Sprintf("Invalid params: %v", err))
-			return
+			return JSONRPCResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &JSONRPCError{Code: -32602, Message: fmt.Sprintf("Invalid params: %v", err)},
+			}
 		}
 		if callParams.Name == "" {
-			writeError(w, req.ID, -32602, "Missing tool name in params")
-			return
+			return JSONRPCResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &JSONRPCError{Code: -32602, Message: "Missing tool name in params"},
+			}
 		}
 		result, err := dispatcher.Dispatch(ctx, callParams.Name, callParams.Arguments)
 		if err != nil {
-			writeError(w, req.ID, -32603, fmt.Sprintf("Tool error: %v", err))
-			return
+			return JSONRPCResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   &JSONRPCError{Code: -32603, Message: fmt.Sprintf("Tool error: %v", err)},
+			}
 		}
-		writeResult(w, req.ID, result)
+		return JSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Result:  result,
+		}
 
 	default:
-		writeError(w, req.ID, -32601, fmt.Sprintf("Method %q not implemented", req.Method))
+		return JSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      req.ID,
+			Error:   &JSONRPCError{Code: -32601, Message: fmt.Sprintf("Method %q not implemented", req.Method)},
+		}
 	}
+}
+
+// RunStdio runs the MCP server in stdio mode: reads JSON-RPC requests from
+// os.Stdin and writes responses to os.Stdout. Blocks until EOF or context
+// cancellation. Each request is a single newline-delimited JSON object.
+func RunStdio(ctx context.Context, dispatcher ToolDispatcher) error {
+	s := &MCPServer{
+		dispatcher: dispatcher,
+		ctx:        ctx,
+	}
+
+	scanner := bufio.NewScanner(os.Stdin)
+	for scanner.Scan() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+
+		line := scanner.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+
+		var req JSONRPCRequest
+		if err := json.Unmarshal(line, &req); err != nil {
+			resp := JSONRPCResponse{
+				JSONRPC: "2.0",
+				ID:      nil,
+				Error:   &JSONRPCError{Code: -32700, Message: "Parse error"},
+			}
+			writeStdioResp(resp)
+			continue
+		}
+
+		resp := s.processRequest(ctx, req)
+		writeStdioResp(resp)
+	}
+
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("mcp stdio: read error: %w", err)
+	}
+	return nil
+}
+
+// writeStdioResp writes a JSON-RPC response as a single line to os.Stdout.
+func writeStdioResp(resp JSONRPCResponse) {
+	b, err := json.Marshal(resp)
+	if err != nil {
+		b, _ = json.Marshal(JSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      nil,
+			Error:   &JSONRPCError{Code: -32603, Message: "Internal error writing response"},
+		})
+	}
+	b = append(b, '\n')
+	os.Stdout.Write(b)
 }
 
 // Port returns the actual listening port, or 0 if not started.

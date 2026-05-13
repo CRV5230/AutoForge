@@ -43,7 +43,6 @@ type ModuleSpec struct {
 type PlanEngine interface {
 	BuildDAG(spec *SpecHandoffPacket) (*types.TaskDAG, error)
 	ValidateDAG(dag *types.TaskDAG) *types.GateReport
-	ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error)
 }
 
 // VerificationGateway is the phase-gate verification interface.

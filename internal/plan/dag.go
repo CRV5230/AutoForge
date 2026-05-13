@@ -125,11 +125,12 @@ func (b *DAGBuilder) BuildDAG(handoff *core.SpecHandoffPacket) (*types.TaskDAG, 
 	for _, t := range tasks {
 		taskSet[t.ID] = true
 	}
-	for _, t := range tasks {
-		for _, dep := range t.Dependencies {
-			if !taskSet[dep] {
-				return nil, fmt.Errorf("task %s depends on non-existent task %s", t.ID, dep)
-			}
+	for _, e := range edges {
+		if !taskSet[e.From] {
+			return nil, fmt.Errorf("edge source %s is not a known task", e.From)
+		}
+		if !taskSet[e.To] {
+			return nil, fmt.Errorf("edge target %s is not a known task", e.To)
 		}
 	}
 
@@ -195,14 +196,13 @@ func (b *DAGBuilder) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
 	}
 }
 
-// ActiveFrontier returns the first batch of runnable tasks by delegating
-// to the topological ActiveFrontier, then converting IDs back to Task objects.
+// ActiveFrontier returns runnable tasks by delegating to the DAG's own
+// ActiveFrontier method.
 func (b *DAGBuilder) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
 	if dag == nil || len(dag.Tasks) == 0 {
 		return nil, fmt.Errorf("DAG is empty")
 	}
 
-	// Collect completed task IDs
 	var completed []string
 	for _, t := range dag.Tasks {
 		if t.Status == types.TaskCompleted {
@@ -210,23 +210,7 @@ func (b *DAGBuilder) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
 		}
 	}
 
-	// Delegate to topological ActiveFrontier (returns IDs)
-	frontierIDs := ActiveFrontier(dag, completed)
-
-	// Map IDs back to Task objects
-	taskMap := make(map[string]types.Task, len(dag.Tasks))
-	for _, t := range dag.Tasks {
-		taskMap[t.ID] = t
-	}
-
-	var frontier []types.Task
-	for _, id := range frontierIDs {
-		if t, ok := taskMap[id]; ok {
-			frontier = append(frontier, t)
-		}
-	}
-
-	return frontier, nil
+	return dag.ActiveFrontier(completed), nil
 }
 
 // ---------------------------------------------------------------------------

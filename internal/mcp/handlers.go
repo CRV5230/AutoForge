@@ -24,6 +24,7 @@ type Handler struct {
 	VerifyGateway  core.VerificationGateway
 	ConfirmSurface core.ConfirmationSurface
 	DAG            *types.TaskDAG
+	Handoff        *core.SpecHandoffPacket
 }
 
 // NewHandler creates a new Handler with the given dependencies.
