@@ -20,7 +20,7 @@ import (
 )
 
 // Version is set via ldflags at build time.
-var Version = "0.1.0-alpha"
+var Version = "0.2.0-beta"
 
 func main() {
 	// Resolve project directory (default to current working directory).
