@@ -111,6 +111,59 @@ func TestServeHTTP_ToolsList(t *testing.T) {
 	}
 }
 
+func TestServeHTTP_BearerTokenAuth(t *testing.T) {
+	d := newStubDispatcher()
+	s := NewMCPServer("", d)
+	s.SetAuthToken("secret")
+
+	body, _ := json.Marshal(JSONRPCRequest{
+		JSONRPC: "2.0",
+		Method:  "initialize",
+		ID:      1,
+	})
+
+	for name, auth := range map[string]string{
+		"missing": "",
+		"wrong":   "Bearer wrong",
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/jsonrpc", bytes.NewReader(body))
+			if auth != "" {
+				req.Header.Set("Authorization", auth)
+			}
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, req)
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want 401", w.Code)
+			}
+		})
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/jsonrpc", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer secret")
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("authorized status = %d, want 200", w.Code)
+	}
+}
+
+func TestServeHTTP_NoAuthTokenAllowsRequest(t *testing.T) {
+	d := newStubDispatcher()
+	s := NewMCPServer("", d)
+	body, _ := json.Marshal(JSONRPCRequest{
+		JSONRPC: "2.0",
+		Method:  "initialize",
+		ID:      1,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/jsonrpc", bytes.NewReader(body))
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+}
+
 func TestServeHTTP_ToolsCall(t *testing.T) {
 	d := newStubDispatcher()
 	s := NewMCPServer("", d)
@@ -259,10 +312,17 @@ func TestMCPServer_GracefulShutdown(t *testing.T) {
 	errCh := make(chan error, 1)
 	go func() { errCh <- s.Start() }()
 
-	// Wait for the server to start listening.
-	time.Sleep(50 * time.Millisecond)
-
-	port := s.Port()
+	// Wait for the server to start listening. Under -race the listener can take
+	// longer than a fixed short sleep to become visible.
+	var port int
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		port = s.Port()
+		if port != 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if port == 0 {
 		t.Fatal("expected non-zero port after start")
 	}

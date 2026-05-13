@@ -9,10 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/mcp"
+	"github.com/autoforge/autoforge/internal/memory"
 	"github.com/autoforge/autoforge/pkg/types"
 	"github.com/spf13/cobra"
 )
@@ -24,6 +26,9 @@ func NewRunCmd(rt *Runtime) *cobra.Command {
 	var useLoop bool
 	var maxLoops int
 	var autoResume bool
+	var runID string
+	var stalePolicy string
+	var maxConcurrency int
 	cmd := &cobra.Command{
 		Use:   "run",
 		Short: "Run the state machine execution loop",
@@ -39,9 +44,10 @@ Requires the 'codex' CLI to be installed.
 With --loop, after each execution pass the machine re-plans and continues
 until the gate is VERIFIED and no tasks remain, or --max-loops is reached.
 
-With --resume, the loop loads .autoforge/loop.json bookkeeping before
-starting a new bounded pass. It is not crash recovery and does not restore
-in-flight task execution.`,
+With --resume, AutoForge replays the event log and run/attempt projections
+before starting a bounded pass. Stale in-flight task attempts block by default;
+use --stale-policy=retry to explicitly mark stale attempts interrupted and
+start new attempt ids.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.HasParent() {
 				if err := rt.BindProjectRuntime(true); err != nil {
@@ -73,41 +79,46 @@ in-flight task execution.`,
 			}
 
 			if useLoop {
-				return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, useCodex, maxLoops, autoResume)
+				return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, maxLoops, autoResume, runID, stalePolicy)
 			}
-			return runOnce(cmd, rt, planPath, evidenceDir, maxTasks, useCodex)
+			return runOnce(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, autoResume, runID, stalePolicy)
 		},
 	}
 
 	cmd.Flags().IntVarP(&maxTasks, "max-tasks", "n", 0, "Maximum number of tasks to execute (0 = unlimited)")
+	cmd.Flags().IntVar(&maxConcurrency, "max-concurrency", 1, "Maximum concurrent task attempts (must be > 0)")
 	cmd.Flags().BoolVar(&useCodex, "codex", false, "Use real Codex CLI execution via MCP subprocess client")
 	cmd.Flags().BoolVar(&useLoop, "loop", false, "Enable continuous autonomous execution loop")
 	cmd.Flags().IntVar(&maxLoops, "max-loops", 10, "Maximum loop iterations (default 10)")
-	cmd.Flags().BoolVar(&autoResume, "resume", false, "Load saved loop bookkeeping before starting (not crash recovery)")
+	cmd.Flags().BoolVar(&autoResume, "resume", false, "Resume a previous run by replaying run/attempt events")
+	cmd.Flags().StringVar(&runID, "run-id", "", "Run id to create, resume, or inspect")
+	cmd.Flags().StringVar(&stalePolicy, "stale-policy", "block", "Stale attempt policy: block or retry")
 	return cmd
 }
 
 // runOnce executes a single pass of the task execution loop.
 // Uses two-phase dispatch: Phase 1 runs evidence generation in parallel goroutines,
 // Phase 2 processes completion results serially in the main goroutine.
-func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks int, useCodex bool) error {
+func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks, maxConcurrency int, useCodex, resume bool, runID, stalePolicy string) error {
+	if maxConcurrency <= 0 {
+		return fmt.Errorf("--max-concurrency must be > 0")
+	}
+	if stalePolicy != "block" && stalePolicy != "retry" {
+		return fmt.Errorf("--stale-policy must be block or retry")
+	}
+
 	dag, err := loadOrBuildDAG(rt, planPath)
 	if err != nil {
 		return err
 	}
 
-	var mcpClient *mcp.Client
-	if useCodex {
-		binary, err := resolveAutoforgeBinary()
-		if err != nil {
-			return fmt.Errorf("resolve autoforge binary for --codex: %w", err)
-		}
-		ctx := context.Background()
-		mcpClient, err = mcp.StartClient(ctx, binary, "mcp", "--stdio")
-		if err != nil {
-			return fmt.Errorf("start MCP client: %w", err)
-		}
-		defer mcpClient.Close()
+	runCtx, err := prepareRunContext(cmd, rt, runID, resume, stalePolicy)
+	if err != nil {
+		return err
+	}
+	if runCtx != nil {
+		applyRunTaskStatuses(dag, runCtx.run)
+		cmd.Printf("Run ID: %s\n", runCtx.run.RunID)
 	}
 
 	if rt.Machine.CurrentState() != types.StateRUNNING {
@@ -127,32 +138,53 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 		frontier = frontier[:maxTasks]
 	}
 
-	// Phase 1: parallel evidence generation.
+	// Phase 1: bounded evidence generation.
 	type taskEvidence struct {
+		index    int
 		task     types.Task
+		attempt  types.AttemptProjection
 		evidence string // JSON string
 		err      error
 	}
 	results := make(chan taskEvidence, len(frontier))
+	var runMu sync.Mutex
+	resultsByID := make(map[string]taskEvidence, len(frontier))
+	started := 0
+	running := 0
 
-	for _, task := range frontier {
+	startNext := func() {
+		index := started
+		task := frontier[index]
+		started++
+		running++
 		cmd.Printf("Dispatching task: %s — %s\n", task.ID, task.Intent)
 		if rt.EventLog != nil {
 			logDispatch(rt.EventLog, task.ID)
 		}
-		go func(t types.Task) {
-			ev, err := evidenceGenerator(useCodex, mcpClient, t)
-			results <- taskEvidence{t, ev, err}
-		}(task)
+		go func(index int, t types.Task) {
+			attempt, err := startTaskAttempt(rt, runCtx, &runMu, t, useCodex)
+			if err != nil {
+				results <- taskEvidence{index: index, task: t, err: err}
+				return
+			}
+			ev, err := evidenceGenerator(useCodex, nil, t)
+			results <- taskEvidence{index: index, task: t, attempt: attempt, evidence: ev, err: err}
+		}(index, task)
 	}
 
 	// Drain every evidence result before completing any task. Evidence generation
 	// remains parallel, but task completion is deterministic: process the original
 	// frontier snapshot order rather than goroutine completion order.
-	resultsByID := make(map[string]taskEvidence, len(frontier))
-	for i := 0; i < len(frontier); i++ {
+	for started < len(frontier) && running < maxConcurrency {
+		startNext()
+	}
+	for len(resultsByID) < len(frontier) {
 		r := <-results
+		running--
 		resultsByID[r.task.ID] = r
+		if started < len(frontier) {
+			startNext()
+		}
 	}
 
 	// Phase 2: serial completion. The loop iterates over the pre-snapshot frontier,
@@ -165,33 +197,37 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 			return fmt.Errorf("task %s evidence generation missing result", task.ID)
 		}
 		if r.err != nil {
+			_ = finishTaskAttempt(rt, runCtx, &runMu, r.attempt, types.AttemptFailed, "", "execution_failed", r.err.Error())
 			return fmt.Errorf("task %s evidence generation failed: %w", r.task.ID, r.err)
 		}
 
 		evidence := json.RawMessage(r.evidence)
+		evidenceFile, err := writeTaskEvidence(evidenceDir, runCtx, r.task.ID, r.attempt.AttemptID, evidence, "ok", "")
+		if err != nil {
+			_ = finishTaskAttempt(rt, runCtx, &runMu, r.attempt, types.AttemptFailed, "", "evidence_write_failed", err.Error())
+			return fmt.Errorf("write evidence file for task %s: %w", r.task.ID, err)
+		}
 		result, err := rt.Machine.CompleteTaskAndAdvance(r.task.ID, evidence, dag)
 		if err != nil {
+			_ = finishTaskAttempt(rt, runCtx, &runMu, r.attempt, types.AttemptFailed, evidenceFile, "state_machine_failed", err.Error())
 			return fmt.Errorf("task %s failed: %w", r.task.ID, err)
 		}
 		cmd.Printf("  → %s, next: %s\n", r.task.ID, string(result.NextAction))
 		if result.FailureClass != nil {
+			_ = finishTaskAttempt(rt, runCtx, &runMu, r.attempt, types.AttemptFailed, evidenceFile, result.FailureClass.String(), "")
 			return fmt.Errorf("task %s FAILURE: %s", r.task.ID, result.FailureClass)
 		}
-
-		evidenceFile := filepath.Join(evidenceDir, r.task.ID+".json")
-		evData, err := json.MarshalIndent(map[string]any{
-			"task_id":  r.task.ID,
-			"status":   "ok",
-			"evidence": evidence,
-		}, "", "  ")
-		if err != nil {
-			return fmt.Errorf("marshal evidence file for task %s: %w", r.task.ID, err)
-		}
-		if err := os.WriteFile(evidenceFile, evData, 0644); err != nil {
-			return fmt.Errorf("write evidence file for task %s: %w", r.task.ID, err)
+		if err := finishTaskAttempt(rt, runCtx, &runMu, r.attempt, types.AttemptCompleted, evidenceFile, "", ""); err != nil {
+			return fmt.Errorf("finish task attempt for task %s: %w", r.task.ID, err)
 		}
 
 		completed++
+	}
+
+	if runCtx != nil && len(dag.ActiveFrontier(completedTaskIDs(dag))) == 0 {
+		if err := completeRun(rt, runCtx, &runMu); err != nil {
+			return fmt.Errorf("complete run projection: %w", err)
+		}
 	}
 
 	cmd.Printf("Run pass complete: %d task(s) executed, machine state: %s\n", completed, rt.Machine.CurrentState())
@@ -207,13 +243,18 @@ var evidenceGenerator = generateEvidence
 // This function is stateless and safe for concurrent invocation.
 func generateEvidence(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
 	if useCodex {
-		return executeCodexTask(mcpClient, task)
+		if mcpClient != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return executeCodexTask(ctx, mcpClient, task)
+		}
+		return executeCodexTaskIsolated(task)
 	}
 	return fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID), nil
 }
 
 // runLoop drives the continuous autonomous execution loop.
-func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks int, useCodex bool, maxLoops int, autoResume bool) error {
+func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks, maxConcurrency int, useCodex bool, maxLoops int, autoResume bool, runID, stalePolicy string) error {
 	loopDir, err := rt.AutoforgeDir()
 	if err != nil {
 		return err
@@ -254,7 +295,7 @@ func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 			}
 		}
 
-		if err := runOnce(cmd, rt, planPath, evidenceDir, maxTasks, useCodex); err != nil {
+		if err := runOnce(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, autoResume, runID, stalePolicy); err != nil {
 			return fmt.Errorf("loop iteration %d failed: %w", loopNum, err)
 		}
 
@@ -295,16 +336,31 @@ func cleanupLoopState(dir string) {
 	os.Remove(filepath.Join(dir, "loop.json"))
 }
 
+func executeCodexTaskIsolated(task types.Task) (string, error) {
+	binary, err := resolveAutoforgeBinary()
+	if err != nil {
+		return "", fmt.Errorf("resolve autoforge binary for --codex: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	client, err := mcp.StartClient(ctx, binary, "mcp", "--stdio")
+	if err != nil {
+		return "", fmt.Errorf("start per-task MCP client: %w", err)
+	}
+	defer client.Close()
+	return executeCodexTask(ctx, client, task)
+}
+
 // executeCodexTask dispatches a task via MCP, runs Codex CLI, and completes via MCP.
-func executeCodexTask(mcpClient *mcp.Client, task types.Task) (string, error) {
-	_, err := mcpClient.CallTool(context.Background(), "autoforge.task.dispatch", map[string]any{
+func executeCodexTask(ctx context.Context, mcpClient *mcp.Client, task types.Task) (string, error) {
+	_, err := mcpClient.CallTool(ctx, "autoforge.task.dispatch", map[string]any{
 		"task_id": task.ID,
 	})
 	if err != nil {
 		return "", fmt.Errorf("MCP dispatch failed: %w", err)
 	}
 
-	codexOutput, codexErr := exec.Command("codex", "exec", "--task", task.Intent).Output()
+	codexOutput, codexErr := exec.CommandContext(ctx, "codex", "exec", "--task", task.Intent).Output()
 	if codexErr != nil {
 		return "", fmt.Errorf("codex exec failed: %w (output: %s)", codexErr, string(codexOutput))
 	}
@@ -314,7 +370,7 @@ func executeCodexTask(mcpClient *mcp.Client, task types.Task) (string, error) {
 		evidence = fmt.Sprintf(`{"status":"codex_executed","task_id":"%s"}`, task.ID)
 	}
 
-	_, err = mcpClient.CallTool(context.Background(), "autoforge.task.complete", map[string]any{
+	_, err = mcpClient.CallTool(ctx, "autoforge.task.complete", map[string]any{
 		"task_id":  task.ID,
 		"evidence": evidence,
 	})
@@ -354,6 +410,309 @@ func completedTaskIDs(dag *types.TaskDAG) []string {
 		}
 	}
 	return ids
+}
+
+type runContext struct {
+	store *memory.RunStore
+	run   *types.RunProjection
+}
+
+func prepareRunContext(cmd *cobra.Command, rt *Runtime, requestedRunID string, resume bool, stalePolicy string) (*runContext, error) {
+	if rt.EventLog == nil {
+		return nil, nil
+	}
+	runsDir, err := rt.RunsDir()
+	if err != nil {
+		return nil, err
+	}
+	store := memory.NewRunStore(runsDir)
+	runID := requestedRunID
+	if resume && runID == "" {
+		if latest, err := store.LatestRunID(); err == nil {
+			runID = latest
+		} else if !os.IsNotExist(err) {
+			return nil, fmt.Errorf("find latest run: %w", err)
+		}
+	}
+	if runID == "" {
+		runID = generateRunID()
+	}
+
+	entries, err := rt.EventLog.Replay("")
+	if err != nil {
+		return nil, fmt.Errorf("replay run events: %w", err)
+	}
+	run, err := store.RebuildFromEvents(runID, entries)
+	if err != nil {
+		return nil, err
+	}
+	if run.StartedAt.IsZero() {
+		now := time.Now()
+		run = &types.RunProjection{
+			RunID:     runID,
+			Status:    "running",
+			StartedAt: now,
+			UpdatedAt: now,
+			Attempts:  map[string]types.AttemptProjection{},
+		}
+		if err := appendRunEvent(rt.EventLog, types.EventRunStarted, map[string]any{
+			"run_id": runID,
+		}); err != nil {
+			return nil, fmt.Errorf("log run started: %w", err)
+		}
+		if err := store.SaveRun(run); err != nil {
+			return nil, fmt.Errorf("save run projection: %w", err)
+		}
+	}
+
+	stale := memory.StaleAttempts(run)
+	if len(stale) > 0 {
+		payload := map[string]any{
+			"run_id":         runID,
+			"stale_attempts": stale,
+			"policy":         stalePolicy,
+		}
+		_ = store.SaveRecovery(runID, payload)
+		if err := appendRunEvent(rt.EventLog, types.EventRunRecoveryScanned, payload); err != nil {
+			return nil, fmt.Errorf("log recovery scan: %w", err)
+		}
+		if stalePolicy != "retry" {
+			for _, attempt := range stale {
+				if err := appendRunEvent(rt.EventLog, types.EventTaskAttemptRecoveryBlocked, map[string]any{
+					"run_id":        runID,
+					"attempt_id":    attempt.AttemptID,
+					"task_id":       attempt.TaskID,
+					"error_class":   "recovery_blocked",
+					"error_message": "stale attempt blocks automatic retry; rerun with --stale-policy=retry to create a new attempt",
+				}); err != nil {
+					return nil, fmt.Errorf("log recovery blocked: %w", err)
+				}
+			}
+			entries, err = rt.EventLog.Replay("")
+			if err != nil {
+				return nil, fmt.Errorf("replay after recovery block: %w", err)
+			}
+			run, err = store.RebuildFromEvents(runID, entries)
+			if err != nil {
+				return nil, err
+			}
+			if err := store.SaveRun(run); err != nil {
+				return nil, fmt.Errorf("save blocked run projection: %w", err)
+			}
+			cmd.Printf("Recovery blocked: %d stale attempt(s) in run %s\n", len(stale), runID)
+			for _, attempt := range stale {
+				cmd.Printf("  stale: task=%s attempt=%s status=%s started=%s\n", attempt.TaskID, attempt.AttemptID, attempt.Status, attempt.StartedAt.Format(time.RFC3339))
+			}
+			return nil, fmt.Errorf("stale attempts require explicit retry policy")
+		}
+		for _, attempt := range stale {
+			if err := appendRunEvent(rt.EventLog, types.EventTaskAttemptInterrupted, map[string]any{
+				"run_id":        runID,
+				"attempt_id":    attempt.AttemptID,
+				"task_id":       attempt.TaskID,
+				"error_class":   "interrupted",
+				"error_message": "marked interrupted by --stale-policy=retry",
+			}); err != nil {
+				return nil, fmt.Errorf("log stale attempt interrupted: %w", err)
+			}
+		}
+		entries, err = rt.EventLog.Replay("")
+		if err != nil {
+			return nil, fmt.Errorf("replay after stale retry: %w", err)
+		}
+		run, err = store.RebuildFromEvents(runID, entries)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if err := store.SaveRun(run); err != nil {
+		return nil, fmt.Errorf("save run projection: %w", err)
+	}
+	return &runContext{store: store, run: run}, nil
+}
+
+func startTaskAttempt(rt *Runtime, ctx *runContext, mu *sync.Mutex, task types.Task, useCodex bool) (types.AttemptProjection, error) {
+	if ctx == nil {
+		return types.AttemptProjection{}, nil
+	}
+	mu.Lock()
+	defer mu.Unlock()
+
+	attemptID := memory.NextAttemptID(ctx.run, task.ID)
+	mode := "local"
+	if useCodex {
+		mode = "codex"
+	}
+	now := time.Now()
+	attempt := types.AttemptProjection{
+		RunID:     ctx.run.RunID,
+		AttemptID: attemptID,
+		TaskID:    task.ID,
+		Status:    types.AttemptStarted,
+		Mode:      mode,
+		StartedAt: now,
+		UpdatedAt: now,
+	}
+	if err := appendRunEvent(rt.EventLog, types.EventTaskAttemptStarted, map[string]any{
+		"run_id":     attempt.RunID,
+		"attempt_id": attempt.AttemptID,
+		"task_id":    attempt.TaskID,
+		"mode":       attempt.Mode,
+	}); err != nil {
+		return attempt, err
+	}
+	ctx.run.Attempts[attempt.AttemptID] = attempt
+	ctx.run.Status = "running"
+	ctx.run.UpdatedAt = now
+	if err := ctx.store.SaveAttempt(attempt); err != nil {
+		return attempt, err
+	}
+	if err := ctx.store.SaveRun(ctx.run); err != nil {
+		return attempt, err
+	}
+	return attempt, nil
+}
+
+func finishTaskAttempt(rt *Runtime, ctx *runContext, mu *sync.Mutex, attempt types.AttemptProjection, status types.AttemptStatus, evidencePath, errorClass, errorMessage string) error {
+	if ctx == nil || attempt.AttemptID == "" {
+		return nil
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	now := time.Now()
+	attempt.Status = status
+	attempt.UpdatedAt = now
+	attempt.FinishedAt = &now
+	attempt.EvidencePath = evidencePath
+	attempt.ErrorClass = errorClass
+	attempt.ErrorMessage = errorMessage
+
+	eventType := types.EventTaskAttemptCompleted
+	switch status {
+	case types.AttemptFailed:
+		eventType = types.EventTaskAttemptFailed
+	case types.AttemptTimedOut:
+		eventType = types.EventTaskAttemptTimedOut
+	case types.AttemptInterrupted:
+		eventType = types.EventTaskAttemptInterrupted
+	case types.AttemptBlocked:
+		eventType = types.EventTaskAttemptRecoveryBlocked
+	}
+	if err := appendRunEvent(rt.EventLog, eventType, map[string]any{
+		"run_id":        attempt.RunID,
+		"attempt_id":    attempt.AttemptID,
+		"task_id":       attempt.TaskID,
+		"mode":          attempt.Mode,
+		"evidence_path": evidencePath,
+		"error_class":   errorClass,
+		"error_message": errorMessage,
+	}); err != nil {
+		return err
+	}
+	ctx.run.Attempts[attempt.AttemptID] = attempt
+	ctx.run.UpdatedAt = now
+	if err := ctx.store.SaveAttempt(attempt); err != nil {
+		return err
+	}
+	return ctx.store.SaveRun(ctx.run)
+}
+
+func completeRun(rt *Runtime, ctx *runContext, mu *sync.Mutex) error {
+	mu.Lock()
+	defer mu.Unlock()
+	now := time.Now()
+	ctx.run.Status = "completed"
+	ctx.run.CompletedAt = &now
+	ctx.run.UpdatedAt = now
+	if err := appendRunEvent(rt.EventLog, types.EventRunCompleted, map[string]any{
+		"run_id": ctx.run.RunID,
+	}); err != nil {
+		return err
+	}
+	return ctx.store.SaveRun(ctx.run)
+}
+
+func writeTaskEvidence(evidenceDir string, ctx *runContext, taskID, attemptID string, evidence json.RawMessage, status, errorMessage string) (string, error) {
+	payload := map[string]any{
+		"task_id":    taskID,
+		"attempt_id": attemptID,
+		"status":     status,
+		"evidence":   evidence,
+	}
+	if ctx != nil {
+		payload["run_id"] = ctx.run.RunID
+	}
+	if errorMessage != "" {
+		payload["error"] = errorMessage
+	}
+	data, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return "", err
+	}
+
+	legacyPath := filepath.Join(evidenceDir, taskID+".json")
+	if err := os.WriteFile(legacyPath, data, 0644); err != nil {
+		return "", err
+	}
+	if ctx == nil {
+		return legacyPath, nil
+	}
+	runEvidenceDir := ctx.store.EvidenceDir(ctx.run.RunID)
+	if err := os.MkdirAll(runEvidenceDir, 0755); err != nil {
+		return "", err
+	}
+	runPath := filepath.Join(runEvidenceDir, taskID+"-"+attemptID+".json")
+	if err := os.WriteFile(runPath, data, 0644); err != nil {
+		return "", err
+	}
+	return runPath, nil
+}
+
+func applyRunTaskStatuses(dag *types.TaskDAG, run *types.RunProjection) {
+	if dag == nil || run == nil {
+		return
+	}
+	completed := map[string]bool{}
+	inProgress := map[string]bool{}
+	for _, attempt := range run.Attempts {
+		switch attempt.Status {
+		case types.AttemptCompleted:
+			completed[attempt.TaskID] = true
+			delete(inProgress, attempt.TaskID)
+		case types.AttemptStarted:
+			if !completed[attempt.TaskID] {
+				inProgress[attempt.TaskID] = true
+			}
+		}
+	}
+	for i := range dag.Tasks {
+		if completed[dag.Tasks[i].ID] {
+			dag.Tasks[i].Status = types.TaskCompleted
+		} else if inProgress[dag.Tasks[i].ID] {
+			dag.Tasks[i].Status = types.TaskInProgress
+		}
+	}
+}
+
+func appendRunEvent(eventLog core.EventLogger, eventType types.EventType, payload map[string]any) error {
+	if eventLog == nil {
+		return nil
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	return eventLog.Append(types.EventLogEntry{
+		EventID:   generateShortID(),
+		EventType: eventType,
+		Timestamp: time.Now(),
+		Payload:   raw,
+	})
+}
+
+func generateRunID() string {
+	return fmt.Sprintf("run-%s-%s", time.Now().UTC().Format("20060102T150405Z"), generateShortID())
 }
 
 // resolveAutoforgeBinary finds the autoforge binary for use as an MCP subprocess.

@@ -141,6 +141,12 @@ func (m *Machine) apply(ev types.EventLogEntry) error {
 		return nil // acknowledged
 	case types.EventTaskFailed:
 		return nil // acknowledged
+	case types.EventRunStarted, types.EventRunCompleted, types.EventRunRecoveryScanned:
+		return nil // acknowledged
+	case types.EventTaskAttemptStarted, types.EventTaskAttemptCompleted, types.EventTaskAttemptFailed,
+		types.EventTaskAttemptTimedOut, types.EventTaskAttemptInterrupted,
+		types.EventTaskAttemptRecoveryBlocked, types.EventTaskAttemptRetried:
+		return nil // acknowledged
 	case types.EventFailureClassified:
 		return nil // acknowledged
 	case types.EventRecoveryAction:

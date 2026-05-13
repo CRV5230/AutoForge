@@ -2,15 +2,18 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/mcp"
+	"github.com/autoforge/autoforge/internal/memory"
 	"github.com/autoforge/autoforge/pkg/types"
 )
 
@@ -111,6 +114,153 @@ func TestBuildDemoDAG(t *testing.T) {
 	}
 	if dag.Edges[1].From != "demo-2" || dag.Edges[1].To != "demo-3" {
 		t.Errorf("edge 1: expected demo-2 -> demo-3, got %s -> %s", dag.Edges[1].From, dag.Edges[1].To)
+	}
+}
+
+func TestRunCreatesRunProjectionAndStatusRunID(t *testing.T) {
+	dir := t.TempDir()
+	rt := &Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+		dag: &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}},
+	}}
+	root := NewRootCmd(rt)
+	buf := new(bytes.Buffer)
+	root.SetOut(buf)
+	root.SetErr(buf)
+	root.SetArgs([]string{"--dir", dir, "run", "--run-id", "run-test"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("run failed: %v\n%s", err, buf.String())
+	}
+
+	runPath := filepath.Join(dir, ".autoforge", "runs", "run-test", "run.json")
+	data, err := os.ReadFile(runPath)
+	if err != nil {
+		t.Fatalf("read run projection: %v", err)
+	}
+	var run types.RunProjection
+	if err := json.Unmarshal(data, &run); err != nil {
+		t.Fatalf("unmarshal run projection: %v", err)
+	}
+	if run.RunID != "run-test" || len(run.Attempts) != 1 {
+		t.Fatalf("unexpected run projection: %#v", run)
+	}
+
+	status := NewRootCmd(rt)
+	statusBuf := new(bytes.Buffer)
+	status.SetOut(statusBuf)
+	status.SetErr(statusBuf)
+	status.SetArgs([]string{"--dir", dir, "status", "--run-id", "run-test"})
+	if err := status.Execute(); err != nil {
+		t.Fatalf("status failed: %v\n%s", err, statusBuf.String())
+	}
+	out := statusBuf.String()
+	if !strings.Contains(out, "Run ID: run-test") || !strings.Contains(out, "Attempt") {
+		t.Fatalf("status output missing run/attempt details: %s", out)
+	}
+}
+
+func TestRunResumeBlocksStaleAttemptByDefault(t *testing.T) {
+	dir := t.TempDir()
+	writeStartedAttempt(t, dir, "run-stale", "T1", "attempt-T1-001")
+
+	rt := &Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+		dag: &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}},
+	}}
+	root := NewRootCmd(rt)
+	buf := new(bytes.Buffer)
+	root.SetOut(buf)
+	root.SetErr(buf)
+	root.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "run-stale"})
+	err := root.Execute()
+	if err == nil {
+		t.Fatalf("expected stale recovery block, got nil\n%s", buf.String())
+	}
+	if !strings.Contains(err.Error(), "stale attempts") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Recovery blocked") {
+		t.Fatalf("missing recovery blocked output: %s", buf.String())
+	}
+	data, readErr := os.ReadFile(filepath.Join(dir, ".autoforge", "runs", "run-stale", "run.json"))
+	if readErr != nil {
+		t.Fatalf("read run projection: %v", readErr)
+	}
+	var run types.RunProjection
+	if err := json.Unmarshal(data, &run); err != nil {
+		t.Fatal(err)
+	}
+	if got := run.Attempts["attempt-T1-001"].Status; got != types.AttemptBlocked {
+		t.Fatalf("blocked stale attempt status = %s, want blocked/stale", got)
+	}
+	if stale := memory.StaleAttempts(&run); len(stale) != 1 {
+		t.Fatalf("stale attempts after block = %d, want 1", len(stale))
+	}
+}
+
+func TestRunRetryStaleCreatesNewAttemptID(t *testing.T) {
+	dir := t.TempDir()
+	writeStartedAttempt(t, dir, "run-retry", "T1", "attempt-T1-001")
+
+	rt := &Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+		dag: &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}},
+	}}
+	root := NewRootCmd(rt)
+	buf := new(bytes.Buffer)
+	root.SetOut(buf)
+	root.SetErr(buf)
+	root.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "run-retry", "--stale-policy", "retry"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("retry run failed: %v\n%s", err, buf.String())
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, ".autoforge", "runs", "run-retry", "run.json"))
+	if err != nil {
+		t.Fatalf("read run projection: %v", err)
+	}
+	var run types.RunProjection
+	if err := json.Unmarshal(data, &run); err != nil {
+		t.Fatal(err)
+	}
+	if got := run.Attempts["attempt-T1-001"].Status; got != types.AttemptInterrupted {
+		t.Fatalf("stale attempt status = %s, want interrupted", got)
+	}
+	if got := run.Attempts["attempt-T1-002"].Status; got != types.AttemptCompleted {
+		t.Fatalf("new attempt status = %s, want completed; attempts=%#v", got, run.Attempts)
+	}
+}
+
+func writeStartedAttempt(t *testing.T, dir, runID, taskID, attemptID string) {
+	t.Helper()
+	autoforgeDir := filepath.Join(dir, ".autoforge")
+	if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	log, err := memory.NewEventLog(filepath.Join(autoforgeDir, "event.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer log.Close()
+	appendTestEvent(t, log, types.EventRunStarted, map[string]any{"run_id": runID})
+	appendTestEvent(t, log, types.EventTaskAttemptStarted, map[string]any{
+		"run_id":     runID,
+		"attempt_id": attemptID,
+		"task_id":    taskID,
+		"mode":       "local",
+	})
+}
+
+func appendTestEvent(t *testing.T, log *memory.EventLog, eventType types.EventType, payload map[string]any) {
+	t.Helper()
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Append(types.EventLogEntry{
+		EventID:   generateShortID(),
+		EventType: eventType,
+		Timestamp: time.Now(),
+		Payload:   raw,
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -428,6 +578,157 @@ func TestRunParallel_DrainsEvidenceResultsBeforeError(t *testing.T) {
 		// ok: runOnce waited for every evidence result before returning T1's error.
 	default:
 		t.Fatal("run returned before draining the second evidence result")
+	}
+}
+
+func TestRun_BoundedSchedulerRespectsMaxConcurrency(t *testing.T) {
+	original := evidenceGenerator
+	t.Cleanup(func() { evidenceGenerator = original })
+
+	var active int32
+	var maxActive int32
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+		now := atomic.AddInt32(&active, 1)
+		for {
+			max := atomic.LoadInt32(&maxActive)
+			if now <= max || atomic.CompareAndSwapInt32(&maxActive, max, now) {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+		atomic.AddInt32(&active, -1)
+		return fmt.Sprintf(`{"status":"ok","output":"%s done"}`, task.ID), nil
+	}
+
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+				{ID: "T3", Intent: "task 3", Status: types.TaskPending},
+				{ID: "T4", Intent: "task 4", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("max-concurrency", "2")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+
+	if got := atomic.LoadInt32(&maxActive); got > 2 {
+		t.Fatalf("max active attempts = %d, want <= 2", got)
+	}
+	if got := buf.String(); !strings.Contains(got, "Run pass complete: 4 task(s)") {
+		t.Fatalf("output = %q, want all selected tasks completed", got)
+	}
+}
+
+func TestRun_MaxTasksIsBatchCapNotConcurrencyCap(t *testing.T) {
+	original := evidenceGenerator
+	t.Cleanup(func() { evidenceGenerator = original })
+
+	var active int32
+	var maxActive int32
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+		now := atomic.AddInt32(&active, 1)
+		for {
+			max := atomic.LoadInt32(&maxActive)
+			if now <= max || atomic.CompareAndSwapInt32(&maxActive, max, now) {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+		atomic.AddInt32(&active, -1)
+		return fmt.Sprintf(`{"status":"ok","output":"%s done"}`, task.ID), nil
+	}
+
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+				{ID: "T3", Intent: "task 3", Status: types.TaskPending},
+				{ID: "T4", Intent: "task 4", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("max-tasks", "3")
+	cmd.Flags().Set("max-concurrency", "2")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "Reached max-tasks limit (3)") || !strings.Contains(out, "Run pass complete: 3 task(s)") {
+		t.Fatalf("output = %q, want max-tasks to cap selected batch at 3", out)
+	}
+	if got := atomic.LoadInt32(&maxActive); got != 2 {
+		t.Fatalf("max active attempts = %d, want max-concurrency 2 within capped batch", got)
+	}
+}
+
+func TestRun_MaxConcurrencyMustBePositive(t *testing.T) {
+	m := core.NewMachine(nil)
+	rt := &Runtime{Machine: m, PlanEngine: &stubPlanEngine{}}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("max-concurrency", "0")
+	err := cmd.RunE(cmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "--max-concurrency must be > 0") {
+		t.Fatalf("RunE error = %v, want max-concurrency validation", err)
+	}
+}
+
+func TestRunCodexEvidenceUsesPerTaskLifecycleHook(t *testing.T) {
+	original := evidenceGenerator
+	t.Cleanup(func() { evidenceGenerator = original })
+
+	binDir := t.TempDir()
+	codexPath := filepath.Join(binDir, "codex")
+	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo codex-test 1.0; exit 0; fi\necho '{\"status\":\"ok\",\"codex\":true}'\n"), 0755); err != nil {
+		t.Fatalf("write fake codex: %v", err)
+	}
+	autoforgePath := filepath.Join(binDir, "autoforge")
+	if err := os.WriteFile(autoforgePath, []byte("#!/bin/sh\necho fake autoforge\n"), 0755); err != nil {
+		t.Fatalf("write fake autoforge: %v", err)
+	}
+	t.Setenv("PATH", binDir)
+
+	var sawCodex bool
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+		if !useCodex {
+			t.Fatalf("useCodex = false, want true")
+		}
+		if mcpClient != nil {
+			t.Fatalf("mcpClient = %v, want nil shared client so each task owns its MCP lifecycle", mcpClient)
+		}
+		sawCodex = true
+		return fmt.Sprintf(`{"status":"ok","output":"%s codex done"}`, task.ID), nil
+	}
+
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{dag: &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}}}
+	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("codex", "true")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+	if !sawCodex {
+		t.Fatal("evidence generator was not invoked in codex mode")
+	}
+	if out := buf.String(); !strings.Contains(out, "Codex CLI: codex-test 1.0") {
+		t.Fatalf("output = %q, want codex health check", out)
 	}
 }
 

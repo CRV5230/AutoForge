@@ -93,6 +93,62 @@ func (rt *Runtime) EvidenceDir() (string, error) {
 	return filepath.Join(dir, "evidence"), nil
 }
 
+func (rt *Runtime) RunsDir() (string, error) {
+	dir, err := rt.AutoforgeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "runs"), nil
+}
+
+func (rt *Runtime) RunDir(runID string) (string, error) {
+	dir, err := rt.RunsDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, runID), nil
+}
+
+func (rt *Runtime) RunProjectionPath(runID string) (string, error) {
+	dir, err := rt.RunDir(runID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "run.json"), nil
+}
+
+func (rt *Runtime) AttemptDir(runID string) (string, error) {
+	dir, err := rt.RunDir(runID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "attempts"), nil
+}
+
+func (rt *Runtime) AttemptProjectionPath(runID, attemptID string) (string, error) {
+	dir, err := rt.AttemptDir(runID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, attemptID+".json"), nil
+}
+
+func (rt *Runtime) RunEvidenceDir(runID string) (string, error) {
+	dir, err := rt.RunDir(runID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "evidence"), nil
+}
+
+func (rt *Runtime) RecoveryProjectionPath(runID string) (string, error) {
+	dir, err := rt.RunDir(runID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "recovery.json"), nil
+}
+
 // LoadGateContext loads the persisted spec and plan from <project-root>/.autoforge.
 // Missing files are not errors; callers still receive nil context so the gateway
 // can report honest NOT_VERIFIED checks.

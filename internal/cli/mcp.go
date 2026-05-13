@@ -19,6 +19,7 @@ import (
 func NewMCPCmd(rt *Runtime) *cobra.Command {
 	var port int
 	var stdio bool
+	var token string
 
 	cmd := &cobra.Command{
 		Use:   "mcp",
@@ -47,8 +48,12 @@ Use --stdio for line-delimited JSON-RPC over stdin/stdout (for subprocess client
 				return mcp.RunStdioWithVersion(ctx, handler, rt.Version)
 			}
 
+			if token == "" {
+				token = os.Getenv("AUTOFORGE_MCP_TOKEN")
+			}
 			addr := fmt.Sprintf("127.0.0.1:%d", port)
 			server := mcp.NewMCPServerWithVersion(addr, handler, rt.Version)
+			server.SetAuthToken(token)
 
 			// Start the server in a goroutine.
 			errCh := make(chan error, 1)
@@ -91,6 +96,7 @@ Use --stdio for line-delimited JSON-RPC over stdin/stdout (for subprocess client
 
 	cmd.Flags().IntVarP(&port, "port", "p", 0, "Port to listen on (0 = random)")
 	cmd.Flags().BoolVar(&stdio, "stdio", false, "Run in stdio mode (line-delimited JSON-RPC over stdin/stdout)")
+	cmd.Flags().StringVar(&token, "token", "", "Bearer token for HTTP MCP (default: AUTOFORGE_MCP_TOKEN); stdio is unaffected")
 	return cmd
 }
 

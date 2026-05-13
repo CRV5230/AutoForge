@@ -52,6 +52,7 @@ type JSONRPCError struct {
 type MCPServer struct {
 	Addr         string
 	version      string
+	authToken    string
 	dispatcher   ToolDispatcher
 	dispatcherMu sync.RWMutex
 	ln           net.Listener
@@ -80,6 +81,12 @@ func NewMCPServerWithVersion(addr string, dispatcher ToolDispatcher, version str
 		ctx:        ctx,
 		cancel:     cancel,
 	}
+}
+
+// SetAuthToken configures optional bearer-token auth for HTTP transport.
+// Stdio transport does not use this field.
+func (s *MCPServer) SetAuthToken(token string) {
+	s.authToken = token
 }
 
 // SetDispatcher sets the tool dispatcher.
@@ -132,6 +139,11 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, nil, -32603, fmt.Sprintf("Internal error: %v", rec))
 		}
 	}()
+	if s.authToken != "" && r.Header.Get("Authorization") != "Bearer "+s.authToken {
+		w.WriteHeader(http.StatusUnauthorized)
+		writeError(w, nil, -32001, "Unauthorized")
+		return
+	}
 	var req JSONRPCRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, nil, -32700, "Parse error")
