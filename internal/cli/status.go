@@ -1,12 +1,17 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/autoforge/autoforge/internal/confirm"
 	"github.com/autoforge/autoforge/internal/memory"
+	"github.com/autoforge/autoforge/pkg/types"
 	"github.com/spf13/cobra"
 )
 
@@ -20,13 +25,28 @@ func NewStatusCmd(rt *Runtime) *cobra.Command {
 		}
 		quality, _ := cmd.Flags().GetBool("quality")
 		runID, _ := cmd.Flags().GetString("run-id")
-		if quality {
+		reportPath, _ := cmd.Flags().GetString("report")
+		latestReport, _ := cmd.Flags().GetBool("latest-report")
+		switch {
+		case quality:
 			printQualityMetrics(cmd, rt)
-		} else if runID != "" {
+		case runID != "":
 			if err := printRunStatus(cmd, rt, runID); err != nil {
 				return err
 			}
-		} else {
+		case reportPath != "":
+			if err := printGateReport(cmd, reportPath); err != nil {
+				return err
+			}
+		case latestReport:
+			path, err := latestGateReportPath(rt)
+			if err != nil {
+				return err
+			}
+			if err := printGateReport(cmd, path); err != nil {
+				return err
+			}
+		default:
 			cmd.Printf("Status: %s\n", rt.Machine.CurrentState())
 		}
 		return nil
@@ -34,7 +54,7 @@ func NewStatusCmd(rt *Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Show the current project state",
-		Long:  "Display the state machine's current state, active tasks, and pending decisions.",
+		Long:  "Display the state machine's current state, active tasks, pending decisions, and gate report summaries.",
 		Run: func(cmd *cobra.Command, args []string) {
 			_ = runStatus(cmd, args)
 		},
@@ -42,6 +62,8 @@ func NewStatusCmd(rt *Runtime) *cobra.Command {
 	}
 	cmd.Flags().Bool("quality", false, "Show quality tracking metrics")
 	cmd.Flags().String("run-id", "", "Show run/attempt status for a run id")
+	cmd.Flags().String("report", "", "Inspect a gate verification report JSON file")
+	cmd.Flags().Bool("latest-report", false, "Inspect the newest gate verification report in .autoforge/reports")
 	return cmd
 }
 
@@ -101,6 +123,159 @@ func printRunStatus(cmd *cobra.Command, rt *Runtime, runID string) error {
 		}
 	}
 	return nil
+}
+
+type inspectedGateReport struct {
+	Path          string
+	ReportID      string
+	Result        string
+	HardBlocks    int
+	Advisories    int
+	EvidencePaths []string
+}
+
+func latestGateReportPath(rt *Runtime) (string, error) {
+	root, err := rt.ProjectRoot()
+	if err != nil {
+		return "", err
+	}
+	reportsDir := filepath.Join(root, ".autoforge", "reports")
+	entries, err := os.ReadDir(reportsDir)
+	if err != nil {
+		return "", fmt.Errorf("read reports dir %s: %w", reportsDir, err)
+	}
+	var latestPath string
+	var latestMod int64
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return "", err
+		}
+		mod := info.ModTime().UnixNano()
+		path := filepath.Join(reportsDir, entry.Name())
+		if latestPath == "" || mod > latestMod || (mod == latestMod && path > latestPath) {
+			latestPath = path
+			latestMod = mod
+		}
+	}
+	if latestPath == "" {
+		return "", fmt.Errorf("no JSON gate reports found in %s", reportsDir)
+	}
+	return latestPath, nil
+}
+
+func printGateReport(cmd *cobra.Command, path string) error {
+	report, err := inspectGateReport(path)
+	if err != nil {
+		return err
+	}
+	cmd.Printf("Report Path: %s\n", report.Path)
+	cmd.Printf("Report ID: %s\n", valueOrUnknown(report.ReportID))
+	cmd.Printf("Result: %s\n", valueOrUnknown(report.Result))
+	cmd.Printf("Hard Blocks: %d\n", report.HardBlocks)
+	cmd.Printf("Advisories: %d\n", report.Advisories)
+	if len(report.EvidencePaths) == 0 {
+		cmd.Println("Evidence Paths: none")
+		return nil
+	}
+	cmd.Println("Evidence Paths:")
+	for _, p := range report.EvidencePaths {
+		cmd.Printf("  - %s\n", p)
+	}
+	return nil
+}
+
+func inspectGateReport(path string) (*inspectedGateReport, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read gate report %s: %w", path, err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, fmt.Errorf("parse gate report %s: %w", path, err)
+	}
+	out := &inspectedGateReport{Path: path}
+	out.ReportID = firstString(raw, "report_id", "id")
+	out.Result = normalizeReportResult(raw["result"])
+	out.HardBlocks = len(arrayValue(raw["hard_blocks"]))
+	out.Advisories = len(arrayValue(raw["advisory_flags"]))
+	out.EvidencePaths = collectEvidencePaths(raw)
+	return out, nil
+}
+
+func normalizeReportResult(v any) string {
+	switch value := v.(type) {
+	case string:
+		return value
+	case float64:
+		return types.GateResult(int(value)).String()
+	case int:
+		return types.GateResult(value).String()
+	case json.Number:
+		i, err := strconv.Atoi(value.String())
+		if err == nil {
+			return types.GateResult(i).String()
+		}
+	}
+	return ""
+}
+
+func firstString(raw map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if value, ok := raw[key].(string); ok && value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func arrayValue(v any) []any {
+	arr, _ := v.([]any)
+	return arr
+}
+
+func collectEvidencePaths(raw map[string]any) []string {
+	seen := map[string]bool{}
+	var paths []string
+	add := func(path string) {
+		if path == "" || seen[path] {
+			return
+		}
+		seen[path] = true
+		paths = append(paths, path)
+	}
+	for _, key := range []string{"evidence_path", "evidence_dir"} {
+		if value, ok := raw[key].(string); ok {
+			add(value)
+		}
+	}
+	for _, key := range []string{"evidence", "evidence_paths", "evidence_refs"} {
+		for _, item := range arrayValue(raw[key]) {
+			switch v := item.(type) {
+			case string:
+				add(v)
+			case map[string]any:
+				add(firstString(v, "path", "uri", "evidence"))
+			}
+		}
+	}
+	for _, item := range arrayValue(raw["hard_blocks"]) {
+		if block, ok := item.(map[string]any); ok {
+			add(firstString(block, "evidence", "evidence_path"))
+		}
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+func valueOrUnknown(value string) string {
+	if value == "" {
+		return "unknown"
+	}
+	return value
 }
 
 func printQualityMetrics(cmd *cobra.Command, rt *Runtime) {

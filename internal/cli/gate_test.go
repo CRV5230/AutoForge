@@ -131,3 +131,45 @@ func TestGateCmd_ReportFlagWritesReportEnvelope(t *testing.T) {
 		t.Fatal("hard_blocks is empty")
 	}
 }
+
+func TestAppendGateResultEventWithLinkage(t *testing.T) {
+	log := &gateTestLog{}
+	report := &types.GateReport{
+		Result: types.GateVERIFIED,
+		HardBlocks: []types.HardBlock{{
+			Name:     "evidence",
+			Passed:   true,
+			Evidence: "evidence/check.json",
+		}},
+	}
+	if err := appendGateResultEventWithLinkage(log, report, "evidence", gateResultEventLinkage{
+		ReportID:   "report-123",
+		ReportPath: ".autoforge/reports/report-123.json",
+	}); err != nil {
+		t.Fatalf("appendGateResultEventWithLinkage: %v", err)
+	}
+	if len(log.entries) != 1 {
+		t.Fatalf("entries = %d, want 1", len(log.entries))
+	}
+	var payload struct {
+		Result     string   `json:"result"`
+		ReportID   string   `json:"report_id"`
+		ReportPath string   `json:"report_path"`
+		Evidence   []string `json:"evidence"`
+	}
+	if err := json.Unmarshal(log.entries[0].Payload, &payload); err != nil {
+		t.Fatalf("payload unmarshal: %v", err)
+	}
+	if payload.Result != "VERIFIED" {
+		t.Fatalf("result = %q, want VERIFIED", payload.Result)
+	}
+	if payload.ReportID != "report-123" {
+		t.Fatalf("report_id = %q", payload.ReportID)
+	}
+	if payload.ReportPath != ".autoforge/reports/report-123.json" {
+		t.Fatalf("report_path = %q", payload.ReportPath)
+	}
+	if len(payload.Evidence) != 1 || payload.Evidence[0] != "evidence/check.json" {
+		t.Fatalf("evidence = %#v", payload.Evidence)
+	}
+}

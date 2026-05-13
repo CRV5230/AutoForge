@@ -74,21 +74,39 @@ func generateCLIEventID() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+type gateResultEventLinkage struct {
+	ReportID   string
+	ReportPath string
+}
+
 func appendGateResultEvent(log interface {
 	Append(types.EventLogEntry) error
 }, report *types.GateReport, evidenceDir string) error {
+	return appendGateResultEventWithLinkage(log, report, evidenceDir, gateResultEventLinkage{})
+}
+
+func appendGateResultEventWithLinkage(log interface {
+	Append(types.EventLogEntry) error
+}, report *types.GateReport, evidenceDir string, linkage gateResultEventLinkage) error {
 	evidence := make([]string, 0, len(report.HardBlocks))
 	for _, hb := range report.HardBlocks {
 		if hb.Evidence != "" {
 			evidence = append(evidence, hb.Evidence)
 		}
 	}
-	payload, err := json.Marshal(map[string]any{
+	payloadFields := map[string]any{
 		"result":         report.Result.String(),
 		"evidence_dir":   evidenceDir,
 		"evidence":       evidence,
 		"drift_detected": report.DriftDetected,
-	})
+	}
+	if linkage.ReportID != "" {
+		payloadFields["report_id"] = linkage.ReportID
+	}
+	if linkage.ReportPath != "" {
+		payloadFields["report_path"] = linkage.ReportPath
+	}
+	payload, err := json.Marshal(payloadFields)
 	if err != nil {
 		return err
 	}

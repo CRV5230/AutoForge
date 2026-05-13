@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -116,5 +117,79 @@ func TestStatusCmd_QualityFlag_Unhealthy(t *testing.T) {
 	out := buf.String()
 	if !strings.Contains(out, "Unhealthy patterns") {
 		t.Errorf("expected 'Unhealthy patterns', got: %s", out)
+	}
+}
+
+func TestStatusCmd_ReportFlag(t *testing.T) {
+	dir := t.TempDir()
+	reportPath := dir + "/gate-report.json"
+	writeJSON(t, reportPath, map[string]any{
+		"report_id": "report-123",
+		"result":    "VERIFIED",
+		"hard_blocks": []map[string]any{{
+			"name":     "binary",
+			"passed":   true,
+			"evidence": "evidence/binary.json",
+		}},
+		"advisory_flags": []map[string]any{{
+			"name":        "note",
+			"severity":    "low",
+			"description": "operator note",
+		}},
+		"evidence_refs": []map[string]any{{"path": "evidence/report.json"}},
+	})
+
+	rt := &Runtime{Machine: core.NewMachine(nil)}
+	cmd := NewStatusCmd(rt)
+	if err := cmd.Flags().Set("report", reportPath); err != nil {
+		t.Fatal(err)
+	}
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"Report ID: report-123",
+		"Result: VERIFIED",
+		"Hard Blocks: 1",
+		"Advisories: 1",
+		"evidence/binary.json",
+		"evidence/report.json",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestStatusCmd_LatestReportFlag(t *testing.T) {
+	dir := t.TempDir()
+	reportsDir := dir + "/.autoforge/reports"
+	if err := os.MkdirAll(reportsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeJSON(t, reportsDir+"/old.json", map[string]any{"report_id": "old", "result": "FAILED"})
+	latestPath := reportsDir + "/latest.json"
+	writeJSON(t, latestPath, map[string]any{"report_id": "latest", "result": "VERIFIED"})
+	newer := time.Now().Add(time.Second)
+	if err := os.Chtimes(latestPath, newer, newer); err != nil {
+		t.Fatal(err)
+	}
+
+	rt := &Runtime{ProjectDir: dir, Machine: core.NewMachine(nil)}
+	cmd := NewStatusCmd(rt)
+	if err := cmd.Flags().Set("latest-report", "true"); err != nil {
+		t.Fatal(err)
+	}
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	if err := cmd.RunE(cmd, nil); err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "Report ID: latest") {
+		t.Fatalf("expected latest report, got:\n%s", out)
 	}
 }
