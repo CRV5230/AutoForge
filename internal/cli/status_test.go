@@ -124,8 +124,8 @@ func TestStatusCmd_ReportFlag(t *testing.T) {
 	dir := t.TempDir()
 	reportPath := dir + "/gate-report.json"
 	writeJSON(t, reportPath, map[string]any{
-		"report_id": "report-123",
-		"result":    "VERIFIED",
+		"report_id":   "report-123",
+		"gate_result": "VERIFIED",
 		"hard_blocks": []map[string]any{{
 			"name":     "binary",
 			"passed":   true,

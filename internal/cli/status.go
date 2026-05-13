@@ -199,11 +199,20 @@ func inspectGateReport(path string) (*inspectedGateReport, error) {
 	}
 	out := &inspectedGateReport{Path: path}
 	out.ReportID = firstString(raw, "report_id", "id")
-	out.Result = normalizeReportResult(raw["result"])
+	out.Result = normalizeReportResult(firstNonNil(raw, "gate_result", "result"))
 	out.HardBlocks = len(arrayValue(raw["hard_blocks"]))
 	out.Advisories = len(arrayValue(raw["advisory_flags"]))
 	out.EvidencePaths = collectEvidencePaths(raw)
 	return out, nil
+}
+
+func firstNonNil(raw map[string]any, keys ...string) any {
+	for _, key := range keys {
+		if value, ok := raw[key]; ok && value != nil {
+			return value
+		}
+	}
+	return nil
 }
 
 func normalizeReportResult(v any) string {
