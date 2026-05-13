@@ -10,7 +10,9 @@ import (
 
 // NewVerifyCmd creates the "autoforge verify" cobra command.
 func NewVerifyCmd(rt *Runtime) *cobra.Command {
-	return &cobra.Command{
+	var jsonOutput bool
+	var reportPath string
+	cmd := &cobra.Command{
 		Use:   "verify",
 		Short: "Run gate verification checks",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -37,6 +39,27 @@ func NewVerifyCmd(rt *Runtime) *cobra.Command {
 				return err
 			}
 			report := rt.VerifyGateway.RunChecks(handoff, dag)
+			machineState := "UNKNOWN"
+			if rt.Machine != nil {
+				machineState = rt.Machine.CurrentState().String()
+			}
+			if jsonOutput || reportPath != "" {
+				envelope, err := buildCLIGateReportEnvelope(cmd, report, machineState)
+				if err != nil {
+					return err
+				}
+				if reportPath != "" {
+					if err := writeGateReportEnvelope(reportPath, envelope); err != nil {
+						return err
+					}
+				}
+				if jsonOutput {
+					if err := encodeGateReportEnvelope(cmd.OutOrStdout(), envelope); err != nil {
+						return err
+					}
+					return verifyGateExit(report.Result)
+				}
+			}
 			cmd.Printf("Gate: %s\n", report.Result)
 			cmd.Println("Checks:")
 			for _, hb := range report.HardBlocks {
@@ -53,14 +76,21 @@ func NewVerifyCmd(rt *Runtime) *cobra.Command {
 				}
 			}
 			cmd.Printf("Drift Detected: %t\n", report.DriftDetected)
-			switch report.Result {
-			case types.GateFAILED, types.GateNOTVERIFIED, types.GateREQUIRESHUMAN:
-				return fmt.Errorf("gate verification %s", report.Result)
-			case types.GateVERIFIED, types.GateADVISORY:
-				return nil
-			default:
-				return fmt.Errorf("gate verification %s", report.Result)
-			}
+			return verifyGateExit(report.Result)
 		},
+	}
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "emit machine-readable gate report JSON")
+	cmd.Flags().StringVar(&reportPath, "report", "", "write machine-readable gate report JSON to path")
+	return cmd
+}
+
+func verifyGateExit(result types.GateResult) error {
+	switch result {
+	case types.GateFAILED, types.GateNOTVERIFIED, types.GateREQUIRESHUMAN:
+		return fmt.Errorf("gate verification %s", result)
+	case types.GateVERIFIED, types.GateADVISORY:
+		return nil
+	default:
+		return fmt.Errorf("gate verification %s", result)
 	}
 }

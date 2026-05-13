@@ -14,7 +14,8 @@ import (
 
 // NewGateCmd creates the "autoforge gate" cobra command.
 func NewGateCmd(rt *Runtime) *cobra.Command {
-	return &cobra.Command{
+	var reportPath string
+	cmd := &cobra.Command{
 		Use:   "gate",
 		Short: "Evaluate and display a gate summary",
 		Long:  "Run gate checks and display a 5-line DecisionCard summary for the current state.",
@@ -38,6 +39,15 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 			}
 			g := &verify.Gateway{RootDir: root, EvidenceDir: evidenceDir}
 			report := g.RunChecks(handoff, dag)
+			if reportPath != "" {
+				envelope, err := buildCLIGateReportEnvelope(cmd, report, rt.Machine.CurrentState().String())
+				if err != nil {
+					return err
+				}
+				if err := writeGateReportEnvelope(reportPath, envelope); err != nil {
+					return err
+				}
+			}
 			if rt.EventLog != nil {
 				if err := appendGateResultEvent(rt.EventLog, report, evidenceDir); err != nil {
 					return err
@@ -52,6 +62,8 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&reportPath, "report", "", "write machine-readable gate report JSON to path")
+	return cmd
 }
 
 func generateCLIEventID() (string, error) {

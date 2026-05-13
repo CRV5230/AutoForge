@@ -119,6 +119,74 @@ func TestVerifyCmd_NonZeroForNotVerifiedAndRequiresHuman(t *testing.T) {
 	}
 }
 
+func TestVerifyCmd_JSONOutputEmitsReportEnvelope(t *testing.T) {
+	report := &types.GateReport{
+		Result: types.GateVERIFIED,
+		HardBlocks: []types.HardBlock{
+			{Name: "Test Failure", Passed: true, Evidence: "VERIFIED", Enforcement: "hard"},
+		},
+	}
+	cmd := NewVerifyCmd(&Runtime{VerifyGateway: &verifyTestGateway{report: report}})
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	cmd.SetArgs([]string{"--json"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+
+	var envelope types.GateReportEnvelope
+	if err := json.Unmarshal(buf.Bytes(), &envelope); err != nil {
+		t.Fatalf("verify --json did not emit valid report JSON: %v\n%s", err, buf.String())
+	}
+	if envelope.SchemaVersion != types.GateReportSchemaVersion {
+		t.Fatalf("schema_version = %q, want %q", envelope.SchemaVersion, types.GateReportSchemaVersion)
+	}
+	if envelope.ReportID == "" {
+		t.Fatal("report_id is empty")
+	}
+	if envelope.GateResult != "VERIFIED" {
+		t.Fatalf("gate_result = %q, want VERIFIED", envelope.GateResult)
+	}
+	if envelope.Invocation.Command != "verify" {
+		t.Fatalf("invocation.command = %q, want verify", envelope.Invocation.Command)
+	}
+	if len(envelope.HardBlocks) != 1 {
+		t.Fatalf("hard_blocks length = %d, want 1", len(envelope.HardBlocks))
+	}
+}
+
+func TestVerifyCmd_ReportFlagWritesReportEnvelope(t *testing.T) {
+	report := &types.GateReport{
+		Result: types.GateADVISORY,
+		HardBlocks: []types.HardBlock{
+			{Name: "Test Failure", Passed: true, Evidence: "VERIFIED", Enforcement: "hard"},
+		},
+		AdvisoryFlags: []types.AdvisoryFlag{{Name: "Independent Review Skipped", Severity: "medium", Description: "test"}},
+	}
+	reportPath := filepath.Join(t.TempDir(), "reports", "gate.json")
+	cmd := NewVerifyCmd(&Runtime{VerifyGateway: &verifyTestGateway{report: report}})
+	cmd.SetOut(new(bytes.Buffer))
+	cmd.SetArgs([]string{"--report", reportPath})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatalf("read report: %v", err)
+	}
+	var envelope types.GateReportEnvelope
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		t.Fatalf("report file is not valid JSON: %v\n%s", err, string(data))
+	}
+	if envelope.GateResult != "ADVISORY" {
+		t.Fatalf("gate_result = %q, want ADVISORY", envelope.GateResult)
+	}
+	if len(envelope.AdvisoryFlags) != 1 {
+		t.Fatalf("advisory_flags length = %d, want 1", len(envelope.AdvisoryFlags))
+	}
+}
+
 func writeJSON(t *testing.T, path string, v any) {
 	t.Helper()
 	data, err := json.Marshal(v)
