@@ -24,3 +24,23 @@ Scope: read-only inspection of code quality, dead-code/complexity, and logic-ris
 - `nl -ba internal/cli/run.go | sed -n '429,849p'`
 - `nl -ba internal/core/machine.go | sed -n '173,188p'`
 - `nl -ba internal/mcp/client.go | sed -n '203,235p'`
+
+## worker-2 addendum (2026-05-13T21:44Z)
+
+- **Formatting/vet quality baseline is clean**
+  - `gofmt -l cmd internal pkg test` printed no files (`.omx/audit/logs/worker-2-lint-quality.log`).
+  - `go vet ./...` passed (`.omx/audit/logs/worker-2-go-vet.log`).
+
+- **Security advisory scanner likely false-negatives intended regex-like markers**
+  - The pattern list includes `TODO.*security` and `FIXME.*auth` (`internal/verify/advisory_checks.go:142-145`).
+  - The implementation checks those patterns with `strings.Contains(content, pat)` (`internal/verify/advisory_checks.go:154-158`), so the `.*` is treated literally rather than as a wildcard.
+  - This can miss ordinary comments such as `TODO: security hardening`.
+
+- **MCP `verify.run` contract parses but ignores `check_names`**
+  - Tool schema advertises optional `check_names` (`internal/mcp/tools.go:49-62`).
+  - Handler parses `CheckNames` (`internal/mcp/handlers.go:165-176`) but always runs the full gateway (`internal/mcp/handlers.go:179-184`).
+  - This is a logic/API quality gap because callers can request scoped checks that are silently not scoped.
+
+- **Large-file hotspot inventory**
+  - `find cmd internal pkg test -name '*.go' -type f | xargs wc -l | sort -nr | head -20` is recorded in `.omx/audit/logs/worker-2-lint-quality.log`.
+  - Largest production files include `internal/cli/run.go` (849), `internal/spec/interview.go` (674), `internal/plan/dag.go` (626), `internal/verify/binary_checks.go` (497), and `internal/core/machine.go` (448).
