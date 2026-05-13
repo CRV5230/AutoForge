@@ -24,9 +24,6 @@ func NewRunCmd(rt *Runtime) *cobra.Command {
 	var useLoop bool
 	var maxLoops int
 	var autoResume bool
-	planPath := filepath.Join(rt.ProjectDir, ".autoforge", "plan.json")
-	evidenceDir := filepath.Join(rt.ProjectDir, ".autoforge", "evidence")
-
 	cmd := &cobra.Command{
 		Use:   "run",
 		Short: "Run the state machine execution loop",
@@ -45,6 +42,19 @@ until the gate is VERIFIED and no tasks remain, or --max-loops is reached.
 With --resume, the loop restores state from .autoforge/loop.json and continues
 from the last saved iteration.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.HasParent() {
+				if err := rt.BindProjectRuntime(true); err != nil {
+					return err
+				}
+			}
+			planPath, err := rt.PlanPath()
+			if err != nil {
+				return err
+			}
+			evidenceDir, err := rt.EvidenceDir()
+			if err != nil {
+				return err
+			}
 			if err := rt.Machine.Start(); err != nil {
 				return fmt.Errorf("start failed: %w", err)
 			}
@@ -182,7 +192,10 @@ func generateEvidence(useCodex bool, mcpClient *mcp.Client, task types.Task) (st
 
 // runLoop drives the continuous autonomous execution loop.
 func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks int, useCodex bool, maxLoops int, autoResume bool) error {
-	loopDir := filepath.Join(rt.ProjectDir, ".autoforge")
+	loopDir, err := rt.AutoforgeDir()
+	if err != nil {
+		return err
+	}
 
 	// Check for saved loop state.
 	if autoResume {

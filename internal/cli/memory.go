@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/autoforge/autoforge/pkg/types"
 	"github.com/spf13/cobra"
@@ -16,8 +15,6 @@ import (
 
 // NewMemoryCmd creates the "autoforge memory" cobra command with its "check" subcommand.
 func NewMemoryCmd(rt *Runtime) *cobra.Command {
-	eventLogPath := filepath.Join(rt.ProjectDir, ".autoforge", "event.log")
-
 	cmd := &cobra.Command{
 		Use:   "memory",
 		Short: "Event log and state memory commands",
@@ -26,8 +23,12 @@ func NewMemoryCmd(rt *Runtime) *cobra.Command {
 	cmd.AddCommand(&cobra.Command{
 		Use:   "check",
 		Short: "Verify event log integrity",
-		Long:  "Read " + eventLogPath + ", validate the SHA-256 hash chain, and report integrity status.",
+		Long:  "Read the project .autoforge/event.log, validate the SHA-256 hash chain, and report integrity status.",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			eventLogPath, err := rt.EventLogPath()
+			if err != nil {
+				return err
+			}
 			return runMemoryCheck(cmd, eventLogPath)
 		},
 	})

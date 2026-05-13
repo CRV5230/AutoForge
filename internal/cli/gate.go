@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"os"
-
 	"github.com/autoforge/autoforge/internal/confirm"
 	"github.com/autoforge/autoforge/internal/verify"
 	"github.com/spf13/cobra"
@@ -15,11 +13,16 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 		Short: "Evaluate and display a gate summary",
 		Long:  "Run gate checks and display a 5-line DecisionCard summary for the current state.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			dir, err := os.Getwd()
+			if cmd.HasParent() {
+				if err := rt.BindProjectRuntime(false); err != nil {
+					return err
+				}
+			}
+			root, err := rt.ProjectRoot()
 			if err != nil {
 				return err
 			}
-			g := &verify.Gateway{RootDir: dir}
+			g := &verify.Gateway{RootDir: root}
 			report := g.RunChecks(nil, nil)
 			card := confirm.RenderCard(*report, rt.Machine.CurrentState())
 			cmd.Println(card.Gate)

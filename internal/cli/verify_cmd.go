@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"path/filepath"
 
 	"github.com/autoforge/autoforge/internal/verify"
 	"github.com/autoforge/autoforge/pkg/types"
@@ -11,12 +10,19 @@ import (
 
 // NewVerifyCmd creates the "autoforge verify" cobra command.
 func NewVerifyCmd(rt *Runtime) *cobra.Command {
-	evidenceDir := filepath.Join(rt.ProjectDir, ".autoforge", "evidence")
-
 	return &cobra.Command{
 		Use:   "verify",
 		Short: "Run gate verification checks",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.HasParent() {
+				if err := rt.BindProjectRuntime(false); err != nil {
+					return err
+				}
+			}
+			evidenceDir, err := rt.EvidenceDir()
+			if err != nil {
+				return err
+			}
 			// Configure Gateway with EvidenceDir if it supports it.
 			if gw, ok := rt.VerifyGateway.(*verify.Gateway); ok {
 				gw.EvidenceDir = evidenceDir

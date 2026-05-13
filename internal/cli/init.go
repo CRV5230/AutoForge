@@ -14,14 +14,16 @@ import (
 func NewInitCmd(rt *Runtime) *cobra.Command {
 	var dryRun bool
 
-	autoforgeDir := filepath.Join(rt.ProjectDir, ".autoforge")
-
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Initialize an AutoForge project",
 		Long: `Initialize the .autoforge/ directory with event log, state directory,
 and default config. Use --dry-run to preview without creating files.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			autoforgeDir, err := rt.AutoforgeDir()
+			if err != nil {
+				return err
+			}
 			if dryRun {
 				cmd.Printf("Dry run: would initialize %s/ directory\n", autoforgeDir)
 				cmd.Printf("  %s/event.log  (JSONL append-only)\n", autoforgeDir)

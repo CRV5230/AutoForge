@@ -14,14 +14,24 @@ import (
 
 // NewPlanCmd creates the "autoforge plan" cobra command.
 func NewPlanCmd(rt *Runtime) *cobra.Command {
-	specPath := filepath.Join(rt.ProjectDir, ".autoforge", "spec.json")
-	planPath := filepath.Join(rt.ProjectDir, ".autoforge", "plan.json")
-
 	return &cobra.Command{
 		Use:   "plan",
 		Short: "Generate a task DAG from the spec",
 		Long:  "Build a dependency-first task DAG from the current SpecHandoffPacket.",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.HasParent() {
+				if err := rt.BindProjectRuntime(true); err != nil {
+					return err
+				}
+			}
+			specPath, err := rt.SpecPath()
+			if err != nil {
+				return err
+			}
+			planPath, err := rt.PlanPath()
+			if err != nil {
+				return err
+			}
 			handoff, err := rt.SpecEngine.HandoffPacket()
 			if err != nil || handoff == nil || len(handoff.Modules) == 0 {
 				// Fallback: try to load spec from file.

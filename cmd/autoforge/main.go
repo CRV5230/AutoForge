@@ -7,13 +7,11 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/autoforge/autoforge/internal/cli"
 	"github.com/autoforge/autoforge/internal/confirm"
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/mcp"
-	"github.com/autoforge/autoforge/internal/memory"
 	"github.com/autoforge/autoforge/internal/plan"
 	"github.com/autoforge/autoforge/internal/spec"
 	"github.com/autoforge/autoforge/internal/verify"
@@ -23,53 +21,19 @@ import (
 var Version = "0.2.0-beta"
 
 func main() {
-	// Resolve project directory (default to current working directory).
-	projectDir := ".autoforge"
-	if _, err := os.Stat(projectDir); err != nil {
-		cwd, err := os.Getwd()
-		if err == nil {
-			projectDir = filepath.Join(cwd, ".autoforge")
-		}
-	}
-	eventLogPath := filepath.Join(projectDir, "event.log")
-
-	// 2. Initialize event log (first — everything depends on it).
-	var eventLog core.EventLogger
-	if info, err := os.Stat(projectDir); err == nil && info.IsDir() {
-		if el, err := memory.NewEventLog(eventLogPath); err == nil {
-			eventLog = el
-		}
-	}
-
-	// 3. Create the state machine backed by the event log.
-	machine := core.NewMachine(eventLog)
-
-	// 3a. Replay the event log to restore prior machine state.
-	if eventLog != nil {
-		entries, err := eventLog.Replay("")
-		if err == nil && len(entries) > 0 {
-			if err := machine.Replay(entries); err != nil {
-				fmt.Fprintf(os.Stderr, "replay warning: %v\n", err)
-			}
-		}
-	}
-
-	// 4. Initialize spoke engines.
-	//    Each depends on event log for persistence but not on each other.
+	// Engines are constructed path-independently. Project-root dependent
+	// event-log and machine replay binding happens inside command RunE after
+	// Cobra has parsed the persistent --dir flag.
 	specEngine := spec.NewInterviewEngine()
 	planEngine := plan.NewDAGBuilder()
 	verifyGateway := &verify.Gateway{}
 	qualityTracker := confirm.NewQualityTracker()
 	confirmSurface := &confirm.Surface{Tracker: qualityTracker}
-
-	// Inject PlanEngine into Machine for frontier delegation.
+	machine := core.NewMachine(nil)
 	machine.SetPlanEngine(planEngine)
 
-	// 5. Wire engines to CLI or MCP server based on mode.
 	rt := &cli.Runtime{
-		ProjectDir:     projectDir,
 		Machine:        machine,
-		EventLog:       eventLog,
 		SpecEngine:     specEngine,
 		PlanEngine:     planEngine,
 		VerifyGateway:  verifyGateway,
@@ -83,9 +47,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	// 6. Clean up the event log if it was opened.
-	if closer, ok := eventLog.(interface{ Close() error }); ok {
-		closer.Close()
+	if err := rt.Close(); err != nil {
+		fmt.Fprintf(os.Stderr, "close event log: %v\n", err)
 	}
 }
 

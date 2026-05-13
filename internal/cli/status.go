@@ -7,18 +7,28 @@ import (
 
 // NewStatusCmd creates the "autoforge status" cobra command.
 func NewStatusCmd(rt *Runtime) *cobra.Command {
+	runStatus := func(cmd *cobra.Command, args []string) error {
+		if cmd.HasParent() {
+			if err := rt.BindProjectRuntime(false); err != nil {
+				return err
+			}
+		}
+		quality, _ := cmd.Flags().GetBool("quality")
+		if quality {
+			printQualityMetrics(cmd, rt)
+		} else {
+			cmd.Printf("Status: %s\n", rt.Machine.CurrentState())
+		}
+		return nil
+	}
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Show the current project state",
 		Long:  "Display the state machine's current state, active tasks, and pending decisions.",
 		Run: func(cmd *cobra.Command, args []string) {
-			quality, _ := cmd.Flags().GetBool("quality")
-			if quality {
-				printQualityMetrics(cmd, rt)
-			} else {
-				cmd.Printf("Status: %s\n", rt.Machine.CurrentState())
-			}
+			_ = runStatus(cmd, args)
 		},
+		RunE: runStatus,
 	}
 	cmd.Flags().Bool("quality", false, "Show quality tracking metrics")
 	return cmd

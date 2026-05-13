@@ -16,8 +16,6 @@ import (
 func NewInterviewCmd(rt *Runtime) *cobra.Command {
 	var nonInteractive bool
 
-	specPath := filepath.Join(rt.ProjectDir, ".autoforge", "spec.json")
-
 	cmd := &cobra.Command{
 		Use:   "interview",
 		Short: "Run the spec interview engine",
@@ -26,6 +24,15 @@ func NewInterviewCmd(rt *Runtime) *cobra.Command {
 In non-interactive mode (--non-interactive), reads canned answers from stdin
 to support testing and automation. Each answer should be on its own line.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.HasParent() {
+				if err := rt.BindProjectRuntime(true); err != nil {
+					return err
+				}
+			}
+			specPath, err := rt.SpecPath()
+			if err != nil {
+				return err
+			}
 			if nonInteractive {
 				if err := runNonInteractive(cmd, rt.SpecEngine); err != nil {
 					return err

@@ -29,9 +29,18 @@ can connect to for task dispatch, verification, and decision flow.
 The server listens on localhost. Use --port 0 for a random port.
 Use --stdio for line-delimited JSON-RPC over stdin/stdout (for subprocess clients).`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.HasParent() {
+				if err := rt.BindProjectRuntime(false); err != nil {
+					return err
+				}
+			}
 			// Load DAG and spec from disk so handlers have context.
 			handler := mcp.NewHandler(rt.Machine, rt.EventLog, rt.SpecEngine, rt.PlanEngine, rt.VerifyGateway, rt.ConfirmSurface)
-			loadHandlerContext(handler, rt.ProjectDir)
+			root, err := rt.ProjectRoot()
+			if err != nil {
+				return err
+			}
+			loadHandlerContext(handler, root)
 
 			if stdio {
 				ctx := context.Background()

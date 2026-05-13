@@ -29,7 +29,7 @@ and low-burden human confirmation cards.`,
 	rootCmd.AddCommand(NewInterviewCmd(rt))
 	rootCmd.AddCommand(NewPlanCmd(rt))
 	rootCmd.AddCommand(NewRunCmd(rt))
-	rootCmd.AddCommand(NewStopCmd(rt.Machine, rt.EventLog))
+	rootCmd.AddCommand(NewStopCmd(rt))
 	rootCmd.AddCommand(NewVerifyCmd(rt))
 	rootCmd.AddCommand(NewLogCmd(rt))
 	rootCmd.AddCommand(NewMCPCmd(rt))
