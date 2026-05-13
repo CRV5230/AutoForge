@@ -1,0 +1,60 @@
+# Audit command log
+timestamp=2026-05-14T05:37:24+08:00
+repo=/home/crv/project/project/Hermes/projects/AutoForge_V2
+cwd=/tmp/autoforge-v2-audit-team-anchor
+
+## git status --short
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+
+## git rev-parse --abbrev-ref HEAD && git rev-parse HEAD
+feature/v0.4.0-recoverable-run-kernel
+247c56bd5ae95f19815892f9eda4a3cfecbfb6a5
+
+## top-level files
+.autoforge/config.yaml
+.autoforge/event.log
+.autoforge/plan.json
+.autoforge/spec.json
+.claude/settings.local.json
+.git/COMMIT_EDITMSG
+.git/FETCH_HEAD
+.git/HEAD
+.git/config
+.git/description
+.git/index
+.gitignore
+.omc/project-memory.json
+.omx/metrics.json
+.omx/tmux-hook.json
+AGENTS.md
+CLAUDE.md
+Makefile
+README.md
+autoforge
+docs/00-product-philosophy.md
+docs/01-project-panorama.md
+docs/02-core-workflow.md
+docs/03-module-map.md
+docs/04-state-and-memory.md
+docs/05-gate-review.md
+docs/06-mvp-scope.md
+docs/07-risk-register.md
+docs/alpha-limitations.md
+docs/release-evidence-checklist.md
+docs/v0.3.0-closeout-evidence.md
+docs/v0.4.0-closeout-evidence.md
+docs/v0.4.0-implementation-plan.md
+docs/v0.4.0-spec.md
+docs/v0.5.0-verification-gate-depth.md
+go.mod
+go.sum
+prompts.md
+
+## go version
+go version go1.22.2 linux/amd64

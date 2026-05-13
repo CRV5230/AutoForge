@@ -1,0 +1,4 @@
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go: downloading github.com/spf13/cobra v1.10.2
+internal/config/config.go:7:2: module lookup disabled by GOPROXY=off
+internal/cli/gate.go:12:2: module lookup disabled by GOPROXY=off

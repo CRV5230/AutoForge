@@ -1,0 +1,3392 @@
+===== README.md
+     1	# AutoForge V2
+     2	
+     3	AutoForge V2 is a Codex enhancement harness — state-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation.
+     4	
+     5	## Architecture
+     6	
+     7	AutoForge V2 is a single Go binary with an embedded MCP server. The core components are:
+     8	
+     9	- **State Machine** — 11-state model (IDLE through ABORTED) with strict transition tables. All transitions are event-logged and replayable.
+    10	- **Event Log** — Append-only JSONL file with SHA-256 hash chain for tamper detection. The source of truth for all state.
+    11	- **Spec Engine** — Convergence-budgeted deep interview that produces dual-format specs (JSON schema + human summary).
+    12	- **Plan Engine** — Dependency-first DAG construction from specs, with 8 validity rules and topological ordering.
+    13	- **Verification Gateway** — 10 hard-block checks and 10 advisory flags that gate phase transitions.
+    14	- **Confirmation Surface** — 5-line decision cards (Gate, Changed, Needs Review, Risk, Decision) with green/yellow/red rendering.
+    15	- **MCP Server** — JSON-RPC server exposing 6 tools for Codex integration (task.dispatch, task.complete, status, verify.run, spec.submit, decision.respond).
+    16	
+    17	## Quick Start
+    18	
+    19	```bash
+    20	# Build
+    21	make build
+    22	
+    23	# Initialize a new project
+    24	./autoforge init
+    25	
+    26	# Run the spec interview
+    27	./autoforge interview
+    28	
+    29	# Generate a task plan
+    30	./autoforge plan
+    31	
+    32	# Run the state machine
+    33	./autoforge run
+    34	
+    35	# Check project status
+    36	./autoforge status
+    37	```
+    38	
+    39	## CLI Commands
+    40	
+    41	| Command | Description |
+    42	|---------|-------------|
+    43	| `version` | Print AutoForge version |
+    44	| `init` | Initialize .autoforge/ directory |
+    45	| `interview` | Run the spec interview engine |
+    46	| `plan` | Generate a task DAG from the spec |
+    47	| `run` | Start the state machine |
+    48	| `stop` | Stop the state machine |
+    49	| `status` | Show current project state |
+    50	| `gate` | Evaluate and display gate summary |
+    51	| `verify` | Run gate verification checks |
+    52	| `memory check` | Verify event log integrity |
+    53	| `log` | Display recent event log entries |
+    54	| `mcp` | Start the MCP server |
+    55	
+    56	## Package Structure
+    57	
+    58	```
+    59	autoforge/
+    60	├── cmd/autoforge/          # Binary entry point
+    61	├── internal/
+    62	│   ├── cli/                # CLI command tree (cobra)
+    63	│   ├── config/             # YAML configuration
+    64	│   ├── confirm/            # Decision card rendering
+    65	│   ├── core/               # State machine and core interfaces
+    66	│   ├── mcp/                # MCP server, tools, and handlers
+    67	│   ├── memory/             # Event log and state files
+    68	│   ├── plan/               # DAG construction and task validation
+    69	│   ├── spec/               # Interview engine and spec generation
+    70	│   └── verify/             # Verification gateway and checks
+    71	├── pkg/types/              # Shared types (no internal imports)
+    72	├── docs/                   # Design documentation
+    73	├── Makefile
+    74	├── go.mod
+    75	└── README.md
+    76	```
+    77	
+    78	## Makefile Targets
+    79	
+    80	| Target | Description |
+    81	|--------|-------------|
+    82	| `build` | Build the `autoforge` binary |
+    83	| `test` | Run all tests |
+    84	| `test-cover` | Run tests with coverage |
+    85	| `lint` | Run golangci-lint |
+    86	| `vet` | Run go vet |
+    87	| `clean` | Remove build artifacts |
+    88	
+    89	## MCP Tools
+    90	
+    91	| Tool | Description |
+    92	|------|-------------|
+    93	| `autoforge.task.dispatch` | Dispatch a task from the DAG to Codex |
+    94	| `autoforge.task.complete` | Mark a task as completed with evidence |
+    95	| `autoforge.status` | Get current state machine status |
+    96	| `autoforge.verify.run` | Run gate verification checks |
+    97	| `autoforge.spec.submit` | Submit a spec for processing |
+    98	| `autoforge.decision.respond` | Respond to a pending decision card |
+    99	
+   100	## Design Documents
+   101	
+   102	- `docs/00-product-philosophy.md` — 12 principles
+   103	- `docs/01-project-panorama.md` — Full landscape
+   104	- `docs/02-core-workflow.md` — 13-node workflow
+   105	- `docs/03-module-map.md` — Module architecture
+   106	- `docs/04-state-and-memory.md` — State machine & event log
+   107	- `docs/05-gate-review.md` — Verification gates
+   108	- `docs/06-mvp-scope.md` — MVP boundaries
+   109	- `docs/07-risk-register.md` — Risks & mitigations
+   110	
+   111	## Current Status
+   112	
+   113	**v0.3.0 closeout** (completed for the conservative single-agent MVP scope)
+   114	
+   115	- [x] Core runtime path contract: `--dir` selects the project root and all state is written under `<project>/.autoforge`.
+   116	- [x] Event log replay and state machine restoration are bound to the parsed project root.
+   117	- [x] `verify` and `gate` load real spec/plan/evidence context and report honest exit codes.
+   118	- [x] MCP decision responses are replay-safe and `initialize` reports the runtime version.
+   119	- [x] Run-loop v0.3 semantics are deterministic at the state-mutation boundary while evidence generation remains parallel.
+   120	- [x] Integration tests and disposable-project smoke coverage exist for the v0.3 closeout path.
+   121	
+   122	Still intentionally deferred to v0.4+: true crash recovery after process death, worker-pool tuning, per-task MCP subprocesses, external MCP auth/TLS hardening, release packaging/installers, and UI surfaces.
+   123	
+   124	See `docs/v0.3.0-closeout-evidence.md` for the closeout proof record.
+===== docs/00-product-philosophy.md
+     1	# 00 — 产品编程哲学
+     2	
+     3	**日期:** 2026-05-11
+     4	**来源:** 17 轮深度访谈 + 竞品调研 + ralplan 共识规划
+     5	
+     6	---
+     7	
+     8	## 核心定位
+     9	
+    10	> **"State-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation."**
+    11	
+    12	AutoForge V2 是一个 Codex-first 的外部 AI Harness / 编排与治理层。不是新的大模型，不是 Codex 替代品，不是模型反代，不是 prompt 集合。
+    13	
+    14	---
+    15	
+    16	## 12 条编程哲学
+    17	
+    18	### 1. 人类应该在什么时候介入？
+    19	
+    20	**在边界、风险、意图或不可逆状态变更时介入。不在常规执行中打扰。**
+    21	
+    22	12 个强制人类门禁点：spec 移交、plan 移交、phase 转换、DAG 重构、架构/API/schema/auth/security 变更、高风险/不可逆操作、需要 replan/spec revision 的失败恢复、memory 损坏、yellow/red 门禁项、release/merge/deploy。
+    23	
+    24	人类不应在以下场景被要求介入：routine task dispatch、可逆低风险代码变更、test/build/lint、证据收集、event log append、decision card 生成、advisory review、transient retry、deterministic fix tasks、green gate checks。
+    25	
+    26	### 2. AI 应该在什么时候自主推进？
+    27	
+    28	**在已批准的边界内自主推进。不在边界处自行扩展。**
+    29	
+    30	状态机在 RUNNING 状态内通过 `task_complete` 自循环，自动 dispatch active frontier 中的下一个可用 task。自主推进的前提：plan 已经人类批准、task 在批准的 DAG 内、risk class 为低/可逆、gate check 全部 green。
+    31	
+    32	### 3. 什么信息必须进入长期记忆？
+    33	
+    34	**永久审计账本（Permanent Audit Ledger）：**
+    35	
+    36	- 每次状态转换 (state transition)
+    37	- 每个人类决策 (human decision)
+    38	- 每次 phase gate 结果
+    39	- 每个 spec 版本
+    40	- 每个 plan 版本
+    41	- 每个 task DAG 版本
+    42	- 每次 task 状态变更
+    43	- 每次失败分类和恢复动作
+    44	- 证据哈希 (evidence hash)
+    45	- 产物路径 (artifact path)
+    46	- Git commit 引用
+    47	
+    48	### 4. 什么信息只适合进入短期任务上下文？
+    49	
+    50	**适合短期上下文但不进入永久账本：**
+    51	
+    52	- Codex 单次 dispatch 的完整 prompt 文本
+    53	- Agent review 的详细 prose
+    54	- 失败的中间产物 draft
+    55	- 低风险 advisory comment
+    56	- Verbose log 细节
+    57	
+    58	这些可以进入 warm compressed memory（摘要形式）或 prunable advisory memory（可配置 TTL）。
+    59	
+    60	### 5. Spec 应该一次性完整，还是渐进式演进？
+    61	
+    62	**渐进式演进。不追求一次完整。**
+    63	
+    64	- 初始 Spec 通过 convergence-budgeted deep interview 生成（12-20 问题，收敛或人类说"够了"时停止）
+    65	- P0/P1 要求必须明确，非阻塞不确定性显式标记并转化为 spike/research 任务
+    66	- Spec 随项目演进而更新，每次变更触发 Spec Delta 记录和 Plan Reconciliation
+    67	- Spec Handoff Packet 是紧凑的快照，Plan Engine 不消费原始 transcript
+    68	
+    69	核心规则：**"Hidden ambiguity blocks handoff; explicit uncertainty becomes planned work."**
+    70	
+    71	### 6. 任务应该按什么拆分？
+    72	
+    73	**Dependency-first — 按"什么阻塞什么"拆分，不按模块边界。**
+    74	
+    75	- 核心拆分轴：依赖关系（阻碍图）
+    76	- 模块/组件/功能边界是任务的自然属性，但不是拆分的主轴
+    77	- 风险是排序的重要因素：高风险高不确定性任务前置（front-loaded），不隐藏在后面
+    78	- 8 条任务有效性规则（见 04-state-and-memory.md）
+    79	- 每 phase 5-12 个任务，关键路径 ≤8-10，最多 4 个概念层级，活跃前沿 3-5 个可运行任务
+    80	
+    81	### 7. 阶段完成应该由谁判断？
+    82	
+    83	**Gateway 验证证据，Agent 提供建议，人类决定意义和权衡。**
+    84	
+    85	- Gateway 负责检查 10 个 hard block 项（二进制通过/失败，基于证据）
+    86	- 独立 Agent 负责提供 advisory review（定性，不阻断）
+    87	- 人类负责最终判断：权衡、风险接受、产品方向
+    88	- 不接受 "agent 声称完成了" 作为完成证据
+    89	
+    90	### 8. 如何防止"文档完成幻觉"？
+    91	
+    92	**不把文档当作完成证据。**
+    93	
+    94	- 每个 task 必须有 binary/evidence-based completion check（测试通过、文件存在、命令成功、接口编译）
+    95	- Spec/Plan 文档存在 ≠ 阶段完成。阶段完成的唯一证据是 gate check 结果 + human decision
+    96	- "文档完成"是 advisory flag 的一项检测：Task 标记为完成但只有 .md 文件变更，触发 `REQUIRES HUMAN`
+    97	
+    98	### 9. 如何防止"代码实现幻觉"？
+    99	
+   100	**不接受代码存在作为完成证据。要求证据链闭合。**
+   101	
+   102	- Code 存在但测试未覆盖 → `NOT VERIFIED`
+   103	- Code 存在但 spec 未 trace → `ADVISORY` 或 `FAILED`
+   104	- Code 存在但 gate check 缺失 → `FAILED`
+   105	- 每个 task 的 completion check 验证的是行为和证据，不只是产物存在
+   106	
+   107	### 10. 如何防止"计划漂移"？
+   108	
+   109	**Drift Detection 持续监控 spec/plan/task/memory 一致性。**
+   110	
+   111	- 每次 phase gate 检查：plan 是否仍然匹配 spec？task 状态是否与 event log 一致？memory 是否与 git 证据一致？
+   112	- 漂移检测到不一致 → 状态机进入 `REPLAN_REQUIRED` 或 `SPEC_REVISION_REQUIRED`
+   113	- 漂移不自动修复 → 人类确认后才可以调整 plan/spec
+   114	
+   115	### 11. 如何把长文档变成人类愿意确认的短决策卡？
+   116	
+   117	**5 行状态转换决策卡。Green 折叠，Yellow/Red 默认展示。**
+   118	
+   119	```
+   120	Gate: Phase 2 → Phase 3 | CONDITIONAL PASS | 8/10 checks passed
+   121	Changed: CLI init + memory skeleton + config loading | Spec delta: 2
+   122	Needs review: 2 yellow items — config path policy, retry boundary
+   123	Risk: Medium — Codex executor is still mocked, not real-run validated
+   124	Decision: Approve transition / Revise yellow items / Block transition
+   125	```
+   126	
+   127	完整 evidence（diff summary, acceptance checklist, test logs, agent review）按需展开。
+   128	
+   129	8 个确认质量指标：regret rate, surprise rate, risk-calibrated evidence expansion, intervention rate, missed-risk rate, decision latency by risk class, evidence usefulness, audit sample pass rate。
+   130	
+   131	关键反模式警报：**100% fast approvals 被视为 warning sign，不是 success。**
+   132	
+   133	### 12. 如何让 Codex 既能持续执行，又不会失控？
+   134	
+   135	**"Autonomy inside approved boundaries."**
+   136	
+   137	- Codex 在已批准的 plan 内可以持续 dispatch 多个 task（状态机自循环 RUNNING → RUNNING）
+   138	- 遇到边界（phase boundary, failure class 4-8, human-gated events）时自动停止，请求人类确认
+   139	- 8-class failure taxonomy 确保不同类型的失败有对应的恢复策略
+   140	- Memory/state corruption (Class 7) 和高风险不可逆操作 (Class 8) 永不自主恢复
+   141	
+   142	---
+   143	
+   144	## 五个核心设计原则
+   145	
+   146	1. **State Machine First, Everything Else Serves It.** 状态机是产品核心，Memory 是共核基础设施，其他组件服务状态机。
+   147	
+   148	2. **Append-Only Over Mutable State.** Event Log (JSONL + hash chain) 是 source of truth，state files 和 git commits 是从 log 派生的可重放缓存。
+   149	
+   150	3. **Evidence Gates, Not Confidence Gates.** Verification Gateway 基于硬证据阻断，不基于定性判断。Advisory flag 告知但不阻断。
+   151	
+   152	4. **Autonomy Inside Approved Boundaries.** 已批准边界内自主执行，边界/风险/意图/不可逆状态变更需要人类批准。
+   153	
+   154	5. **Conservative First, Async Later.** MVP 是单 agent 严格状态机。不做多 agent 并行、SQLite、Web UI、embedding search。
+===== docs/01-project-panorama.md
+     1	# 01 — 项目全景图
+     2	
+     3	**日期:** 2026-05-11
+     4	**状态:** 基于 17 轮深度访谈 + 竞品调研 + ralplan 共识
+     5	
+     6	---
+     7	
+     8	## 1. 项目目标
+     9	
+    10	构建一个 Codex-first 的外部 AI Harness，增强 Codex 在大型项目中的：
+    11	
+    12	- 需求澄清（deep interview → 结构化 Spec）
+    13	- Spec 演进（渐进式 Spec + 动态全景图更新）
+    14	- 任务切片（dependency-first DAG 拆分）
+    15	- 阶段门禁（3 级自动验证 + 人类确认）
+    16	- 记忆沉淀（append-only event log + 事件溯源）
+    17	- 长期持续推进（状态机自循环, 防止漂移/幻觉/重复）
+    18	
+    19	**核心一句话:** "State-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation."
+    20	
+    21	## 2. 非目标
+    22	
+    23	- 不替代 Codex 或任何 coding agent
+    24	- 不做模型反代/API 包装/绕过套餐限制
+    25	- MVP 不做多 agent 并行
+    26	- MVP 不做 Web UI / VS Code 扩展
+    27	- 不支持 Codex 以外的 coding agent
+    28	- 不做 embedding-based semantic search
+    29	- 不做实时协作/多用户
+    30	
+    31	## 3. 用户角色
+    32	
+    33	- **Developer:** 使用 autoforge CLI 管理项目生命周期。参与 deep interview，在 gate 点审阅 decision card，批准/修订/阻断状态转换。
+    34	- **Codex (Executor):** 通过 MCP + CLI tools 被调用。执行 state machine dispatch 的 task。不是"用户"，是执行器。
+    35	
+    36	## 4. 核心使用场景
+    37	
+    38	1. **项目初始化 (autoforge init):** 创建 `.autoforge/` 目录，初始化 event log，启动 Spec interview。
+    39	2. **深度访谈 (autoforge interview):** convergence-budgeted 苏格拉底式访谈，输出结构化 Spec。
+    40	3. **计划生成 (autoforge plan):** 从 Spec 构建 dependency-first DAG，通过 Plan Readiness Gate 后锁定任务队列。
+    41	4. **执行调度 (autoforge run):** 状态机自主 dispatch task 给 Codex，收集 evidence，在 phase gate 处暂停等待人类确认。
+    42	5. **状态查看 (autoforge status):** 查看当前 phase、active tasks、gate 状态、最近的 decision cards。
+    43	6. **证据审查 (autoforge verify):** 运行 gate checks，展示 evidence，render decision card。
+    44	7. **日志查询 (autoforge log):** 查看 event log 中的事件、决策、失败记录。
+    45	8. **MCP 服务模式 (autoforge mcp):** 启动 MCP server，Codex 通过 MCP 协议调用 tool definitions。
+    46	
+    47	## 5. 系统边界
+    48	
+    49	```
+    50	┌──────────────────────────────────────────────┐
+    51	│                  AutoForge V2                │
+    52	│                                              │
+    53	│  ┌──────────┐  ┌──────────┐  ┌───────────┐  │
+    54	│  │   Spec   │  │   Plan   │  │  Verify   │  │
+    55	│  │  Engine  │─▶│  Engine  │─▶│  Gateway  │  │
+    56	│  └──────────┘  └──────────┘  └───────────┘  │
+    57	│        │              │             │        │
+    58	│        └──────────────┼─────────────┘        │
+    59	│                       ▼                      │
+    60	│             ┌─────────────────┐              │
+    61	│             │  Orchestration  │              │
+    62	│             │      Core       │              │
+    63	│             │ (State Machine) │              │
+    64	│             └─────────────────┘              │
+    65	│                │          │                  │
+    66	│         ┌──────┘          └──────┐           │
+    67	│         ▼                        ▼           │
+    68	│  ┌──────────┐           ┌────────────┐       │
+    69	│  │  Memory  │           │ Confirmation│       │
+    70	│  │  Kernel  │           │  Surface    │       │
+    71	│  └──────────┘           └────────────┘       │
+    72	│         │                        │           │
+    73	└─────────┼────────────────────────┼───────────┘
+    74	          │                        │
+    75	    ┌─────┴─────┐            ┌─────┴─────┐
+    76	    │ Event Log │            │ Decision  │
+    77	    │ State     │            │ Cards     │
+    78	    │ Git       │            │ Display   │
+    79	    └───────────┘            └───────────┘
+    80	          ▲
+    81	          │ MCP + CLI
+    82	    ┌─────┴─────┐
+    83	    │   Codex   │
+    84	    │   (外部)   │
+    85	    └───────────┘
+    86	```
+    87	
+    88	## 6. 主要模块
+    89	
+    90	| 模块 | 路径 | 职责 |
+    91	|------|------|------|
+    92	| Orchestration Core | `internal/core/` | 11 状态机, 8-class failure taxonomy, 状态转换控制 |
+    93	| Spec Engine | `internal/spec/` | 深度访谈, 双格式输出, Spec Readiness Gate, 全景图管理 |
+    94	| Plan & Task Engine | `internal/plan/` | Dependency-first DAG, 8 条任务规则, Plan Readiness Gate |
+    95	| Verification Gateway | `internal/verify/` | 3 级验证, 5 结果状态, 10 hard blocks, 10 advisory flags |
+    96	| Memory Kernel | `internal/memory/` | Event log (JSONL), state files, git backend, hash chain |
+    97	| Confirmation Surface | `internal/confirm/` | 5 行决策卡, 8 确认质量指标, 展开式证据 |
+    98	| CLI Entry | `cmd/autoforge/` | cobra 命令树, MCP server 启动 |
+    99	| MCP Server | `internal/mcp/` | MCP 协议实现, tool definitions, JSON-RPC |
+   100	| Config | `internal/config/` | YAML 配置加载, 默认值, 验证 |
+   101	| Shared Types | `pkg/types/` | 所有模块共享的数据结构 |
+   102	
+   103	## 7. 模块之间的数据流
+   104	
+   105	```
+   106	User Input → CLI → Spec Engine → SpecHandoffPacket
+   107	                                    │
+   108	                                    ▼
+   109	                            Plan Engine → Task DAG
+   110	                                    │
+   111	                                    ▼
+   112	                          Orchestration Core
+   113	                           (State Machine)
+   114	                                    │
+   115	                          ┌─────────┼──────────┐
+   116	                          ▼         ▼          ▼
+   117	                      Memory    Codex       Verify
+   118	                      Kernel   Dispatch    Gateway
+   119	                          │         │          │
+   120	                          │         ▼          │
+   121	                          │    Evidence        │
+   122	                          │         │          │
+   123	                          └─────────┼──────────┘
+   124	                                    ▼
+   125	                            Gate Results
+   126	                                    │
+   127	                                    ▼
+   128	                          Confirmation Surface
+   129	                                    │
+   130	                                    ▼
+   131	                              Decision Card
+   132	                                    │
+   133	                                    ▼
+   134	                              Human Decision
+   135	                                    │
+   136	                                    ▼
+   137	                     State Machine (next transition)
+   138	```
+   139	
+   140	## 8. 模块之间的控制流
+   141	
+   142	控制流由 Orchestration Core 的状态机驱动。各模块是"被调用者"，不主动驱动流程：
+   143	
+   144	```
+   145	State Machine
+   146	  ├── IDLE → start → RUNNING
+   147	  ├── RUNNING → task_complete → RUNNING (autonomous loop)
+   148	  ├── RUNNING → phase_complete → HUMAN_REQUIRED
+   149	  ├── RUNNING → task_failed → FAILED_CLASSIFIED
+   150	  │     ├── Class 1-2 → RETRYING / FIX_TASK_CREATED → RUNNING
+   151	  │     ├── Class 3 → BLOCKED → HUMAN_REQUIRED
+   152	  │     ├── Class 4-5 → REPLAN_REQUIRED → HUMAN_REQUIRED
+   153	  │     ├── Class 6 → SPEC_REVISION_REQUIRED → HUMAN_REQUIRED
+   154	  │     ├── Class 7 → HUMAN_REQUIRED (STOP, no auto-recovery)
+   155	  │     └── Class 8 → HUMAN_REQUIRED (STOP, no auto-recovery)
+   156	  ├── HUMAN_REQUIRED → human_decision → RUNNING / BLOCKED / ABORTED
+   157	  └── RUNNING → all_done → RECOVERED
+   158	        └── RECOVERED → session_start → IDLE
+   159	```
+   160	
+   161	## 9. 关键状态机
+   162	
+   163	见 `docs/04-state-and-memory.md` 完整定义。核心状态: IDLE, RUNNING, FAILED_CLASSIFIED, RETRYING, FIX_TASK_CREATED, REPLAN_REQUIRED, SPEC_REVISION_REQUIRED, HUMAN_REQUIRED, BLOCKED, RECOVERED, ABORTED (11 个).
+   164	
+   165	## 10. 关键数据结构
+   166	
+   167	见 `docs/04-state-and-memory.md` 和 `docs/03-module-map.md`.
+   168	
+   169	## 11. 关键文件目录
+   170	
+   171	```
+   172	.
+   173	├── cmd/autoforge/main.go
+   174	├── internal/
+   175	│   ├── core/          (state machine, interfaces, orchestrator)
+   176	│   ├── spec/           (interview engine, readiness gate)
+   177	│   ├── plan/           (DAG builder, task validator)
+   178	│   ├── verify/         (gate checks, drift detection)
+   179	│   ├── memory/         (event log, state files, git backend)
+   180	│   ├── confirm/        (decision card renderer)
+   181	│   ├── mcp/            (MCP server, tool definitions)
+   182	│   └── config/         (YAML config)
+   183	├── pkg/types/          (shared data structures)
+   184	├── docs/               (设计文档)
+   185	├── specs/              (项目 spec 文件)
+   186	├── plans/              (实施计划文件)
+   187	└── .autoforge/         (运行时状态目录)
+   188	    ├── event.log       (JSONL append-only)
+   189	    ├── state/          (state file snapshots)
+   190	    └── config.yaml     (项目配置)
+   191	```
+   192	
+   193	## 12. 关键命令
+   194	
+   195	| 命令 | 功能 |
+   196	|------|------|
+   197	| `autoforge init` | 初始化项目，创建 .autoforge/ 目录 |
+   198	| `autoforge interview` | 启动 deep interview |
+   199	| `autoforge plan` | 从 Spec 生成 Task DAG |
+   200	| `autoforge run` | 启动状态机，开始调度 |
+   201	| `autoforge status` | 查看当前状态 |
+   202	| `autoforge verify` | 运行 gate checks |
+   203	| `autoforge log` | 查看 event log |
+   204	| `autoforge mcp` | 启动 MCP server |
+   205	| `autoforge version` | 版本信息 |
+   206	
+   207	## 13. 与 Codex 的交互方式
+   208	
+   209	- **MCP (Model Context Protocol):** `autoforge mcp` 启动 server, Codex 作为 MCP client 连接。Tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`
+   210	- **CLI tools:** Codex 通过 MCP 调用 autoforge CLI 子命令, 获取状态、提交 evidence、触发 gate check
+   211	- **不侵入 Codex 内部:** 无 Codex plugin, 无 hook injection, 无 API proxying
+   212	
+   213	## 14. 与 Git 的交互方式
+   214	
+   215	- Git 是 Memory Kernel 的可选 versioned audit 层
+   216	- 每次 spec version change, plan version change, decision record 触发 git commit
+   217	- Event ID 在 commit message 中引用以实现 traceability
+   218	- Git 不可用时系统降级运行，不丢失核心功能（event log 仍是 source of truth）
+   219	- `--no-git` flag 允许显式跳过 git 集成
+   220	
+===== docs/02-core-workflow.md
+     1	# 02 — 核心工作流
+     2	
+     3	**日期:** 2026-05-11
+     4	**状态:** 基于 17 轮深度访谈 + ralplan 共识
+     5	
+     6	---
+     7	
+     8	AutoForge V2 的核心工作流包含 13 个节点。每个节点定义输入、输出、状态变化和失败处理。
+     9	
+    10	---
+    11	
+    12	## 流程总览
+    13	
+    14	```
+    15	Project Intake → Deep Interview → Panorama Build → Progressive Spec
+    16	                                                       │
+    17	                                                       ▼
+    18	                                              Work Breakdown
+    19	                                                       │
+    20	                                                       ▼
+    21	                                              Execution Plan
+    22	                                                       │
+    23	                                                       ▼
+    24	         ┌───────────────────────────── Codex Dispatch ──┐
+    25	         │                                               │
+    26	         ▼                                               ▼
+    27	  Evidence Collection                            Memory Commit
+    28	         │                                               │
+    29	         ▼                                               ▼
+    30	    Gate Review ──────────────────────────▶ Plan Reconciliation
+    31	         │                                               │
+    32	         ▼                                               ▼
+    33	 Human Decision Card                          Next Slice Generation
+    34	         │
+    35	         ▼
+    36	   (Approved) → Next Phase / Slice
+    37	   (Revised)  → Back to Spec / Plan
+    38	   (Blocked)  → Stop, escalate
+    39	```
+    40	
+    41	---
+    42	
+    43	## 节点 1: Project Intake (项目输入)
+    44	
+    45	**为什么需要:** 建立项目的初始上下文，设定目标和不做范围。
+    46	
+    47	**输入:** 用户的项目描述（自然语言或已有 spec 片段）
+    48	**输出:** 项目初始上下文摘要，包括目标、硬约束、已知模块
+    49	**状态变化:** IDLE → RUNNING（初始化完成后）
+    50	**失败处理:** 如果输入不足以生成任何上下文 → 直接进入 Deep Interview
+    51	
+    52	## 节点 2: Deep Interview (深度访谈)
+    53	
+    54	**为什么需要:** 消除歧义，暴露假设。不经过结构化访谈的 Spec 本质上是未验证的假设集合。
+    55	
+    56	**输入:** 项目初始上下文 + 用户的硬约束
+    57	**输出:** 结构化的 Spec Schema (JSON/YAML) + Human Summary
+    58	**状态变化:** RUNNING (interview active)
+    59	**失败处理:** 访谈不收敛 → 软上限（20 问题）后停止，标记未解决的 P0 为阻塞项
+    60	**收敛条件:** 连续 2 轮无新 P0/P1 实体，无重大目标变更，无新模块边界
+    61	
+    62	**关键约束:**
+    63	- Soft cap: 12-20 高价值问题
+    64	- 停止条件: 收敛 或 用户说"够了"
+    65	- P0 ambiguity 未解决 → 阻止 handoff 到 Plan Engine
+    66	- 非阻塞不确定性 → 显式标记，转为 spike/research 任务
+    67	
+    68	## 节点 3: Panorama Build (全景图构建)
+    69	
+    70	**为什么需要:** 将 Spec 中的模块、组件、功能、边界、风险、里程碑组装成可视化的项目全景图。
+    71	
+    72	**输入:** Spec Schema (JSON) + Human Summary
+    73	**输出:** 项目全景图（目标、模块、组件、功能、边界、风险、里程碑、依赖图）
+    74	**状态变化:** RUNNING → (phase_complete 时进入 HUMAN_REQUIRED)
+    75	**失败处理:** Spec 中缺少全景图所需的字段 → 标记为待确认，不阻塞
+    76	
+    77	## 节点 4: Progressive Spec (渐进式 Spec)
+    78	
+    79	**为什么需要:** 初始 Spec 不完整，需要在实施前/实施中对局部进行再次 Spec。单次全量 Spec 对大型项目不切实际。
+    80	
+    81	**输入:** 全景图 + 当前 Spec + 变更请求（来自 Gate Review 或 Human Decision）
+    82	**输出:** 更新的 Spec + Spec Delta（变更记录）
+    83	**状态变化:** SPEC_REVISION_REQUIRED → HUMAN_REQUIRED → RUNNING
+    84	**失败处理:** Spec 变更与已有 task 冲突 → 触发 replan
+    85	
+    86	**核心规则:** Hidden ambiguity blocks handoff; explicit uncertainty becomes planned work.
+    87	
+    88	## 节点 5: Work Breakdown (任务拆分)
+    89	
+    90	**为什么需要:** 将 Spec 拆分为 Codex 可独立执行的 task。拆分方式直接影响执行效率和验证质量。
+    91	
+    92	**输入:** Spec Schema + 全景图 + 模块依赖信息
+    93	**输出:** Task DAG (dependency-first 拓扑排序)
+    94	**状态变化:** RUNNING (building DAG)
+    95	**失败处理:** DAG 无法构建（循环依赖/缺失依赖） → 回到 Spec Revision
+    96	
+    97	**拆分规则 (8 条):**
+    98	1. 一个主要意图 (one primary intent)
+    99	2. 一次 Codex dispatch (fit in one context)
+   100	3. 一个 completion check (binary/evidence-based)
+   101	4. 可审查的 diff (60-120s review)
+   102	5. 测试/证据包含在内
+   103	6. 显式依赖声明
+   104	7. 可逆/低风险（或标记为高风险需人类门禁）
+   105	8. 可追溯至 spec acceptance criterion
+   106	
+   107	**DAG 约束:** 每 phase 5-12 任务, 关键路径 ≤8-10, 最多 4 层, 活跃前沿 3-5
+   108	
+   109	## 节点 6: Execution Plan (实施计划)
+   110	
+   111	**为什么需要:** 在 Codex 执行任何任务之前，验证 Plan 的 readiness。不是证明 Plan "正确"，而是验证它"可以安全开始执行"。
+   112	
+   113	**输入:** Task DAG
+   114	**输出:** 批准的执行计划 (Passed Plan Readiness Gate)
+   115	**状态变化:** HUMAN_REQUIRED (Plan Gate card)
+   116	**失败处理:** Plan Readiness Gate 未通过 → 修订 DAG，不 dispatch
+   117	
+   118	**Plan Readiness Gate (8 criteria):**
+   119	1. 每个 spec requirement 追溯到 ≥1 task
+   120	2. 每个 task 有 binary/evidence-based completion check
+   121	3. DAG 结构有效（无环、依赖完整、拓扑可执行）
+   122	4. Task/Module 间接口足够显式
+   123	5. 高风险项前置
+   124	6. 第一个可执行 slice 小、可逆、安全
+   125	7. 独立 reviewer/agent 检查通过
+   126	8. 包含 empirical checkpoint
+   127	
+   128	## 节点 7: Codex Dispatch (执行调度)
+   129	
+   130	**为什么需要:** 状态机将 task 从 DAG 中取出，通过 MCP + CLI 发送给 Codex 执行。
+   131	
+   132	**输入:** Approved Execution Plan + Active Frontier (3-5 runnable tasks)
+   133	**输出:** Task execution result (success/failure + evidence)
+   134	**状态变化:** RUNNING → task_complete → RUNNING (自循环) 或 RUNNING → task_failed → FAILED_CLASSIFIED
+   135	**失败处理:** 见 8-class failure taxonomy（节点 7b）
+   136	
+   137	**每次 dispatch 前:** 写入 EventTaskDispatched 到 event log
+   138	**每次 completion 后:** 写入 EventTaskCompleted 到 event log
+   139	**重启恢复:** 发现 INTERRUPTED tasks → 进入 HUMAN_REQUIRED
+   140	
+   141	## 节点 7b: Failure Classification (失败分类)
+   142	
+   143	**为什么需要:** 不同类型的失败需要不同的恢复策略。统一"重试"策略会导致不可逆损害或无限等待。
+   144	
+   145	**8 类失败:**
+   146	
+   147	| Class | 类型 | 示例 | 恢复策略 |
+   148	|-------|------|------|----------|
+   149	| 1 | Transient Execution | timeout, network, rate limit | 自动 retry + backoff |
+   150	| 2 | Deterministic Code | build fail, test fail, lint error | bounded fix task |
+   151	| 3 | Task Definition | vague task, missing context | BLOCKED → revise task |
+   152	| 4 | Plan Structural | wrong DAG dep, interface mismatch | replan + human approve |
+   153	| 5 | Spec Contradiction | contradictory criteria, missing boundary | return to Spec Engine |
+   154	| 6 | Verification Gap | code exists but evidence missing | create verification tasks |
+   155	| 7 | Memory/Git State | event log can't replay, corruption | STOP — no auto-recovery |
+   156	| 8 | High-Risk Irreversible | db migration, file deletion, security change | require human |
+   157	
+   158	**状态转换:** FAILED_CLASSIFIED → RETRYING | FIX_TASK_CREATED | REPLAN_REQUIRED | SPEC_REVISION_REQUIRED | HUMAN_REQUIRED
+   159	
+   160	## 节点 8: Evidence Collection (证据收集)
+   161	
+   162	**为什么需要:** Gate review 需要可验证的证据，不是 agent 自述。
+   163	
+   164	**输入:** Task completion events
+   165	**输出:** Evidence 包 (test results, file hashes, git diff, lint output, LSP diagnostics)
+   166	**状态变化:** RUNNING (collecting) → evidence_stored
+   167	**失败处理:** 证据缺失或不完整 → Verification Gateway 标记为 FAILED
+   168	
+   169	**证据类型:**
+   170	- File evidence (文件存在, hash 匹配)
+   171	- Git diff evidence (变更范围)
+   172	- Test evidence (测试通过/失败)
+   173	- Static check evidence (lint, build)
+   174	- Human decision evidence (decision card 结果)
+   175	
+   176	## 节点 9: Gate Review (阶段门禁)
+   177	
+   178	**为什么需要:** 交叉判断阶段是否真的完成，不接受 agent 自己声称完成。
+   179	
+   180	**输入:** Evidence 包 + Task completion status + Phase definition
+   181	**输出:** Gate result (5 种状态)
+   182	**状态变化:** HUMAN_REQUIRED（如果 gate card 需要人审阅）
+   183	**失败处理:** Hard block failure → 不通过，进入 Fix/Replan/Spec Revision
+   184	
+   185	**5 Gate Result States:** VERIFIED, FAILED, ADVISORY, NOT VERIFIED, REQUIRES HUMAN
+   186	**10 Hard Blocks:** 见 `docs/05-gate-review.md`
+   187	**10 Advisory Flags:** 见 `docs/05-gate-review.md`
+   188	
+   189	## 节点 10: Human Decision Card (人类确认卡)
+   190	
+   191	**为什么需要:** 把长 Markdown 报告压缩为人类愿意审阅的 5 行决策卡。
+   192	
+   193	**输入:** Gate result + Current state + Changed items + Risk assessment
+   194	**输出:** Decision card (5 行格式 + 可展开 evidence)
+   195	**状态变化:** HUMAN_REQUIRED → (approved/rejected/blocked)
+   196	**失败处理:** Timeout → 决策卡过期, 状态机进入 BLOCKED, 记录 escalation event
+   197	
+   198	**Card 生命周期:** CREATED → PRESENTED → PENDING → RESOLVED (APPROVED/REVISED/BLOCKED) 或 EXPIRED → CANCELLED
+   199	
+   200	**规则:**
+   201	- 同一时间只允许一张 pending card
+   202	- 可配置超时 (默认 24h)
+   203	- REVISED 自动创建新 card 重新走流程
+   204	- 100% fast approval 是 warning sign
+   205	
+   206	## 节点 11: Memory Commit (记忆提交)
+   207	
+   208	**为什么需要:** 将当前阶段的所有事件和决策持久化，确保跨会话连续性。
+   209	
+   210	**输入:** Event log entries + State snapshot + Decisions
+   211	**输出:** 持久化的 event log + updated state files + optional git commit
+   212	**状态变化:** 与其他节点并行，不改变主状态
+   213	**失败处理:** Event log write failure → 状态机进入 ABORTED（不可恢复）
+   214	
+   215	**Memory 写入协议:**
+   216	1. 序列化 entry 为 JSON
+   217	2. `os.O_APPEND | os.O_CREATE | os.O_WRONLY` 打开 event log
+   218	3. 计算 SHA-256 hash, 设置 Checksum 和 PrevHash
+   219	4. 写入完整的 JSON 行（换行终止）
+   220	5. `file.Sync()` (fsync)
+===== docs/03-module-map.md
+     1	# 03 — 模块映射
+     2	
+     3	**日期:** 2026-05-11
+     4	**状态:** 基于 ralplan 共识实现计划
+     5	
+     6	---
+     7	
+     8	## 模块总览
+     9	
+    10	```
+    11	cmd/autoforge/main.go          (入口, 依赖注入, CLI/MCP 分发)
+    12	│
+    13	├── internal/core/              (Orchestration Core)
+    14	│   ├── machine.go              (11 状态机)
+    15	│   ├── interfaces.go           (5 个核心接口)
+    16	│   └── orchestrator.go         (状态转换协调)
+    17	│
+    18	├── internal/spec/              (Spec Engine)
+    19	│   ├── interview.go            (深度访谈引擎)
+    20	│   ├── readiness.go            (Spec Readiness Gate, 8 criteria)
+    21	│   └── landscape.go            (全景图管理)
+    22	│
+    23	├── internal/plan/              (Plan & Task Engine)
+    24	│   ├── dag.go                  (DAG 构建与拓扑排序)
+    25	│   ├── validator.go            (Task 验证, 8 rules)
+    26	│   └── readiness.go            (Plan Readiness Gate, 8 criteria)
+    27	│
+    28	├── internal/verify/            (Verification Gateway)
+    29	│   ├── gateway.go              (Gate 执行引擎)
+    30	│   ├── hard_blocks.go          (10 hard block 检查)
+    31	│   ├── advisory.go             (10 advisory flags)
+    32	│   ├── drift.go                (Drift Detection)
+    33	│   └── memory_check.go         (6 memory verification checks)
+    34	│
+    35	├── internal/memory/            (Memory Kernel)
+    36	│   ├── event_log.go            (JSONL append-only log + hash chain)
+    37	│   ├── state_files.go          (State file projections)
+    38	│   ├── git_backend.go          (Git versioned audit)
+    39	│   └── retention.go            (5-tier retention policy)
+    40	│
+    41	├── internal/confirm/           (Confirmation Surface)
+    42	│   ├── card.go                 (5-line DecisionCard 结构 + 渲染)
+    43	│   └── quality.go              (8 Calibrated Confirmation Quality 度量)
+    44	│
+    45	├── internal/mcp/               (MCP Server)
+    46	│   ├── server.go               (MCP 服务器, JSON-RPC over HTTP)
+    47	│   └── tools.go                (6 Codex-facing tool definitions)
+    48	│
+    49	├── internal/config/            (配置)
+    50	│   └── config.go               (YAML 加载, 默认值, 验证)
+    51	│
+    52	└── pkg/types/                  (共享类型)
+    53	    ├── state.go                 (11 State constants)
+    54	    ├── event.go                 (EventType enum, EventLogEntry struct)
+    55	    ├── task.go                  (Task, TaskDAG, TaskStatus)
+    56	    ├── spec.go                  (SpecSchema, HandoffPacket)
+    57	    ├── gate.go                  (GateResult, HardBlock, AdvisoryFlag)
+    58	    ├── decision.go              (DecisionCard, DecisionCardStatus)
+    59	    └── failure.go               (FailureClass, RecoveryStrategy)
+    60	```
+    61	
+    62	---
+    63	
+    64	## 模块详细说明
+    65	
+    66	### 1. Orchestration Core (`internal/core/`)
+    67	
+    68	**为什么需要:** 状态机是整个产品的核心。没有显式状态机，执行流依赖 AI 重新推导当前状态，在长期项目中必然漂移。
+    69	
+    70	**职责:**
+    71	- 管理 11 个状态及其转换规则
+    72	- 分类失败并路由到正确的恢复路径
+    73	- 在 MCP 模式下保护状态转换（sync.Mutex）
+    74	- 提供 Machine 接口给其他模块
+    75	
+    76	**依赖:** `pkg/types`（共享类型）, `internal/core/interfaces.go`（自定义接口）
+    77	**被依赖:** 所有 spoke 模块通过接口消费 Machine
+    78	
+    79	**关键接口:**
+    80	```go
+    81	type EventLogger interface {
+    82	    Append(entry EventLogEntry) error
+    83	    Replay(fromID string) ([]EventLogEntry, error)
+    84	    Validate() error
+    85	}
+    86	```
+    87	
+    88	### 2. Spec Engine (`internal/spec/`)
+    89	
+    90	**为什么需要:** 非结构化需求是 AI coding 失败的首要原因。Spec Engine 通过结构化访谈消除歧义。
+    91	
+    92	**职责:**
+    93	- 运行 convergence-budgeted deep interview
+    94	- 输出双格式 Spec（JSON schema + human summary）
+    95	- 执行 Spec Readiness Gate (8 criteria)
+    96	- 管理全景图，响应动态变更
+    97	
+    98	**依赖:** `EventLogger` 接口, `pkg/types`
+    99	**被依赖:** Plan Engine（消费 SpecHandoffPacket）
+   100	
+   101	### 3. Plan & Task Engine (`internal/plan/`)
+   102	
+   103	**为什么需要:** 好的 Spec 不直接等于好的执行序列。Plan Engine 将 Spec 转译为 Codex 可执行的 DAG。
+   104	
+   105	**职责:**
+   106	- 从 Spec 构建 dependency-first DAG
+   107	- 验证 8 条 task 有效性规则
+   108	- 执行 Plan Readiness Gate (8 criteria)
+   109	- 在 spec 变更或 task 失败后重建 DAG
+   110	
+   111	**依赖:** `EventLogger` 接口, `pkg/types`
+   112	**被依赖:** Orchestration Core（消费 TaskDAG）
+   113	
+   114	### 4. Verification Gateway (`internal/verify/`)
+   115	
+   116	**为什么需要:** Agent 自述完成不可信。Gateway 提供独立的、基于证据的验证。
+   117	
+   118	**职责:**
+   119	- 运行 10 hard block 检查（二进制 pass/fail）
+   120	- 运行 10 advisory flags（定性建议）
+   121	- 检测 spec/plan/task/memory 漂移
+   122	- 执行 6 memory verification checks
+   123	
+   124	**依赖:** `EventLogger` 接口, `PlanEngine` 接口 (读取 DAG), `pkg/types`
+   125	**被依赖:** Confirmation Surface（消费 GateResult）
+   126	
+   127	### 5. Memory Kernel (`internal/memory/`)
+   128	
+   129	**为什么需要:** 没有跨会话记忆的 AI 在每轮对话中从零开始。Memory Kernel 提供事件溯源式持久化。
+   130	
+   131	**职责:**
+   132	- JSONL append-only event log（SHA-256 hash chain）
+   133	- State file projections（从 event log 派生的快照）
+   134	- Git backend（可选的 versioned audit）
+   135	- 5-tier retention（永久审计账本 → 不存储）
+   136	- 6 memory verification checks 的数据源
+   137	
+   138	**依赖:** `pkg/types`
+   139	**被依赖:** 所有模块（通过 EventLogger 接口）, Verify Gateway（6 memory checks）
+   140	
+   141	**为什么 Event Log 是 source of truth:** Event log 是 append-only + hash chain 的。State files 和 SQLite 是 projections/caches——可从 log 重放，丢失无损失。
+   142	
+   143	### 6. Confirmation Surface (`internal/confirm/`)
+   144	
+   145	**为什么需要:** 长 Markdown 报告导致确认疲劳和 rubber-stamping。5 行决策卡 + 可展开 evidence 在保留信息的同时减少认知负担。
+   146	
+   147	**职责:**
+   148	- 渲染 5 行 DecisionCard
+   149	- Green 折叠 / Yellow+Red 默认展示
+   150	- 追踪 8 个 Calibrated Confirmation Quality 度量
+   151	- 管理 card 生命周期（创建→展示→待决→解决/过期/取消）
+   152	
+   153	**依赖:** `EventLogger` 接口, `pkg/types`, GateResult (from verify)
+   154	**被依赖:** CLI（展示 card）, MCP（返回 card to Codex）
+   155	
+   156	### 7. CLI Entry (`cmd/autoforge/`)
+   157	
+   158	**为什么需要:** 用户与 Harness 交互的入口。
+   159	
+   160	**职责:**
+   161	- cobra 命令树
+   162	- 依赖注入（EventLog → Machine → Engines → CLI / MCP）
+   163	- 分发到 MCP server 模式或 CLI 模式
+   164	
+   165	**依赖:** 所有模块
+   166	**被依赖:** 无（入口点）
+   167	
+   168	### 8. MCP Server (`internal/mcp/`)
+   169	
+   170	**为什么需要:** Codex 集成的主要通道。
+   171	
+   172	**职责:**
+   173	- 实现 JSON-RPC 消息处理
+   174	- 定义 6 tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`, `log.query`, `decision.respond`
+   175	- 管理 MCP 会话和并发请求
+   176	
+   177	**依赖:** `Machine` 接口, `EventLogger` 接口, `pkg/types`
+   178	**被依赖:** CLI（启动 MCP server）
+   179	
+   180	### 9. Config (`internal/config/`)
+   181	
+   182	**为什么需要:** 项目级配置（retry 参数, gate 阈值, 超时时间, memory 策略）。
+   183	
+   184	**职责:**
+   185	- 加载 `.autoforge/config.yaml`
+   186	- 提供默认值
+   187	- 验证必需字段
+   188	
+   189	### 10. Shared Types (`pkg/types/`)
+   190	
+   191	**为什么需要:** 避免模块间直接依赖具体类型，防止循环导入。
+   192	
+   193	**职责:** 定义所有共享数据结构（State, Event, Task, Spec, Gate, Decision, Failure）。
+   194	
+   195	**被依赖:** 所有模块
+   196	**依赖:** 无（纯数据结构）
+   197	
+   198	---
+   199	
+   200	## 包依赖规则
+   201	
+   202	1. `pkg/types` 不导入任何项目包
+   203	2. `internal/core/interfaces.go` 定义核心接口
+   204	3. Spoke 包可以导入 `internal/core` 仅用于 interface types，不能导入具体类型 (machine, orchestrator)
+   205	4. `internal/core` 不导入任何 spoke 包
+   206	5. `cmd/autoforge/main.go` 是唯一导入所有包并进行依赖注入的文件
+   207	
+   208	---
+   209	
+   210	## 数据流图
+   211	
+   212	见 `docs/01-project-panorama.md` 第 7 节。
+===== docs/04-state-and-memory.md
+     1	# 04 — 状态与记忆
+     2	
+     3	**日期:** 2026-05-11
+     4	**状态:** 基于 17 轮深度访谈 + ralplan 共识
+     5	
+     6	---
+     7	
+     8	## 第一部分: 状态机
+     9	
+    10	### 11 个状态
+    11	
+    12	```
+    13	                    ┌──────────────────────────────┐
+    14	                    │                              ▼
+    15	IDLE ──[start]──▶ RUNNING ──[task_complete]──▶ RUNNING (autonomous loop)
+    16	                    │    │
+    17	                    │    └──[task_failed]──▶ FAILED_CLASSIFIED
+    18	                    │                              │
+    19	                    │              ┌───────────────┼───────────────┐
+    20	                    │              │               │               │
+    21	                    │         [Class 1-2]    [Class 3]      [Class 4-5]
+    22	                    │              │               │               │
+    23	                    │              ▼               ▼               ▼
+    24	                    │         RETRYING        BLOCKED      REPLAN_REQUIRED
+    25	                    │         / FIX_TASK        │               │
+    26	                    │              │               │               │
+    27	                    │              └───────────────┼───────────────┘
+    28	                    │                              │
+    29	                    │                    [Class 6]  │  [Class 7-8]
+    30	                    │                              │
+    31	                    │              ▼               ▼               ▼
+    32	                    │     SPEC_REVISION_REQUIRED  HUMAN_REQUIRED
+    33	                    │              │               │
+    34	                    │              └───────────────┘
+    35	                    │                              │
+    36	                    │                    [human_decision]
+    37	                    │                              │
+    38	                    │              ┌───────────────┼───────────────┐
+    39	                    │              │               │               │
+    40	                    │         [approved]     [revised]       [blocked]
+    41	                    │              │               │               │
+    42	                    │              ▼               ▼               ▼
+    43	                    │          RUNNING      REPLAN/RE-SPEC     BLOCKED
+    44	                    │                              │               │
+    45	                    └──────────────────────────────┘               │
+    46	                                                                   │
+    47	                    RUNNING ──[phase_complete]──▶ HUMAN_REQUIRED   │
+    48	                                                                   │
+    49	                    RUNNING ──[all_done]──▶ RECOVERED              │
+    50	                                               │                   │
+    51	                    RECOVERED ──[session_start]──▶ IDLE            │
+    52	                                                                   │
+    53	                    ABORTED (terminal, unrecoverable) ◀────────────┘
+    54	```
+    55	
+    56	### 状态说明
+    57	
+    58	| 状态 | 含义 | 进入条件 | 退出条件 |
+    59	|------|------|----------|----------|
+    60	| IDLE | 就绪，等待启动 | 初始化或 RECOVERED→IDLE | start 事件 |
+    61	| RUNNING | 正常执行中 | start, task_complete, human approve, recovery success | task_failed, phase_complete, all_done |
+    62	| FAILED_CLASSIFIED | 失败已被分类，等待路由 | task_failed + failure class 判定 | 按 class 路由到不同状态 |
+    63	| RETRYING | 重试中 (Class 1) | FAILED_CLASSIFIED → Class 1 | retry success → RUNNING, retry exhausted → BLOCKED |
+    64	| FIX_TASK_CREATED | 修复任务生成 (Class 2) | FAILED_CLASSIFIED → Class 2 | fix task complete → RUNNING |
+    65	| REPLAN_REQUIRED | 需要重规划 (Class 4-5) | FAILED_CLASSIFIED → Class 4-5 | human approval → replan → RUNNING |
+    66	| SPEC_REVISION_REQUIRED | 需要修改 Spec (Class 6) | FAILED_CLASSIFIED → Class 6 | human approval → spec revise → RUNNING |
+    67	| HUMAN_REQUIRED | 等待人类决策 | phase_complete, Class 7-8, gate yellow/red, spec/plan handoff | human_decision |
+    68	| BLOCKED | 被阻断 | Class 3, human blocks, decision timeout | human unblocks → RUNNING / REPLAN_REQUIRED |
+    69	| RECOVERED | 会话完成 | all_done | session_start → IDLE |
+    70	| ABORTED | 不可恢复终止 | memory corruption 无法修复, 无法写入 event log | 需要人工干预恢复 |
+    71	
+    72	### 状态转换规则
+    73	
+    74	1. 所有状态转换必须通过 event log 记录
+    75	2. HUMAN_REQUIRED 是唯一可以无限等待的状态（等待外部人类输入）
+    76	3. BLOCKED 有超时机制，超时后 escalation event 记录
+    77	4. ABORTED 是 terminal——只能人工恢复
+    78	5. RUNNING → RUNNING 自循环严格限制在：active frontier 非空，且下一个 task 的 risk class 为低/可逆
+    79	
+    80	---
+    81	
+    82	## 第二部分: 事件日志
+    83	
+    84	### Event Log 结构
+    85	
+    86	```json
+    87	{
+    88	  "event_id": "evt_001",
+    89	  "event_type": "state_transition | task_dispatched | task_completed | task_failed | human_decision | gate_result | spec_changed | plan_changed | failure_classified | recovery_action | decision_card_created | decision_card_expired | memory_check | drift_detected | all_done",
+    90	  "timestamp": "2026-05-11T10:00:00Z",
+    91	  "payload": { /* type-specific data */ },
+    92	  "checksum": "sha256_hex",
+    93	  "prev_hash": "sha256_of_previous_entry"
+    94	}
+    95	```
+    96	
+    97	### 写入协议
+    98	
+    99	```
+   100	1. 打开 event log: os.O_APPEND | os.O_CREATE | os.O_WRONLY (mode 0644)
+   101	2. 序列化新 entry 为 JSON
+   102	3. 计算 SHA-256 hash (over all fields except Checksum)
+   103	4. 设置 Checksum 和 PrevHash
+   104	5. 写入完整 JSON 行 (single line, newline-terminated)
+   105	6. file.Sync() (fsync) 确保持久化
+   106	```
+   107	
+   108	### 启动恢复
+   109	
+   110	```
+   111	1. 检查 .autoforge/event.log 是否存在
+   112	2. 如果不存在 → fresh init → IDLE
+   113	3. 如果存在 → 顺序读取所有 entry
+   114	4. 验证 hash chain 完整性
+   115	   - 每个 entry 的 PrevHash 必须匹配前一个 entry 的 Checksum
+   116	   - 任何断裂 → 标记 corruption
+   117	5. 检查最后一个 entry 是否为完整 JSON
+   118	   - 不完整 → truncate to last complete newline boundary
+   119	6. 从头到尾重放事件 → 重建当前状态
+   120	7. 如果最终状态为 RECOVERED → session_start → IDLE
+   121	8. 如果不可恢复 → ABORTED, 通知人类
+   122	```
+   123	
+   124	### Event Type 枚举
+   125	
+   126	| EventType | 触发条件 |
+   127	|-----------|----------|
+   128	| state_transition | 任何状态转换 |
+   129	| task_dispatched | Task 发送给 Codex |
+   130	| task_completed | Codex 返回成功 |
+   131	| task_failed | Codex 返回失败 |
+   132	| human_decision | 人类做出决策 |
+   133	| gate_result | Gate check 完成 |
+   134	| spec_changed | Spec 发生变更 |
+   135	| plan_changed | Plan 发生变更 |
+   136	| failure_classified | 失败分类完成 |
+   137	| recovery_action | 恢复动作执行 |
+   138	| decision_card_created | 决策卡创建 |
+   139	| decision_card_expired | 决策卡超时 |
+   140	| memory_check | Memory 验证完成 |
+   141	| drift_detected | 漂移检测到 |
+   142	| all_done | 所有 task 完成，所有 spec criterion 通过 |
+   143	
+   144	---
+   145	
+   146	## 第三部分: 5-Tier Memory Retention
+   147	
+   148	| Tier | 内容 | 保留策略 | 存储位置 |
+   149	|------|------|----------|----------|
+   150	| **1. Permanent Audit Ledger** | 状态转换, 人类决策, gate 结果, spec/plan 版本, 失败分类, 证据哈希, git ref | 永久 | Event Log (JSONL) |
+   151	| **2. Hot Working Memory** | 当前 phase, 活跃 DAG, 待定决策, 最近执行日志, 最近 N 次会话 | 当前会话 + 最近 N 次 | State Files |
+   152	| **3. Warm Compressed Memory** | 旧会话结构化摘要: 项目状态, 决策, 未解决问题, 风险 | 压缩后的上下文快照 | State Files (compressed) |
+   153	| **4. Prunable Advisory** | Agent review prose, 重复分析, 旧失败 draft, 低风险 advisory | 可配置 TTL, 可摘要或删除 | State Files (prunable) |
+   154	| **5. Never Store** | Secrets, tokens, credentials, 不必要的私有数据 | 永久不存储 | N/A |
+   155	
+   156	**MVP 约束:** Event log 是 append-only 的，不做任何删除。Tier 4 的修剪和 Tier 3 的压缩是 post-MVP 优化。
+   157	
+   158	---
+   159	
+   160	## 第四部分: 6 Memory Verification Checks
+   161	
+   162	当 Verification Gateway 执行 memory check 时运行：
+   163	
+   164	1. **Event Log Integrity Check** — 验证 hash chain 完整, 无 missing/tampered entries
+   165	2. **Event Replay Check** — 从空状态重放所有事件, 验证重建状态与当前 state file 一致
+   166	3. **Projection Consistency Check** — 验证 state files 与 event log 派生状态一致
+   167	4. **Git Evidence Check** — 验证 git commit 引用的 event ID 在 event log 中存在
+   168	5. **Restart Recovery Check** — 模拟重启后状态重建的完整性
+   169	6. **Decision Context Drift Check** — 验证在相同事实下, 重启后的 gate 结果和 decision surface 不变
+===== docs/05-gate-review.md
+     1	# 05 — 门禁审查
+     2	
+     3	**日期:** 2026-05-11
+     4	**状态:** 基于 17 轮深度访谈 + ralplan 共识
+     5	
+     6	---
+     7	
+     8	## 门禁系统总览
+     9	
+    10	Verification Gateway 执行三级验证:
+    11	
+    12	| Tier | 类型 | 阻断能力 | 执行者 |
+    13	|------|------|----------|--------|
+    14	| **1. Binary Task Checks** | 硬证据, 自动化 | **阻断** (FAIL → 不通过) | Gateway |
+    15	| **2. Independent Agent Review** | 定性分析, 建议 | **不阻断** (ADVISORY) | 独立 Agent |
+    16	| **3. Drift / Consistency Detection** | 结构性监控 | **阻断** (不一致 → SPEC/PLAN_REVISION) | Gateway |
+    17	
+    18	---
+    19	
+    20	## 5 种 Gate Result 状态
+    21	
+    22	| 状态 | 含义 | 触发条件 | 后续动作 |
+    23	|------|------|----------|----------|
+    24	| **VERIFIED** | 全部通过 | 所有 hard blocks 通过, 所有 evidence 有效 | 进入下一 phase |
+    25	| **FAILED** | 硬证据未通过 | 任何 hard block 的 evidence 不满足 | 阻断, 进入 Fix/Replan |
+    26	| **ADVISORY** | 有定性关切 | 无 hard block 失败, 但 agent review 有发现 | 展示 yellow flag, 不阻断 |
+    27	| **NOT VERIFIED** | 无法判断 | Evidence 不足, 无法确认或否认 | 标记为 REQUIRES HUMAN |
+    28	| **REQUIRES HUMAN** | 必须人类决策 | Yellow/red items + 无足够 evidence 自动化判断 | 触发 decision card |
+    29	
+    30	---
+    31	
+    32	## 10 Hard Blocks (硬阻断)
+    33	
+    34	每个 Hard Block 是二进制检查，基于可验证的证据。
+    35	
+    36	| # | 检查项 | 证据 | 失败后果 |
+    37	|---|--------|------|----------|
+    38	| 1 | **Test Failure** | 测试运行结果, 退出码 | FAILED, task 返回 |
+    39	| 2 | **Required Files Missing** | 预期文件列表, 文件存在性检查 | FAILED, task 返回 |
+    40	| 3 | **DAG Invalid** | 拓扑排序结果, 循环检测 | FAILED, 需要 replan |
+    41	| 4 | **Event Log Integrity Broken** | Hash chain 验证 | FAILED, STOP (Class 7) |
+    42	| 5 | **State Replay Failed** | 从 event log 重放结果 | FAILED, STOP (Class 7) |
+    43	| 6 | **Acceptance Criteria Coverage Below Threshold** | Spec criteria → task mapping | FAILED, 需要补 task |
+    44	| 7 | **Task Evidence Missing** | 每个 task 的 evidence 字段 | FAILED, 需要补充 |
+    45	| 8 | **Spec/Plan/Task Traceability Broken** | Traceability matrix | FAILED, 需要 reconciliation |
+    46	| 9 | **Build / Static Check Failure** | Build 输出, lint 输出 | FAILED, task 返回 |
+    47	| 10 | **Required Human Decision Missing** | Pending decision cards | FAILED (决策缺失不能被绕过) |
+    48	
+    49	---
+    50	
+    51	## 10 Advisory Flags (建议标记)
+    52	
+    53	Advisory Flags 不阻断 gate，但作为 yellow flag 在 decision card 上展示。
+    54	
+    55	| # | 标记 | 检测方式 |
+    56	|---|------|----------|
+    57	| 1 | **Possible Architecture Drift** | 新增文件/包偏离声明式架构 |
+    58	| 2 | **Unclear Module Boundaries** | 跨模块 imports 超出预期 |
+    59	| 3 | **Weak Abstraction** | 重复代码 pattern 检测 |
+    60	| 4 | **Suspicious Complexity** | 文件行数/函数复杂度超出阈值 |
+    61	| 5 | **Security Concern** | 已知不安全操作 (eval, exec, raw SQL, 硬编码密钥) |
+    62	| 6 | **Performance Risk** | 无 benchmark evidence 的变更 |
+    63	| 7 | **UX Concern** | UI 变更无对应验收 evidence |
+    64	| 8 | **Maintainability Concern** | 缺乏注释/测试/文档的代码 |
+    65	| 9 | **Business Logic Ambiguity** | Spec criterion 与 code 行为匹配度低 |
+    66	| 10 | **Product Direction Concern** | 变更偏离 spec 声明的 non-goal |
+    67	
+    68	---
+    69	
+    70	## Drift Detection (漂移检测)
+    71	
+    72	**目的:** 持续监控 spec/plan/task/memory 一致性，在漂移积累到不可修复前检测。
+    73	
+    74	**检查频率:** 每个 phase gate 执行一次。
+    75	
+    76	**检测维度:**
+    77	
+    78	| 维度 | 检测内容 | 触发条件 |
+    79	|------|----------|----------|
+    80	| **Spec ↔ Plan** | Plan 中的 task 是否仍然覆盖所有 spec criteria | Spec 变更或 task 增删 |
+    81	| **Plan ↔ Task Status** | Task DAG 中的 task 状态与实际 event log 一致 | Task 完成后 event log 有冲突 |
+    82	| **Memory ↔ Git** | Event log 引用的 git commit 存在 | Commit 缺失或被重写 |
+    83	| **Spec ↔ Code** | 声明的模块/接口与实际文件结构一致 | `autoforge verify` 执行时 |
+    84	| **Decision ↔ State** | Human decisions 是否被正确应用到状态转换 | Decision card 批准后状态未变 |
+    85	
+    86	**漂移检测结果:**
+    87	
+    88	- **无漂移:** 继续
+    89	- **轻微漂移 (low severity):** ADVISORY flag, 记录在 event log
+    90	- **显著漂移 (high severity):** FAILED, 状态机进入 REPLAN_REQUIRED 或 SPEC_REVISION_REQUIRED
+    91	
+    92	---
+    93	
+    94	## Gate Review 执行流程
+    95	
+    96	```
+    97	Phase Gate 触发
+    98	      │
+    99	      ▼
+   100	┌─────────────────┐
+   101	│ 1. 收集 Evidence │  (从 memory, git, task completions)
+   102	└─────────────────┘
+   103	      │
+   104	      ▼
+   105	┌─────────────────┐
+   106	│ 2. Run Hard      │  10 binary checks
+   107	│    Blocks        │  Any FAILED → gate FAILED
+   108	└─────────────────┘
+   109	      │ (all passed)
+   110	      ▼
+   111	┌─────────────────┐
+   112	│ 3. Run Advisory   │  10 qualitative checks
+   113	│    Flags         │  ADVISORY → yellow flag
+   114	└─────────────────┘
+   115	      │
+   116	      ▼
+   117	┌─────────────────┐
+   118	│ 4. Drift         │  Spec/Plan/Task/Memory 一致性
+   119	│    Detection     │  DRIFT → FAILED / ADVISORY
+   120	└─────────────────┘
+   121	      │
+   122	      ▼
+   123	┌─────────────────┐
+   124	│ 5. Aggregate     │  GateResult = VERIFIED | FAILED | ADVISORY | NOT VERIFIED | REQUIRES HUMAN
+   125	│    Result        │
+   126	└─────────────────┘
+   127	      │
+   128	      ▼
+   129	┌─────────────────┐
+   130	│ 6. Render        │  DecisionCard (5 lines + expandable)
+   131	│    Decision Card │
+   132	└─────────────────┘
+   133	      │
+   134	      ▼
+   135	┌─────────────────┐
+   136	│ 7. Human         │  Approve / Revise / Block
+   137	│    Decision      │
+   138	└─────────────────┘
+   139	```
+   140	
+   141	---
+   142	
+   143	## Gate Policy (门禁策略)
+   144	
+   145	**规则:**
+   146	1. Hard blocks 是证据驱动的二进制检查。不允许不明确的 pass/fail。
+   147	2. Advisory flags 是定性分析，不得转化为 hard blocks 除非添加了定量 criterion。
+   148	3. Gateway 可以生成 decision card 但不得自动批准。只有人类可以批准。
+   149	4. Gate 必须在进入下一 phase 前通过。不可跳过。
+   150	5. Gate 结果必须记录到 event log 包含: 所有 check 结果、evidence 引用、drift 检测结果、decision card 状态。
+   151	6. 如果 Gateway 无法验证某项，必须输出 `NOT VERIFIED` 而不是猜测。
+   152	
+   153	---
+   154	
+   155	## 证据要求
+   156	
+   157	每个 task 的 completion check 需要以下至少一项 evidence:
+   158	
+   159	| Evidence 类型 | 内容 | 如何收集 |
+   160	|---------------|------|----------|
+   161	| test_results | 测试框架输出 (pass/fail, coverage) | Codex 执行测试, stdout 捕获 |
+   162	| file_hash | 预期文件 + SHA-256 | 文件系统扫描 |
+   163	| git_diff | 变更文件列表 + diff 大小 | `git diff --stat` |
+   164	| build_output | 编译结果 (exit code, errors) | `go build` 或等效命令 |
+   165	| lint_output | Lint 结果 (0 warnings = pass) | Linter 执行 |
+   166	| manual_evidence | 人类提供的确认 (用于 Class 8) | Decision card 结果 |
+===== docs/06-mvp-scope.md
+     1	# 06 — MVP 范围
+     2	
+     3	**日期:** 2026-05-11
+     4	**状态:** v0.3.0 closeout 后的保守 MVP 真相（2026-05-13）
+     5	
+     6	---
+     7	
+     8	## v0.3.0 Closeout 状态
+     9	
+    10	截至 v0.3.0，AutoForge V2 已形成可运行的保守单 Agent MVP：CLI、事件日志、状态机、Spec/Plan/Gate、MCP 基础面、项目根目录 `--dir` 契约、以及 v0.3 run-loop 确定性语义均有测试或一次性 smoke 证据。
+    11	
+    12	仍不属于 v0.3.0：真正崩溃恢复、worker pool、多 Agent 产品内协调、SQLite、Web/TUI、embedding search、发布安装器、外部 MCP 安全加固。
+    13	
+    14	## MVP 定义
+    15	
+    16	AutoForge V2 MVP 是一个 Go 单二进制 CLI 工具，提供 Codex 增强的 6 个核心能力：
+    17	
+    18	1. 状态机驱动的项目编排
+    19	2. 事件日志 append-only 记忆
+    20	3. 深度访谈 + Spec 生成
+    21	4. Dependency-first plan 生成
+    22	5. 3 级 Verification Gateway
+    23	6. 5 行人类确认卡
+    24	
+    25	---
+    26	
+    27	## Must Have (MVP Ship)
+    28	
+    29	### Orchestration Core
+    30	- [x] 11 状态明确的状态机 (IDLE through ABORTED)
+    31	- [x] 所有定义的状态转换 (包括 RUNNING → RUNNING 自主自循环)
+    32	- [x] 8-class failure taxonomy with per-class recovery
+    33	- [x] 每次状态转换记录到 event log
+    34	- [ ] 所有状态转换在 MCP 模式下由 sync.Mutex 保护
+    35	
+    36	### Memory Kernel
+    37	- [x] JSONL append-only event log
+    38	- [x] SHA-256 hash chain (sequential IDs, Checksum, PrevHash)
+    39	- [x] 原子写入协议: O_APPEND + fsync
+    40	- [x] 启动恢复: hash chain 验证, 尾部截断, 事件重放
+    41	- [x] State files (projections from event log)
+    42	- [ ] 1-2 级 memory retention (审计账本 + 热工作记忆)
+    43	
+    44	### CLI
+    45	- [x] `autoforge version` — 版本信息
+    46	- [x] `autoforge init` — 项目初始化
+    47	- [x] `autoforge interview` — 启动 deep interview
+    48	- [x] `autoforge plan` — 生成 Task DAG
+    49	- [x] `autoforge run` — 启动状态机
+    50	- [x] `autoforge status` — 查看当前状态
+    51	- [x] `autoforge verify` — 运行 gate checks
+    52	- [x] `autoforge log` — 查看 event log
+    53	- [x] `autoforge mcp` — 启动 MCP server
+    54	
+    55	### MCP Server
+    56	- [x] MCP server 启动/停止
+    57	- [ ] Tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`
+    58	- [x] JSON-RPC 消息处理
+    59	- [ ] 并发请求由 sync.Mutex 串行化
+    60	
+    61	### Spec Engine
+    62	- [x] 基本的 deep interview flow (convergence-budgeted)
+    63	- [x] 双格式输出 (JSON schema + human summary)
+    64	- [ ] Spec Readiness Gate (8 criteria)
+    65	- [ ] 收敛检测 (2 consecutive rounds no new P0/P1 entities)
+    66	
+    67	### Plan & Task Engine
+    68	- [x] Dependency-first DAG 构建
+    69	- [x] 拓扑排序
+    70	- [x] Task 验证 (8 rules)
+    71	- [ ] Plan Readiness Gate (8 criteria)
+    72	- [ ] DAG 约束执行 (5-12 tasks/phase, critical path ≤8-10, max 4 levels)
+    73	
+    74	### Verification Gateway
+    75	- [x] 10 hard block 检查
+    76	- [x] 5 结果状态 (VERIFIED/FAILED/ADVISORY/NOT VERIFIED/REQUIRES HUMAN)
+    77	- [x] Advisory flags 生成 (不阻断)
+    78	- [x] Basic drift detection (spec ↔ plan consistency)
+    79	
+    80	### Confirmation Surface
+    81	- [x] 5 行 DecisionCard 结构
+    82	- [ ] Green 折叠 / Yellow+Red 默认展示
+    83	- [ ] 可展开 evidence（至少 diff summary + acceptance checklist + test logs）
+    84	- [ ] 人类决策选项: Approve / Revise / Block
+    85	- [ ] Decision card lifecycle: CREATED → PRESENTED → PENDING → RESOLVED/EXPIRED
+    86	
+    87	### 项目基础设施
+    88	- [x] Go module (go.mod)
+    89	- [x] 完整目录结构
+    90	- [x] README 指导首次运行
+    91	- [x] `go test ./...` 可运行
+    92	- [x] CLI help 文本完整
+    93	
+    94	---
+    95	
+    96	## Should Have (MVP if time permits)
+    97	
+    98	- [ ] Git backend (git commit 关联到 event ID)
+    99	- [ ] Decision card timeout + escalation
+   100	- [ ] Spec delta 生成
+   101	- [ ] `autoforge log --verbose` 详细日志查看
+   102	- [ ] `autoforge verify --all` 全量重新验证
+   103	- [ ] Event log 从 scratch 重放的集成测试
+   104	- [ ] `autoforge init --from-existing` 对已有项目的 adapter
+   105	
+   106	---
+   107	
+   108	## Won't Have (Post-MVP)
+   109	
+   110	- [ ] SQLite query layer
+   111	- [ ] 多 agent 并行执行
+   112	- [ ] 多 Codex 实例协调
+   113	- [ ] Web UI / TUI dashboard
+   114	- [ ] VS Code extension
+   115	- [ ] Embedding-based semantic search over memory
+   116	- [ ] 多用户 / 实时协作
+   117	- [ ] CI/CD pipeline 集成
+   118	- [ ] Cloud / remote Codex dispatch
+   119	- [ ] Plugin system (MCP 工具可扩展性)
+   120	- [ ] 自定义 gate check 插件
+   121	- [ ] 跨项目 memory 共享
+   122	- [ ] Performance profiling / benchmarking suite
+   123	- [ ] i18n / 多语言支持
+   124	- [ ] Air-gapped / offline mode
+   125	
+   126	---
+   127	
+   128	## MVP 成功标准
+   129	
+   130	1. 用户可以运行 `autoforge init` 并完成一个 deep interview
+   131	2. 系统从 interview 结果生成 spec
+   132	3. 用户批准 plan, 系统 dispatch 至少一个 task
+   133	4. Task 完成后, gateway 收集 evidence 并通过/不通过
+   134	5. 系统展示 5 行 decision card
+   135	6. 重启后状态不丢失, event log 可验证
+   136	
+   137	---
+   138	
+   139	## MVP 阶段划分
+   140	
+   141	| Phase | 内容 | 预计文件数 |
+   142	|-------|------|-----------|
+   143	| **Phase 0** | 仓库骨架: go.mod, 目录结构, config, README, `autoforge version` | 8-10 |
+   144	| **Phase 1** | Event Log + State Machine + Shared Types | 8-10 |
+   145	| **Phase 2** | CLI command tree + MCP server skeleton | 10-12 |
+   146	| **Phase 3** | Spec Engine (interview + readiness gate) | 8-10 |
+   147	| **Phase 4** | Plan & Task Engine (DAG + validation + readiness gate) | 8-10 |
+   148	| **Phase 5** | Verification Gateway + Confirmation Surface | 10-12 |
+   149	| **Phase 6** | Integration: end-to-end flow, main.go wiring, tests | 8-10 |
+   150	| **Total** | | ~55-65 Go source files |
+===== docs/v0.4.0-spec.md
+     1	# AutoForge V2 v0.4.0 Spec — Recoverable Bounded Execution Kernel
+     2	
+     3	**Date:** 2026-05-13  
+     4	**Mode:** `$oh-my-codex plan` / spec-first planning  
+     5	**Status:** Draft spec — ready for implementation planning review  
+     6	**Baseline:** v0.3.0 closeout PASS at `docs/v0.3.0-closeout-evidence.md`  
+     7	**Milestone theme:** Make AutoForge's run loop recoverable, bounded, observable, and safer for local MCP/Codex execution without expanding into a product multi-agent system.
+     8	
+     9	---
+    10	
+    11	## 0. Hard Verdict
+    12	
+    13	v0.4.0 should **not** be a UI, SQLite, embedding, or multi-agent milestone. It should be the first durability milestone after v0.3.0: a **recoverable bounded execution kernel**.
+    14	
+    15	v0.3.0 closed path correctness, real gate context, MCP replay credibility, and deterministic run-loop mutation. The explicitly deferred items now define v0.4.0:
+    16	
+    17	1. true task-in-progress crash recovery;
+    18	2. worker-pool / semaphore bounded dispatch;
+    19	3. per-task MCP/Codex subprocess lifecycle;
+    20	4. local MCP auth / exposure hardening;
+    21	5. `status --run-id` and operator proof for recovery.
+    22	
+    23	---
+    24	
+    25	## 1. Product Identity Constraints
+    26	
+    27	AutoForge V2 remains a **Go-based Codex enhancement harness**, not a Codex replacement.
+    28	
+    29	This spec must preserve the project principles:
+    30	
+    31	1. **State Machine First** — recovery and scheduler behavior must serve the 11-state machine.
+    32	2. **Append-Only Over Mutable** — event log remains the source of truth; run/attempt files are projections or cached operator views.
+    33	3. **Evidence Gates, Not Confidence Gates** — recovery, retries, failures, and MCP security outcomes must be evidenced.
+    34	4. **Autonomy Inside Approved Boundaries** — stale attempt retries require explicit policy/flag or human decision; no silent unsafe replay.
+    35	5. **Conservative First** — no SQLite, no web UI, no embedding search, and no product multi-agent orchestration in v0.4.0.
+    36	
+    37	---
+    38	
+    39	## 2. Current Baseline Facts
+    40	
+    41	### Implemented in v0.3.0
+    42	
+    43	- CLI runtime paths bind after parsed `--dir` and write state under the selected project root.
+    44	- `verify` and `gate` load real spec/plan/evidence context.
+    45	- MCP decision outcomes are replay-safe.
+    46	- Parallel evidence generation is drained and state mutation remains deterministic.
+    47	- `run --resume` / `.autoforge/loop.json` is honestly documented as bookkeeping, not true crash recovery.
+    48	
+    49	### Deferred into v0.4.0
+    50	
+    51	- `TaskInProgress` persistence and crash recovery between dispatch and completion.
+    52	- Bounded worker pool / semaphore tuning.
+    53	- Per-task MCP subprocesses instead of one shared client for a parallel batch.
+    54	- MCP auth/TLS or local exposure controls.
+    55	- Richer operator status and run evidence.
+    56	
+    57	---
+    58	
+    59	## 3. v0.4.0 Goal
+    60	
+    61	Deliver a run execution kernel that can prove the following on a disposable project:
+    62	
+    63	1. before task execution starts, AutoForge records a durable task attempt;
+    64	2. if the process dies after attempt start but before completion, a later command detects the stale attempt;
+    65	3. recovery does not silently duplicate completed work or mutate state out of order;
+    66	4. bounded concurrency never exceeds the configured limit;
+    67	5. each Codex/MCP-backed task has an isolated subprocess/client lifecycle and timeout;
+    68	6. local MCP HTTP exposure is safe by default and can require authentication;
+    69	7. `status --run-id` shows actionable run/attempt state and evidence paths.
+    70	
+    71	---
+    72	
+    73	## 4. Non-Goals
+    74	
+    75	The following are explicitly out of scope for v0.4.0:
+    76	
+    77	- product-level multi-agent orchestration;
+    78	- distributed workers;
+    79	- SQLite or query database layer;
+    80	- web UI / TUI redesign;
+    81	- embedding search;
+    82	- remote SaaS control plane;
+    83	- full cross-platform packaging/installers;
+    84	- replacing Codex execution with a new implementation engine;
+    85	- making all task actions perfectly idempotent automatically.
+    86	
+    87	---
+    88	
+    89	## 5. Required User-Facing Behavior
+    90	
+    91	### 5.1 `autoforge run`
+    92	
+    93	New or stabilized flags:
+    94	
+    95	- `--run-id <id>`: operate on a named run when resuming or inspecting. If omitted for a fresh run, AutoForge creates a run id.
+    96	- `--resume`: resume from the latest or specified run projection after replaying the append-only log.
+    97	- `--max-concurrency <n>`: bound task execution concurrency. Default should remain conservative, likely `1` unless explicitly configured higher.
+    98	- `--task-timeout <duration>`: per-task execution timeout for Codex/MCP-backed tasks.
+    99	- `--retry-stale`: explicitly retry attempts classified as stale/interrupted. Without this flag, stale attempts should block automatic progress and produce an operator-visible recovery verdict.
+   100	
+   101	Compatibility:
+   102	
+   103	- existing `--max-tasks`, `--codex`, `--loop`, `--max-loops`, and `--resume` semantics must not regress;
+   104	- `--resume` must stop claiming full recovery unless it is backed by attempt replay;
+   105	- deterministic completion order must be preserved even when execution is concurrent.
+   106	
+   107	### 5.2 `autoforge status --run-id <id>`
+   108	
+   109	Status should include:
+   110	
+   111	- machine state;
+   112	- active run id;
+   113	- started/completed/stale/failed attempt counts;
+   114	- stale attempt list with task id, attempt id, timestamp, and recovery recommendation;
+   115	- latest evidence paths;
+   116	- whether automatic resume is blocked by a human/retry decision.
+   117	
+   118	### 5.3 MCP server / client behavior
+   119	
+   120	- stdio MCP remains first-class and should not require HTTP auth.
+   121	- HTTP MCP should bind to local-only address by default.
+   122	- If token auth is configured, unauthenticated HTTP requests must be rejected.
+   123	- Per-task MCP/Codex clients should be started and closed around the task attempt, not shared unsafely across a parallel frontier.
+   124	
+   125	---
+   126	
+   127	## 6. Data Model
+   128	
+   129	### 6.1 Run identity
+   130	
+   131	A run id identifies a bounded execution session. Recommended format:
+   132	
+   133	```text
+   134	run-YYYYMMDDTHHMMSSZ-<short-random>
+   135	```
+   136	
+   137	Requirements:
+   138	
+   139	- stable enough for CLI copy/paste;
+   140	- filesystem-safe;
+   141	- included in event payloads and run projections;
+   142	- visible in `status` and evidence envelopes.
+   143	
+   144	### 6.2 Attempt identity
+   145	
+   146	An attempt id identifies one concrete execution attempt for one task:
+   147	
+   148	```text
+   149	attempt-<task_id>-<sequence>
+   150	```
+   151	
+   152	Attempt records must include at least:
+   153	
+   154	- `run_id`;
+   155	- `attempt_id`;
+   156	- `task_id`;
+   157	- `status`: `started | completed | failed | timed_out | interrupted | blocked`;
+   158	- `started_at`, `updated_at`, and optional `finished_at`;
+   159	- execution mode: `local | codex | mcp`;
+   160	- command or tool metadata safe for logs;
+   161	- evidence path, if produced;
+   162	- error class and message, if failed;
+   163	- PID/process metadata when available;
+   164	- event hash/reference to the corresponding append-only event.
+   165	
+   166	### 6.3 Storage layout
+   167	
+   168	Recommended projection layout under the parsed project root:
+   169	
+   170	```text
+   171	.autoforge/
+   172	  event.log                         # source of truth, hash chained
+   173	  runs/
+   174	    <run_id>/
+   175	      run.json                      # projection, rebuildable
+   176	      attempts/
+   177	        <attempt_id>.json           # projection, rebuildable
+   178	      evidence/
+   179	        <task_id>-<attempt_id>.json # execution evidence
+   180	      recovery.json                 # projection of latest recovery scan
+   181	```
+   182	
+   183	Source-of-truth rule:
+   184	
+   185	- every lifecycle transition must be represented in the append-only event log;
+   186	- projection files may be overwritten atomically only as cache/operator views;
+   187	- if event log replay and projection disagree, event log replay wins and status should warn about projection drift.
+   188	
+   189	---
+   190	
+   191	## 7. Event Model
+   192	
+   193	Add or formalize event payloads for:
+   194	
+   195	1. `run_started`;
+   196	2. `task_attempt_started`;
+   197	3. `task_attempt_completed`;
+   198	4. `task_attempt_failed`;
+   199	5. `task_attempt_timed_out`;
+   200	6. `task_attempt_interrupted`;
+   201	7. `task_attempt_recovery_blocked`;
+   202	8. `task_attempt_retried`;
+   203	9. `run_recovery_scanned`;
+   204	10. `run_completed`.
+   205	
+   206	Requirements:
+   207	
+   208	- events must be replay-safe;
+   209	- legacy v0.3 event replay must continue to work;
+   210	- `TaskInProgress` must become a real persisted/replayed state, not just an enum value;
+   211	- state transitions must still go through the core machine boundary.
+   212	
+   213	---
+   214	
+   215	## 8. Recovery Semantics
+   216	
+   217	### 8.1 Normal task lifecycle
+   218	
+   219	1. Select runnable frontier in deterministic order.
+   220	2. Before dispatch, append `task_attempt_started` and persist projection.
+===== docs/v0.4.0-closeout-evidence.md
+     1	# AutoForge V2 v0.4.0 Closeout Evidence
+     2	
+     3	**Date:** 2026-05-13  
+     4	**Scope:** v0.4.0 recoverable bounded execution kernel; no UI, SQLite, embedding, distributed workers, or product multi-agent scope.  
+     5	**Source spec:** `docs/v0.4.0-spec.md`  
+     6	**Source plan:** `docs/v0.4.0-implementation-plan.md`  
+     7	**Verdict:** PASS — v0.4.0 implementation and proof completed on the feature branch.
+     8	
+     9	## Integrated Work
+    10	
+    11	| Package | Evidence |
+    12	|---|---|
+    13	| P0 Run/Attempt Contract | `pkg/types/run.go`, run/attempt event constants, runtime run path helpers, `internal/memory/run_store.go` |
+    14	| P1 Crash Recovery | `run --run-id`, `run --resume`, replayed `RUNNING` machine reuse, stale-attempt block by default, explicit `--stale-policy=retry`, `TaskInProgress` replay from attempt events |
+    15	| P2 Bounded Scheduler | `--max-concurrency`, bounded attempt execution, deterministic completion mutation, tests for max concurrency and max-tasks interaction |
+    16	| P3 Per-task MCP/Codex Lifecycle | Codex mode no longer shares one MCP client across the batch; task-scoped context/client path with timeout and cleanup |
+    17	| P4 MCP Local Security | loopback HTTP remains default; optional HTTP bearer auth; `AUTOFORGE_MCP_TOKEN` is preferred for operator use, `--token` remains a local/testing convenience; stdio unaffected |
+    18	| P5 Status/Docs | `status --run-id`, v0.4 limitations refresh, closeout evidence doc |
+    19	
+    20	## Final Proof Commands
+    21	
+    22	All commands below completed with exit code 0 on 2026-05-13.
+    23	
+    24	```bash
+    25	GOCACHE=/tmp/autoforge-v2-gocache GOPROXY=off go test -count=1 ./...
+    26	GOCACHE=/tmp/autoforge-v2-racecache GOPROXY=off go test -race -count=1 ./...
+    27	GOCACHE=/tmp/autoforge-v2-gocache GOPROXY=off go vet ./...
+    28	GOCACHE=/tmp/autoforge-v2-gocache GOPROXY=off go test -count=1 -cover ./...
+    29	gofmt -l $(find cmd internal pkg test -name '*.go' | sort)
+    30	bash /tmp/autoforge-v2-v040-smoke.sh
+    31	GOCACHE=/tmp/autoforge-v2-gocache GOPROXY=off go test -count=1 ./internal/cli -run 'TestRunResumeBlocksStaleAttemptByDefault|TestRunRetryStaleCreatesNewAttemptID|TestRunCreatesRunProjectionAndStatusRunID'
+    32	GOCACHE=/tmp/autoforge-v2-gocache GOPROXY=off go test -count=1 ./internal/mcp -run 'TestServeHTTP_BearerTokenAuth|TestServeHTTP_NoAuthTokenAllowsRequest'
+    33	```
+    34	
+    35	Proof artifacts were captured in `/tmp` during closeout:
+    36	
+    37	- `/tmp/autoforge-v2-v040-test.log`
+    38	- `/tmp/autoforge-v2-v040-race.log`
+    39	- `/tmp/autoforge-v2-v040-vet.log` (empty output, exit 0)
+    40	- `/tmp/autoforge-v2-v040-cover.log`
+    41	- `/tmp/autoforge-v2-v040-gofmt.log` (empty output, exit 0)
+    42	- `/tmp/autoforge-v2-v040-smoke.log`
+    43	- `/tmp/autoforge-v2-v040-recovery-smoke.log`
+    44	- `/tmp/autoforge-v2-v040-mcp-auth-smoke.log`
+    45	
+    46	## Disposable Project Smoke
+    47	
+    48	Final smoke built a binary with `-ldflags "-X main.Version=0.4.0"` and ran against an isolated project root.
+    49	
+    50	```text
+    51	autoforge version 0.4.0
+    52	Run ID: smoke-run
+    53	Run Status: running
+    54	Attempts: 1
+    55	  completed: 1
+    56	Attempt attempt-demo-1-001: task=demo-1 status=completed mode=local evidence=<temp-project>/.autoforge/runs/smoke-run/evidence/demo-1-attempt-demo-1-001.json
+    57	OK: run/status projection smoke verified
+    58	```
+    59	
+    60	The smoke proved:
+    61	
+    62	- `--dir` wrote run state only under the temp project root;
+    63	- `.autoforge/runs/smoke-run/run.json` existed;
+    64	- `.autoforge/runs/smoke-run/attempts/*.json` existed;
+    65	- legacy evidence and run-scoped evidence were both written;
+    66	- `status --run-id smoke-run` printed run id, attempt count, completed status, and evidence path.
+    67	
+    68	## Recovery and MCP Auth Proof
+    69	
+    70	Focused tests proved:
+    71	
+    72	- stale task attempt replay blocks automatic resume by default;
+    73	- `--stale-policy=retry` marks the old attempt interrupted and creates a new attempt id;
+    74	- HTTP MCP rejects missing/wrong bearer token when auth is configured;
+    75	- HTTP MCP accepts the correct token;
+    76	- no-token HTTP MCP remains usable;
+    77	- stdio MCP remains separate from HTTP auth.
+    78	
+    79	## v0.4.0 Boundary
+    80	
+    81	Included:
+    82	
+    83	- durable run and attempt projections under `.autoforge/runs/<run-id>/`;
+    84	- append-only event types for run/attempt lifecycle;
+    85	- `run --run-id`, `run --resume`, `--stale-policy=block|retry`;
+    86	- `TaskInProgress` replay from started attempts;
+    87	- `status --run-id` operator view;
+    88	- bounded scheduler via `--max-concurrency`;
+    89	- per-task Codex/MCP lifecycle rather than shared batch client;
+    90	- HTTP MCP bearer token hardening; prefer `AUTOFORGE_MCP_TOKEN` for operator use because CLI flags can be visible in shell history/process listings.
+    91	
+    92	Deferred beyond v0.4.0:
+    93	
+    94	- product-level multi-agent orchestration;
+    95	- distributed workers;
+    96	- SQLite/query layer;
+    97	- web UI / TUI redesign;
+    98	- embedding search;
+    99	- TLS/certificate lifecycle and production remote MCP exposure;
+   100	- cross-platform installers/release automation.
+   101	
+   102	## Release Review Remediation Addendum
+   103	
+   104	An independent release/code review found one merge-blocking issue after the initial closeout: a real CLI `run --resume` after event-log replay could fail with `invalid transition from RUNNING to RUNNING` because the command unconditionally called `Machine.Start()` after `BindProjectRuntime()` had already replayed the machine into `RUNNING`.
+   105	
+   106	The remediation pass completed on 2026-05-13 and added:
+   107	
+   108	- an explicit run-entry machine readiness contract:
+   109	  - `IDLE` starts normally;
+   110	  - replayed `RUNNING` continues without a second `start`;
+   111	  - `RECOVERED` uses the existing `session_start` transition before a new start;
+   112	  - loop mode keeps recovered-session handling inside the loop so `run --loop --resume` can finish cleanly without starting a new session;
+   113	  - terminal/non-runnable states fail with an explicit error;
+   114	- a real CLI lifecycle regression proving `run --resume --run-id` does not restart an already `RUNNING` machine;
+   115	- a loop regression proving replayed `RECOVERED` completes without dispatching a new task;
+   116	- realistic stale-attempt tests with event-log `state_transition` replay;
+   117	- latest-run selection based on projection `updated_at`/directory mtime before lexicographic tie-breaking;
+   118	- MCP token guidance that prefers `AUTOFORGE_MCP_TOKEN` over command-line `--token` for operator use.
+   119	
+   120	Additional remediation proof commands completed with exit code 0:
+   121	
+   122	```bash
+   123	GOCACHE=/tmp/autoforge-v2-remediation-gocache GOPROXY=off go test -count=1 ./...
+   124	GOCACHE=/tmp/autoforge-v2-remediation-racecache GOPROXY=off go test -race -count=1 ./...
+   125	GOCACHE=/tmp/autoforge-v2-remediation-gocache GOPROXY=off go vet ./...
+   126	gofmt -l $(find cmd internal pkg test -name '*.go' | sort)
+   127	bash /tmp/autoforge-v2-v040-remediation-smoke.sh
+   128	```
+   129	
+   130	Remediation proof artifacts:
+   131	
+   132	- `/tmp/autoforge-v2-v040-remediation-test.log`
+   133	- `/tmp/autoforge-v2-v040-remediation-race.log`
+   134	- `/tmp/autoforge-v2-v040-remediation-vet.log` (empty output, exit 0)
+   135	- `/tmp/autoforge-v2-v040-remediation-gofmt.log` (empty output, exit 0)
+   136	- `/tmp/autoforge-v2-v040-remediation-smoke.log`
+   137	- `/tmp/autoforge-v2-remediation-fresh-status.log`
+   138	- `/tmp/autoforge-v2-remediation-stale-block.log`
+   139	- `/tmp/autoforge-v2-remediation-stale-status.log`
+   140	- `/tmp/autoforge-v2-remediation-retry-status.log`
+   141	
+   142	The remediation smoke proved:
+   143	
+   144	- a fresh disposable project can initialize and run under `--dir`;
+   145	- a second real CLI `run --resume --run-id fresh-run` continues from replayed `RUNNING` and dispatches the next task instead of failing with an invalid restart transition;
+   146	- a realistic stale started attempt blocks by default and is visible through `status --run-id`;
+   147	- `--stale-policy=retry` creates `attempt-demo-1-002`, marks the old attempt interrupted, logs `task_attempt_retried`, and reports completed/interrupted attempt counts through `status --run-id`.
+   148	
+   149	Merge remains a separate human decision after release/code re-review.
+===== docs/alpha-limitations.md
+     1	# Current Limitations — v0.4.0
+     2	
+     3	AutoForge V2 v0.4.0 remains a conservative, single-agent Codex enhancement harness. The core state machine, append-only event log, project-root runtime contract, verification gateway, MCP surface, run/attempt projections, bounded execution, crash-recovery detection, and local MCP hardening are implemented and covered by tests.
+     4	
+     5	## Codex Execution Boundary
+     6	
+     7	`autoforge run --codex` performs a local Codex CLI health check with `codex --version` and uses task-scoped MCP/Codex execution lifecycle. The default run path still uses local evidence generation for deterministic MVP operation. This is not a product multi-agent scheduler.
+     8	
+     9	## Crash Recovery Boundary
+    10	
+    11	v0.4.0 adds run ids, task attempt projections, `TaskInProgress` replay from attempt events, stale attempt detection, `status --run-id`, and explicit retry via `--stale-policy=retry`. By default, stale in-flight attempts block automatic progress. AutoForge does not try to prove arbitrary task side-effect idempotency.
+    12	
+    13	## Single-Agent MVP
+    14	
+    15	The MVP remains single-agent and conservative. `--max-concurrency` is a bounded internal executor for task attempts, not product-level multi-agent coordination. There is still no SQLite query layer, no web UI, and no embedding search.
+    16	
+    17	## MCP Security
+    18	
+    19	HTTP MCP binds to loopback by default. Optional bearer-token authentication is available for HTTP. Prefer `AUTOFORGE_MCP_TOKEN` for operator use because command-line flags can be visible in shell history and process listings; `--token` remains a local/testing convenience. Stdio MCP remains unauthenticated by design for trusted local subprocess use. Full TLS/certificate lifecycle and production remote exposure controls remain deferred.
+    20	
+    21	## Platform and Packaging
+    22	
+    23	The project is developed and verified in the current Linux environment. Cross-platform packaging, installers, and release automation are not part of v0.4.0.
+    24	
+    25	## Evidence and Gate Scope
+    26	
+    27	`verify` and `gate` load real spec/plan/evidence context and emit honest results. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` result is a valid product outcome and should not be treated as a test failure unless a release smoke expects `VERIFIED` or `ADVISORY`.
+    28	
+    29	## v0.5.0 verification-depth boundary
+    30	
+    31	v0.5.0 deepens verification/report evidence rather than product scope. JSON gate reports, report-linked `gate_result` events, and operator report inspection are release evidence surfaces; they do not replace the append-only event log as source of truth. Tests-green, implementation-ready, release-ready, and merge-ready remain separate decisions. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` gate result blocks release promotion until explicitly resolved or approved by a human reviewer.
+===== internal/cli/run.go
+     1	package cli
+     2	
+     3	import (
+     4		"context"
+     5		"crypto/rand"
+     6		"encoding/json"
+     7		"fmt"
+     8		"os"
+     9		"os/exec"
+    10		"path/filepath"
+    11		"strings"
+    12		"sync"
+    13		"time"
+    14	
+    15		"github.com/autoforge/autoforge/internal/core"
+    16		"github.com/autoforge/autoforge/internal/mcp"
+    17		"github.com/autoforge/autoforge/internal/memory"
+    18		"github.com/autoforge/autoforge/pkg/types"
+    19		"github.com/spf13/cobra"
+    20	)
+    21	
+    22	// NewRunCmd creates the "autoforge run" cobra command.
+    23	func NewRunCmd(rt *Runtime) *cobra.Command {
+    24		var maxTasks int
+    25		var useCodex bool
+    26		var useLoop bool
+    27		var maxLoops int
+    28		var autoResume bool
+    29		var runID string
+    30		var stalePolicy string
+    31		var maxConcurrency int
+    32		cmd := &cobra.Command{
+    33			Use:   "run",
+    34			Short: "Run the state machine execution loop",
+    35			Long: `Start the state machine and drive a bounded execution loop that dispatches
+    36	tasks from the active frontier until N tasks complete or a phase boundary is reached.
+    37	
+    38	Without --codex, task execution is simulated with synthetic success evidence.
+    39	
+    40	With --codex, tasks are dispatched via an MCP subprocess client that calls
+    41	the autoforge MCP server in stdio mode, followed by real Codex CLI execution.
+    42	Requires the 'codex' CLI to be installed.
+    43	
+    44	With --loop, after each execution pass the machine re-plans and continues
+    45	until the gate is VERIFIED and no tasks remain, or --max-loops is reached.
+    46	
+    47	With --resume, AutoForge replays the event log and run/attempt projections
+    48	before starting a bounded pass. Stale in-flight task attempts block by default;
+    49	use --stale-policy=retry to explicitly mark stale attempts interrupted and
+    50	start new attempt ids.`,
+    51			RunE: func(cmd *cobra.Command, args []string) error {
+    52				if cmd.HasParent() {
+    53					if err := rt.BindProjectRuntime(true); err != nil {
+    54						return err
+    55					}
+    56				}
+    57				planPath, err := rt.PlanPath()
+    58				if err != nil {
+    59					return err
+    60				}
+    61				evidenceDir, err := rt.EvidenceDir()
+    62				if err != nil {
+    63					return err
+    64				}
+    65				if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+    66					return fmt.Errorf("create evidence dir: %w", err)
+    67				}
+    68	
+    69				if useCodex {
+    70					version, err := checkCodexAvailable()
+    71					if err != nil {
+    72						return err
+    73					}
+    74					cmd.Printf("Codex CLI: %s\n", version)
+    75				}
+    76	
+    77				if useLoop {
+    78					return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, maxLoops, autoResume, runID, stalePolicy)
+    79				}
+    80				if err := ensureRunMachineReady(rt.Machine); err != nil {
+    81					return err
+    82				}
+    83				return runOnce(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, autoResume, runID, stalePolicy)
+    84			},
+    85		}
+    86	
+    87		cmd.Flags().IntVarP(&maxTasks, "max-tasks", "n", 0, "Maximum number of tasks to execute (0 = unlimited)")
+    88		cmd.Flags().IntVar(&maxConcurrency, "max-concurrency", 1, "Maximum concurrent task attempts (must be > 0)")
+    89		cmd.Flags().BoolVar(&useCodex, "codex", false, "Use real Codex CLI execution via MCP subprocess client")
+    90		cmd.Flags().BoolVar(&useLoop, "loop", false, "Enable continuous autonomous execution loop")
+    91		cmd.Flags().IntVar(&maxLoops, "max-loops", 10, "Maximum loop iterations (default 10)")
+    92		cmd.Flags().BoolVar(&autoResume, "resume", false, "Resume a previous run by replaying run/attempt events")
+    93		cmd.Flags().StringVar(&runID, "run-id", "", "Run id to create, resume, or inspect")
+    94		cmd.Flags().StringVar(&stalePolicy, "stale-policy", "block", "Stale attempt policy: block or retry")
+    95		return cmd
+    96	}
+    97	
+    98	func ensureRunMachineReady(machine *core.Machine) error {
+    99		if machine == nil {
+   100			return fmt.Errorf("runtime machine not initialized")
+   101		}
+   102		switch state := machine.CurrentState(); state {
+   103		case types.StateIDLE:
+   104			if err := machine.Start(); err != nil {
+   105				return fmt.Errorf("start failed: %w", err)
+   106			}
+   107		case types.StateRUNNING:
+   108			return nil
+   109		case types.StateRECOVERED:
+   110			if err := machine.Transition(types.StateIDLE, "session_start"); err != nil {
+   111				return fmt.Errorf("start new session from recovered state: %w", err)
+   112			}
+   113			if err := machine.Start(); err != nil {
+   114				return fmt.Errorf("start recovered session failed: %w", err)
+   115			}
+   116		default:
+   117			return fmt.Errorf("cannot run from machine state %s", state)
+   118		}
+   119		return nil
+   120	}
+   121	
+   122	// runOnce executes a single pass of the task execution loop.
+   123	// Uses two-phase dispatch: Phase 1 runs evidence generation in parallel goroutines,
+   124	// Phase 2 processes completion results serially in the main goroutine.
+   125	func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks, maxConcurrency int, useCodex, resume bool, runID, stalePolicy string) error {
+   126		if maxConcurrency <= 0 {
+   127			return fmt.Errorf("--max-concurrency must be > 0")
+   128		}
+   129		if stalePolicy != "block" && stalePolicy != "retry" {
+   130			return fmt.Errorf("--stale-policy must be block or retry")
+   131		}
+   132		projectRoot, err := rt.ProjectRoot()
+   133		if err != nil {
+   134			return err
+   135		}
+   136	
+   137		dag, err := loadOrBuildDAG(rt, planPath)
+   138		if err != nil {
+   139			return err
+   140		}
+   141	
+   142		runCtx, err := prepareRunContext(cmd, rt, runID, resume, stalePolicy)
+   143		if err != nil {
+   144			return err
+   145		}
+   146		if runCtx != nil {
+   147			applyRunTaskStatuses(dag, runCtx.run)
+   148			cmd.Printf("Run ID: %s\n", runCtx.run.RunID)
+   149		}
+   150	
+   151		if rt.Machine.CurrentState() != types.StateRUNNING {
+   152			cmd.Printf("Machine stopped: %s\n", rt.Machine.CurrentState())
+   153			return nil
+   154		}
+   155	
+   156		completedIDs := completedTaskIDs(dag)
+   157		frontier := dag.ActiveFrontier(completedIDs)
+   158		if len(frontier) == 0 {
+   159			cmd.Println("No runnable tasks — frontier empty")
+   160			return nil
+   161		}
+   162	
+   163		if maxTasks > 0 && len(frontier) > maxTasks {
+   164			cmd.Printf("Reached max-tasks limit (%d)\n", maxTasks)
+   165			frontier = frontier[:maxTasks]
+   166		}
+   167	
+   168		// Phase 1: bounded evidence generation.
+   169		type taskEvidence struct {
+   170			index    int
+   171			task     types.Task
+   172			attempt  types.AttemptProjection
+   173			evidence string // JSON string
+   174			err      error
+   175		}
+   176		results := make(chan taskEvidence, len(frontier))
+   177		var runMu sync.Mutex
+   178		resultsByID := make(map[string]taskEvidence, len(frontier))
+   179		started := 0
+   180		running := 0
+   181	
+   182		startNext := func() {
+   183			index := started
+   184			task := frontier[index]
+   185			started++
+   186			running++
+   187			cmd.Printf("Dispatching task: %s — %s\n", task.ID, task.Intent)
+   188			if rt.EventLog != nil {
+   189				if err := logDispatch(rt.EventLog, task.ID); err != nil {
+   190					results <- taskEvidence{index: index, task: task, err: err}
+   191					return
+   192				}
+   193			}
+   194			go func(index int, t types.Task) {
+   195				attempt, err := startTaskAttempt(rt, runCtx, &runMu, t, useCodex)
+   196				if err != nil {
+   197					results <- taskEvidence{index: index, task: t, err: err}
+   198					return
+   199				}
+   200				ev, err := evidenceGenerator(useCodex, nil, t, projectRoot)
+   201				results <- taskEvidence{index: index, task: t, attempt: attempt, evidence: ev, err: err}
+   202			}(index, task)
+   203		}
+   204	
+   205		// Drain every evidence result before completing any task. Evidence generation
+   206		// remains parallel, but task completion is deterministic: process the original
+   207		// frontier snapshot order rather than goroutine completion order.
+   208		for started < len(frontier) && running < maxConcurrency {
+   209			startNext()
+   210		}
+   211		for len(resultsByID) < len(frontier) {
+   212			r := <-results
+   213			running--
+   214			resultsByID[r.task.ID] = r
+   215			if started < len(frontier) {
+   216				startNext()
+   217			}
+   218		}
+   219	
+   220		// Phase 2: serial completion. The loop iterates over the pre-snapshot frontier,
+===== internal/cli/interview.go
+     1	package cli
+     2	
+     3	import (
+     4		"bufio"
+     5		"encoding/json"
+     6		"fmt"
+     7		"os"
+     8		"path/filepath"
+     9		"strings"
+    10	
+    11		"github.com/autoforge/autoforge/internal/core"
+    12		"github.com/spf13/cobra"
+    13	)
+    14	
+    15	// NewInterviewCmd creates the "autoforge interview" cobra command.
+    16	func NewInterviewCmd(rt *Runtime) *cobra.Command {
+    17		var nonInteractive bool
+    18	
+    19		cmd := &cobra.Command{
+    20			Use:   "interview",
+    21			Short: "Run the spec interview engine",
+    22			Long: `Start a convergence-budgeted deep interview to build a project spec.
+    23	
+    24	In non-interactive mode (--non-interactive), reads canned answers from stdin
+    25	to support testing and automation. Each answer should be on its own line.`,
+    26			RunE: func(cmd *cobra.Command, args []string) error {
+    27				if cmd.HasParent() {
+    28					if err := rt.BindProjectRuntime(true); err != nil {
+    29						return err
+    30					}
+    31				}
+    32				specPath, err := rt.SpecPath()
+    33				if err != nil {
+    34					return err
+    35				}
+    36				if nonInteractive {
+    37					if err := runNonInteractive(cmd, rt.SpecEngine); err != nil {
+    38						return err
+    39					}
+    40				} else {
+    41					// Interactive mode: launch the interview engine.
+    42					cmd.Println("Interview engine started (convergence-budgeted, max 20 questions)")
+    43					cmd.Printf("  Rounds: %d\n", rt.SpecEngine.RoundCount())
+    44					cmd.Println("  Ready to hand off to Plan Engine: use 'autoforge plan' when ready")
+    45	
+    46					packet, err := rt.SpecEngine.RunInterview()
+    47					if err != nil {
+    48						cmd.PrintErrf("Interview failed: %v\n", err)
+    49						return fmt.Errorf("interview failed: %w", err)
+    50					}
+    51					if packet != nil {
+    52						cmd.Printf("Interview complete: goal=%q, modules=%d\n", packet.Goal, len(packet.Modules))
+    53					}
+    54				}
+    55	
+    56				// Persist spec snapshot after interview.
+    57				handoff, err := rt.SpecEngine.HandoffPacket()
+    58				if err != nil || handoff == nil {
+    59					return nil // nothing to persist
+    60				}
+    61				if err := os.MkdirAll(filepath.Dir(specPath), 0755); err != nil {
+    62					return fmt.Errorf("create .autoforge dir: %w", err)
+    63				}
+    64				data, err := json.MarshalIndent(handoff, "", "  ")
+    65				if err != nil {
+    66					return fmt.Errorf("marshal spec: %w", err)
+    67				}
+    68				if err := os.WriteFile(specPath, data, 0644); err != nil {
+    69					return fmt.Errorf("write spec.json: %w", err)
+    70				}
+    71				cmd.Printf("Spec persisted to %s\n", specPath)
+    72				return nil
+    73			},
+    74		}
+    75	
+    76		cmd.Flags().BoolVar(&nonInteractive, "non-interactive", false, "Read canned answers from stdin (for testing)")
+    77		return cmd
+    78	}
+    79	
+    80	// runNonInteractive reads canned answers from stdin and feeds them to the engine.
+    81	func runNonInteractive(cmd *cobra.Command, engine core.SpecEngine) error {
+    82		scanner := bufio.NewScanner(cmd.InOrStdin())
+    83		var answers []string
+    84		for scanner.Scan() {
+    85			line := strings.TrimSpace(scanner.Text())
+    86			if line == "" {
+    87				continue
+    88			}
+    89			answers = append(answers, line)
+    90		}
+    91		if err := scanner.Err(); err != nil {
+    92			cmd.PrintErrf("Error reading stdin: %v\n", err)
+    93			return fmt.Errorf("error reading stdin: %w", err)
+    94		}
+    95	
+    96		if len(answers) == 0 {
+    97			cmd.PrintErrln("No input provided on stdin")
+    98			return fmt.Errorf("no input provided on stdin")
+    99		}
+   100	
+   101		// Feed answers to the engine (one per round).
+   102		for _, answer := range answers {
+   103			engine.Ask("", answer)
+   104		}
+   105	
+   106		cmd.Printf("Interview complete: %d rounds, %d answers processed\n", engine.RoundCount(), len(answers))
+   107		if engine.Convergence() {
+   108			cmd.Println("Interview converged")
+   109		}
+   110		return nil
+   111	}
+===== internal/cli/plan.go
+     1	package cli
+     2	
+     3	import (
+     4		"encoding/json"
+     5		"fmt"
+     6		"os"
+     7		"path/filepath"
+     8	
+     9		"github.com/autoforge/autoforge/internal/core"
+    10		"github.com/autoforge/autoforge/internal/plan"
+    11		"github.com/autoforge/autoforge/pkg/types"
+    12		"github.com/spf13/cobra"
+    13	)
+    14	
+    15	// NewPlanCmd creates the "autoforge plan" cobra command.
+    16	func NewPlanCmd(rt *Runtime) *cobra.Command {
+    17		return &cobra.Command{
+    18			Use:   "plan",
+    19			Short: "Generate a task DAG from the spec",
+    20			Long:  "Build a dependency-first task DAG from the current SpecHandoffPacket.",
+    21			RunE: func(cmd *cobra.Command, args []string) error {
+    22				if cmd.HasParent() {
+    23					if err := rt.BindProjectRuntime(true); err != nil {
+    24						return err
+    25					}
+    26				}
+    27				specPath, err := rt.SpecPath()
+    28				if err != nil {
+    29					return err
+    30				}
+    31				planPath, err := rt.PlanPath()
+    32				if err != nil {
+    33					return err
+    34				}
+    35				handoff, err := rt.SpecEngine.HandoffPacket()
+    36				if err != nil || handoff == nil || len(handoff.Modules) == 0 {
+    37					// Fallback: try to load spec from file.
+    38					data, readErr := os.ReadFile(specPath)
+    39					if readErr != nil {
+    40						cmd.Println("No spec handoff available. Run 'autoforge interview' first.")
+    41						return fmt.Errorf("no spec handoff available — run 'autoforge interview' first")
+    42					}
+    43					handoff = &core.SpecHandoffPacket{}
+    44					if err := json.Unmarshal(data, handoff); err != nil {
+    45						cmd.Println("No spec handoff available. Run 'autoforge interview' first.")
+    46						return fmt.Errorf("no spec handoff available — run 'autoforge interview' first")
+    47					}
+    48					if len(handoff.Modules) == 0 {
+    49						cmd.Println("No spec handoff available. Run 'autoforge interview' first.")
+    50						return fmt.Errorf("no spec handoff available — run 'autoforge interview' first")
+    51					}
+    52				}
+    53				dag, err := rt.PlanEngine.BuildDAG(handoff)
+    54				if err != nil {
+    55					cmd.PrintErrf("Plan build failed: %v\n", err)
+    56					return fmt.Errorf("plan build failed: %w", err)
+    57				}
+    58				if dag == nil || len(dag.Tasks) == 0 {
+    59					cmd.Println("No DAG produced — check spec modules and acceptance criteria.")
+    60					return fmt.Errorf("no DAG produced — check spec modules and acceptance criteria")
+    61				}
+    62				cmd.Printf("Plan built: %d tasks\n", len(dag.Tasks))
+    63				for _, t := range dag.Tasks {
+    64					cmd.Printf("  %s: %s [risk: %s]\n", t.ID, t.Intent, t.RiskLevel)
+    65				}
+    66				frontier := dag.ActiveFrontier(nil)
+    67				cmd.Printf("Active frontier: %d tasks\n", len(frontier))
+    68				report := plan.PlanReadinessGate(dag, handoff)
+    69				cmd.Printf("Plan Readiness Gate: %s\n", report.Result)
+    70				if report.Result != types.GateVERIFIED {
+    71					return fmt.Errorf("plan readiness gate FAILED")
+    72				}
+    73	
+    74				// Persist plan snapshot.
+    75				if err := os.MkdirAll(filepath.Dir(planPath), 0755); err != nil {
+    76					return fmt.Errorf("create .autoforge dir: %w", err)
+    77				}
+    78				data, err := json.MarshalIndent(dag, "", "  ")
+    79				if err != nil {
+    80					return fmt.Errorf("marshal plan: %w", err)
+    81				}
+    82				if err := os.WriteFile(planPath, data, 0644); err != nil {
+    83					return fmt.Errorf("write plan.json: %w", err)
+    84				}
+    85				cmd.Printf("Plan persisted to %s\n", planPath)
+    86				return nil
+    87			},
+    88		}
+    89	}
+===== internal/cli/status.go
+     1	package cli
+     2	
+     3	import (
+     4		"encoding/json"
+     5		"fmt"
+     6		"os"
+     7		"path/filepath"
+     8		"sort"
+     9		"strconv"
+    10		"strings"
+    11	
+    12		"github.com/autoforge/autoforge/internal/confirm"
+    13		"github.com/autoforge/autoforge/internal/memory"
+    14		"github.com/autoforge/autoforge/pkg/types"
+    15		"github.com/spf13/cobra"
+    16	)
+    17	
+    18	// NewStatusCmd creates the "autoforge status" cobra command.
+    19	func NewStatusCmd(rt *Runtime) *cobra.Command {
+    20		runStatus := func(cmd *cobra.Command, args []string) error {
+    21			if cmd.HasParent() {
+    22				if err := rt.BindProjectRuntime(false); err != nil {
+    23					return err
+    24				}
+    25			}
+    26			quality, _ := cmd.Flags().GetBool("quality")
+    27			runID, _ := cmd.Flags().GetString("run-id")
+    28			reportPath, _ := cmd.Flags().GetString("report")
+    29			latestReport, _ := cmd.Flags().GetBool("latest-report")
+    30			switch {
+    31			case quality:
+    32				printQualityMetrics(cmd, rt)
+    33			case runID != "":
+    34				if err := printRunStatus(cmd, rt, runID); err != nil {
+    35					return err
+    36				}
+    37			case reportPath != "":
+    38				if err := printGateReport(cmd, reportPath); err != nil {
+    39					return err
+    40				}
+    41			case latestReport:
+    42				path, err := latestGateReportPath(rt)
+    43				if err != nil {
+    44					return err
+    45				}
+    46				if err := printGateReport(cmd, path); err != nil {
+    47					return err
+    48				}
+    49			default:
+    50				cmd.Printf("Status: %s\n", rt.Machine.CurrentState())
+    51			}
+    52			return nil
+    53		}
+    54		cmd := &cobra.Command{
+    55			Use:   "status",
+    56			Short: "Show the current project state",
+    57			Long:  "Display the state machine's current state, active tasks, pending decisions, and gate report summaries.",
+    58			Run: func(cmd *cobra.Command, args []string) {
+    59				_ = runStatus(cmd, args)
+    60			},
+    61			RunE: runStatus,
+    62		}
+    63		cmd.Flags().Bool("quality", false, "Show quality tracking metrics")
+    64		cmd.Flags().String("run-id", "", "Show run/attempt status for a run id")
+    65		cmd.Flags().String("report", "", "Inspect a gate verification report JSON file")
+    66		cmd.Flags().Bool("latest-report", false, "Inspect the newest gate verification report in .autoforge/reports")
+    67		return cmd
+    68	}
+    69	
+    70	func printRunStatus(cmd *cobra.Command, rt *Runtime, runID string) error {
+    71		runsDir, err := rt.RunsDir()
+    72		if err != nil {
+    73			return err
+    74		}
+    75		store := memory.NewRunStore(runsDir)
+    76		run, err := store.LoadRun(runID)
+    77		if err != nil {
+    78			if os.IsNotExist(err) && rt.EventLog != nil {
+    79				entries, replayErr := rt.EventLog.Replay("")
+    80				if replayErr != nil {
+    81					return fmt.Errorf("rebuild run %s from event log: %w", runID, replayErr)
+    82				}
+    83				run, err = store.RebuildFromEvents(runID, entries)
+    84				if err == nil && run.StartedAt.IsZero() {
+    85					return fmt.Errorf("run %s not found", runID)
+    86				}
+    87			}
+    88			if err != nil {
+    89				return fmt.Errorf("load run %s: %w", runID, err)
+    90			}
+    91		}
+    92	
+    93		cmd.Printf("Run ID: %s\n", run.RunID)
+    94		cmd.Printf("Run Status: %s\n", run.Status)
+    95		cmd.Printf("Machine Status: %s\n", rt.Machine.CurrentState())
+    96		cmd.Printf("Attempts: %d\n", len(run.Attempts))
+    97		counts := map[string]int{}
+    98		var ids []string
+    99		for id, attempt := range run.Attempts {
+   100			counts[string(attempt.Status)]++
+   101			ids = append(ids, id)
+   102		}
+   103		sort.Strings(ids)
+   104		for _, status := range []string{"started", "completed", "failed", "timed_out", "interrupted", "blocked"} {
+   105			if counts[status] > 0 {
+   106				cmd.Printf("  %s: %d\n", status, counts[status])
+   107			}
+   108		}
+   109		stale := memory.StaleAttempts(run)
+   110		if len(stale) > 0 {
+   111			cmd.Printf("Stale Attempts: %d\n", len(stale))
+   112			for _, attempt := range stale {
+   113				cmd.Printf("  - task=%s attempt=%s status=%s evidence=%s\n", attempt.TaskID, attempt.AttemptID, attempt.Status, attempt.EvidencePath)
+   114			}
+   115			cmd.Println("Recovery: blocked by default; rerun with --stale-policy=retry to create a new attempt")
+   116		}
+   117		for _, id := range ids {
+   118			attempt := run.Attempts[id]
+   119			cmd.Printf("Attempt %s: task=%s status=%s mode=%s evidence=%s\n",
+   120				attempt.AttemptID, attempt.TaskID, attempt.Status, attempt.Mode, attempt.EvidencePath)
+   121			if attempt.ErrorClass != "" || attempt.ErrorMessage != "" {
+   122				cmd.Printf("  error_class=%s error=%s\n", attempt.ErrorClass, attempt.ErrorMessage)
+   123			}
+   124		}
+   125		return nil
+   126	}
+   127	
+   128	type inspectedGateReport struct {
+   129		Path          string
+   130		ReportID      string
+   131		Result        string
+   132		HardBlocks    int
+   133		Advisories    int
+   134		EvidencePaths []string
+   135	}
+   136	
+   137	func latestGateReportPath(rt *Runtime) (string, error) {
+   138		root, err := rt.ProjectRoot()
+   139		if err != nil {
+   140			return "", err
+   141		}
+   142		reportsDir := filepath.Join(root, ".autoforge", "reports")
+   143		entries, err := os.ReadDir(reportsDir)
+   144		if err != nil {
+   145			return "", fmt.Errorf("read reports dir %s: %w", reportsDir, err)
+   146		}
+   147		var latestPath string
+   148		var latestMod int64
+   149		for _, entry := range entries {
+   150			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+   151				continue
+   152			}
+   153			info, err := entry.Info()
+   154			if err != nil {
+   155				return "", err
+   156			}
+   157			mod := info.ModTime().UnixNano()
+   158			path := filepath.Join(reportsDir, entry.Name())
+   159			if latestPath == "" || mod > latestMod || (mod == latestMod && path > latestPath) {
+   160				latestPath = path
+   161				latestMod = mod
+   162			}
+   163		}
+   164		if latestPath == "" {
+   165			return "", fmt.Errorf("no JSON gate reports found in %s", reportsDir)
+   166		}
+   167		return latestPath, nil
+   168	}
+   169	
+   170	func printGateReport(cmd *cobra.Command, path string) error {
+   171		report, err := inspectGateReport(path)
+   172		if err != nil {
+   173			return err
+   174		}
+   175		cmd.Printf("Report Path: %s\n", report.Path)
+   176		cmd.Printf("Report ID: %s\n", valueOrUnknown(report.ReportID))
+   177		cmd.Printf("Result: %s\n", valueOrUnknown(report.Result))
+   178		cmd.Printf("Hard Blocks: %d\n", report.HardBlocks)
+   179		cmd.Printf("Advisories: %d\n", report.Advisories)
+   180		if len(report.EvidencePaths) == 0 {
+   181			cmd.Println("Evidence Paths: none")
+   182			return nil
+   183		}
+   184		cmd.Println("Evidence Paths:")
+   185		for _, p := range report.EvidencePaths {
+   186			cmd.Printf("  - %s\n", p)
+   187		}
+   188		return nil
+   189	}
+   190	
+   191	func inspectGateReport(path string) (*inspectedGateReport, error) {
+   192		data, err := os.ReadFile(path)
+   193		if err != nil {
+   194			return nil, fmt.Errorf("read gate report %s: %w", path, err)
+   195		}
+   196		var raw map[string]any
+   197		if err := json.Unmarshal(data, &raw); err != nil {
+   198			return nil, fmt.Errorf("parse gate report %s: %w", path, err)
+   199		}
+   200		out := &inspectedGateReport{Path: path}
+   201		out.ReportID = firstString(raw, "report_id", "id")
+   202		out.Result = normalizeReportResult(firstNonNil(raw, "gate_result", "result"))
+   203		out.HardBlocks = len(arrayValue(raw["hard_blocks"]))
+   204		out.Advisories = len(arrayValue(raw["advisory_flags"]))
+   205		out.EvidencePaths = collectEvidencePaths(raw)
+   206		return out, nil
+   207	}
+   208	
+   209	func firstNonNil(raw map[string]any, keys ...string) any {
+   210		for _, key := range keys {
+   211			if value, ok := raw[key]; ok && value != nil {
+   212				return value
+   213			}
+   214		}
+   215		return nil
+   216	}
+   217	
+   218	func normalizeReportResult(v any) string {
+   219		switch value := v.(type) {
+   220		case string:
+===== internal/cli/gate.go
+     1	package cli
+     2	
+     3	import (
+     4		"crypto/rand"
+     5		"encoding/hex"
+     6		"encoding/json"
+     7		"time"
+     8	
+     9		"github.com/autoforge/autoforge/internal/confirm"
+    10		"github.com/autoforge/autoforge/internal/verify"
+    11		"github.com/autoforge/autoforge/pkg/types"
+    12		"github.com/spf13/cobra"
+    13	)
+    14	
+    15	// NewGateCmd creates the "autoforge gate" cobra command.
+    16	func NewGateCmd(rt *Runtime) *cobra.Command {
+    17		var reportPath string
+    18		cmd := &cobra.Command{
+    19			Use:   "gate",
+    20			Short: "Evaluate and display a gate summary",
+    21			Long:  "Run gate checks and display a 5-line DecisionCard summary for the current state.",
+    22			RunE: func(cmd *cobra.Command, args []string) error {
+    23				if cmd.HasParent() {
+    24					if err := rt.BindProjectRuntime(false); err != nil {
+    25						return err
+    26					}
+    27				}
+    28				root, err := rt.ProjectRoot()
+    29				if err != nil {
+    30					return err
+    31				}
+    32				evidenceDir, err := rt.EvidenceDir()
+    33				if err != nil {
+    34					return err
+    35				}
+    36				handoff, dag, err := rt.LoadGateContext()
+    37				if err != nil {
+    38					return err
+    39				}
+    40				g := &verify.Gateway{RootDir: root, EvidenceDir: evidenceDir}
+    41				report := g.RunChecks(handoff, dag)
+    42				linkage := gateResultEventLinkage{}
+    43				if reportPath != "" {
+    44					envelope, err := buildCLIGateReportEnvelope(cmd, report, rt.Machine.CurrentState().String())
+    45					if err != nil {
+    46						return err
+    47					}
+    48					if err := writeGateReportEnvelope(reportPath, envelope); err != nil {
+    49						return err
+    50					}
+    51					linkage.ReportID = envelope.ReportID
+    52					linkage.ReportPath = reportPath
+    53				}
+    54				if rt.EventLog != nil {
+    55					if err := appendGateResultEventWithLinkage(rt.EventLog, report, evidenceDir, linkage); err != nil {
+    56						return err
+    57					}
+    58				}
+    59				card := confirm.RenderCard(*report, rt.Machine.CurrentState())
+    60				cmd.Println(card.Gate)
+    61				cmd.Println(card.Changed)
+    62				cmd.Println(card.NeedsReview)
+    63				cmd.Println(card.Risk)
+    64				cmd.Println(card.Decision)
+    65				return nil
+    66			},
+    67		}
+    68		cmd.Flags().StringVar(&reportPath, "report", "", "write machine-readable gate report JSON to path")
+    69		return cmd
+    70	}
+    71	
+    72	func generateCLIEventID() (string, error) {
+    73		b := make([]byte, 8)
+    74		if _, err := rand.Read(b); err != nil {
+    75			return "", err
+    76		}
+    77		return hex.EncodeToString(b), nil
+    78	}
+    79	
+    80	type gateResultEventLinkage struct {
+    81		ReportID   string
+    82		ReportPath string
+    83	}
+    84	
+    85	func appendGateResultEvent(log interface {
+    86		Append(types.EventLogEntry) error
+    87	}, report *types.GateReport, evidenceDir string) error {
+    88		return appendGateResultEventWithLinkage(log, report, evidenceDir, gateResultEventLinkage{})
+    89	}
+    90	
+    91	func appendGateResultEventWithLinkage(log interface {
+    92		Append(types.EventLogEntry) error
+    93	}, report *types.GateReport, evidenceDir string, linkage gateResultEventLinkage) error {
+    94		evidence := make([]string, 0, len(report.HardBlocks))
+    95		for _, hb := range report.HardBlocks {
+    96			if hb.Evidence != "" {
+    97				evidence = append(evidence, hb.Evidence)
+    98			}
+    99		}
+   100		payloadFields := map[string]any{
+   101			"result":         report.Result.String(),
+   102			"evidence_dir":   evidenceDir,
+   103			"evidence":       evidence,
+   104			"drift_detected": report.DriftDetected,
+   105		}
+   106		if linkage.ReportID != "" {
+   107			payloadFields["report_id"] = linkage.ReportID
+   108		}
+   109		if linkage.ReportPath != "" {
+   110			payloadFields["report_path"] = linkage.ReportPath
+   111		}
+   112		payload, err := json.Marshal(payloadFields)
+   113		if err != nil {
+   114			return err
+   115		}
+   116		id, err := generateCLIEventID()
+   117		if err != nil {
+   118			return err
+   119		}
+   120		return log.Append(types.EventLogEntry{
+   121			EventID:   id,
+   122			EventType: types.EventGateResult,
+   123			Timestamp: time.Now(),
+   124			Payload:   payload,
+   125		})
+   126	}
+===== internal/cli/runtime.go
+     1	package cli
+     2	
+     3	import (
+     4		"encoding/json"
+     5		"fmt"
+     6		"os"
+     7		"path/filepath"
+     8	
+     9		"github.com/autoforge/autoforge/internal/core"
+    10		"github.com/autoforge/autoforge/internal/memory"
+    11		"github.com/autoforge/autoforge/pkg/types"
+    12	)
+    13	
+    14	// Runtime consolidates all engine references for CLI command constructors.
+    15	//
+    16	// Path contract:
+    17	//   - ProjectDir/ProjectRoot is the user project root selected by --dir or cwd.
+    18	//   - AutoforgeDir is <project-root>/.autoforge.
+    19	//   - Stateful paths must be derived from helper methods after Cobra parses flags.
+    20	//
+    21	// Do not capture path strings in command constructors; persistent flags are not
+    22	// final until Run/RunE starts.
+    23	type Runtime struct {
+    24		// ProjectDir is the raw persistent --dir flag value. Empty means cwd.
+    25		ProjectDir string
+    26	
+    27		Machine        *core.Machine
+    28		EventLog       core.EventLogger
+    29		SpecEngine     core.SpecEngine
+    30		PlanEngine     core.PlanEngine
+    31		VerifyGateway  core.VerificationGateway
+    32		ConfirmSurface core.ConfirmationSurface
+    33		Version        string
+    34	
+    35		boundProjectRoot string
+    36	}
+    37	
+    38	// ProjectRoot returns the absolute project root selected by --dir or cwd.
+    39	func (rt *Runtime) ProjectRoot() (string, error) {
+    40		dir := rt.ProjectDir
+    41		if dir == "" {
+    42			cwd, err := os.Getwd()
+    43			if err != nil {
+    44				return "", err
+    45			}
+    46			dir = cwd
+    47		}
+    48		abs, err := filepath.Abs(dir)
+    49		if err != nil {
+    50			return "", err
+    51		}
+    52		return abs, nil
+    53	}
+    54	
+    55	// AutoforgeDir returns <project-root>/.autoforge.
+    56	func (rt *Runtime) AutoforgeDir() (string, error) {
+    57		root, err := rt.ProjectRoot()
+    58		if err != nil {
+    59			return "", err
+    60		}
+    61		return filepath.Join(root, ".autoforge"), nil
+    62	}
+    63	
+    64	func (rt *Runtime) EventLogPath() (string, error) {
+    65		dir, err := rt.AutoforgeDir()
+    66		if err != nil {
+    67			return "", err
+    68		}
+    69		return filepath.Join(dir, "event.log"), nil
+    70	}
+    71	
+    72	func (rt *Runtime) SpecPath() (string, error) {
+    73		dir, err := rt.AutoforgeDir()
+    74		if err != nil {
+    75			return "", err
+    76		}
+    77		return filepath.Join(dir, "spec.json"), nil
+    78	}
+    79	
+    80	func (rt *Runtime) PlanPath() (string, error) {
+    81		dir, err := rt.AutoforgeDir()
+    82		if err != nil {
+    83			return "", err
+    84		}
+    85		return filepath.Join(dir, "plan.json"), nil
+    86	}
+    87	
+    88	func (rt *Runtime) EvidenceDir() (string, error) {
+    89		dir, err := rt.AutoforgeDir()
+    90		if err != nil {
+    91			return "", err
+    92		}
+    93		return filepath.Join(dir, "evidence"), nil
+    94	}
+    95	
+    96	func (rt *Runtime) RunsDir() (string, error) {
+    97		dir, err := rt.AutoforgeDir()
+    98		if err != nil {
+    99			return "", err
+   100		}
+   101		return filepath.Join(dir, "runs"), nil
+   102	}
+   103	
+   104	func (rt *Runtime) RunDir(runID string) (string, error) {
+   105		dir, err := rt.RunsDir()
+   106		if err != nil {
+   107			return "", err
+   108		}
+   109		return filepath.Join(dir, runID), nil
+   110	}
+   111	
+   112	func (rt *Runtime) RunProjectionPath(runID string) (string, error) {
+   113		dir, err := rt.RunDir(runID)
+   114		if err != nil {
+   115			return "", err
+   116		}
+   117		return filepath.Join(dir, "run.json"), nil
+   118	}
+   119	
+   120	func (rt *Runtime) AttemptDir(runID string) (string, error) {
+   121		dir, err := rt.RunDir(runID)
+   122		if err != nil {
+   123			return "", err
+   124		}
+   125		return filepath.Join(dir, "attempts"), nil
+   126	}
+   127	
+   128	func (rt *Runtime) AttemptProjectionPath(runID, attemptID string) (string, error) {
+   129		dir, err := rt.AttemptDir(runID)
+   130		if err != nil {
+   131			return "", err
+   132		}
+   133		return filepath.Join(dir, attemptID+".json"), nil
+   134	}
+   135	
+   136	func (rt *Runtime) RunEvidenceDir(runID string) (string, error) {
+   137		dir, err := rt.RunDir(runID)
+   138		if err != nil {
+   139			return "", err
+   140		}
+   141		return filepath.Join(dir, "evidence"), nil
+   142	}
+   143	
+   144	func (rt *Runtime) RecoveryProjectionPath(runID string) (string, error) {
+   145		dir, err := rt.RunDir(runID)
+   146		if err != nil {
+   147			return "", err
+   148		}
+   149		return filepath.Join(dir, "recovery.json"), nil
+   150	}
+   151	
+   152	// LoadGateContext loads the persisted spec and plan from <project-root>/.autoforge.
+   153	// Missing files are not errors; callers still receive nil context so the gateway
+   154	// can report honest NOT_VERIFIED checks.
+   155	func (rt *Runtime) LoadGateContext() (*core.SpecHandoffPacket, *types.TaskDAG, error) {
+   156		specPath, err := rt.SpecPath()
+   157		if err != nil {
+   158			return nil, nil, err
+   159		}
+   160		planPath, err := rt.PlanPath()
+   161		if err != nil {
+   162			return nil, nil, err
+   163		}
+   164	
+   165		var handoff *core.SpecHandoffPacket
+   166		if data, err := os.ReadFile(specPath); err == nil {
+   167			var loaded core.SpecHandoffPacket
+   168			if err := json.Unmarshal(data, &loaded); err != nil {
+   169				return nil, nil, fmt.Errorf("load spec.json: %w", err)
+   170			}
+   171			handoff = &loaded
+   172		} else if !os.IsNotExist(err) {
+   173			return nil, nil, fmt.Errorf("read spec.json: %w", err)
+   174		}
+   175	
+   176		var dag *types.TaskDAG
+   177		if data, err := os.ReadFile(planPath); err == nil {
+   178			var loaded types.TaskDAG
+   179			if err := json.Unmarshal(data, &loaded); err != nil {
+   180				return nil, nil, fmt.Errorf("load plan.json: %w", err)
+   181			}
+   182			dag = &loaded
+   183		} else if !os.IsNotExist(err) {
+   184			return nil, nil, fmt.Errorf("read plan.json: %w", err)
+   185		}
+   186	
+   187		return handoff, dag, nil
+   188	}
+   189	
+   190	// BindProjectRuntime rebinds the event log and machine to the parsed project root.
+   191	// If create is true, <project-root>/.autoforge is created before opening event.log.
+   192	// If create is false and .autoforge does not exist, the runtime remains usable with
+   193	// a nil EventLog and a fresh IDLE machine.
+   194	func (rt *Runtime) BindProjectRuntime(create bool) error {
+   195		root, err := rt.ProjectRoot()
+   196		if err != nil {
+   197			return fmt.Errorf("resolve project root: %w", err)
+   198		}
+   199		autoforgeDir := filepath.Join(root, ".autoforge")
+   200	
+   201		if rt.boundProjectRoot == root && rt.Machine != nil {
+   202			return nil
+   203		}
+   204	
+   205		var eventLog core.EventLogger
+   206		if create {
+   207			if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+   208				return fmt.Errorf("create .autoforge dir: %w", err)
+   209			}
+   210		}
+   211		if info, err := os.Stat(autoforgeDir); err == nil && info.IsDir() {
+   212			el, err := memory.NewEventLog(filepath.Join(autoforgeDir, "event.log"))
+   213			if err != nil {
+   214				return fmt.Errorf("open event log: %w", err)
+   215			}
+   216			eventLog = el
+   217		} else if err != nil && !os.IsNotExist(err) {
+   218			return fmt.Errorf("stat .autoforge dir: %w", err)
+   219		}
+   220	
+===== internal/core/machine.go
+     1	package core
+     2	
+     3	import (
+     4		"crypto/rand"
+     5		"encoding/hex"
+     6		"encoding/json"
+     7		"fmt"
+     8		"sync"
+     9		"time"
+    10	
+    11		"github.com/autoforge/autoforge/pkg/types"
+    12	)
+    13	
+    14	// Machine is the AutoForge V2 state machine.
+    15	type Machine struct {
+    16		state           types.State
+    17		mu              sync.Mutex
+    18		eventLog        EventLogger
+    19		transitionCount int
+    20		planEngine      PlanEngine
+    21	}
+    22	
+    23	// NewMachine creates a new Machine starting at the IDLE state.
+    24	func NewMachine(eventLog EventLogger) *Machine {
+    25		return &Machine{
+    26			state:    types.StateIDLE,
+    27			eventLog: eventLog,
+    28		}
+    29	}
+    30	
+    31	// Start transitions from IDLE to RUNNING via the "start" trigger.
+    32	func (m *Machine) Start() error {
+    33		return m.Transition(types.StateRUNNING, "start")
+    34	}
+    35	
+    36	// Stop transitions from RUNNING to RECOVERED via the "all_done" trigger.
+    37	func (m *Machine) Stop() error {
+    38		return m.Transition(types.StateRECOVERED, "all_done")
+    39	}
+    40	
+    41	// CurrentState returns the current state of the machine.
+    42	func (m *Machine) CurrentState() types.State {
+    43		m.mu.Lock()
+    44		defer m.mu.Unlock()
+    45		return m.state
+    46	}
+    47	
+    48	// Transition attempts to transition to the given state with the given trigger.
+    49	// Returns an error if the transition is not valid from the current state.
+    50	func (m *Machine) Transition(to types.State, trigger string) error {
+    51		m.mu.Lock()
+    52		defer m.mu.Unlock()
+    53	
+    54		from := m.state
+    55		if !IsValidTransition(from, to, trigger) {
+    56			return fmt.Errorf("invalid transition from %s to %s with trigger %q", from, to, trigger)
+    57		}
+    58	
+    59		m.state = to
+    60		m.transitionCount++
+    61	
+    62		if m.eventLog != nil {
+    63			if err := m.logTransition(from, to, trigger); err != nil {
+    64				return err
+    65			}
+    66		}
+    67	
+    68		return nil
+    69	}
+    70	
+    71	// logTransition creates and appends a state transition event log entry.
+    72	func (m *Machine) logTransition(from, to types.State, trigger string) error {
+    73		if m.eventLog == nil {
+    74			return nil
+    75		}
+    76		id, err := generateEventID()
+    77		if err != nil {
+    78			return fmt.Errorf("generate event id: %w", err)
+    79		}
+    80	
+    81		payload := map[string]string{
+    82			"from":    from.String(),
+    83			"to":      to.String(),
+    84			"trigger": trigger,
+    85		}
+    86		raw, err := json.Marshal(payload)
+    87		if err != nil {
+    88			return fmt.Errorf("marshal payload: %w", err)
+    89		}
+    90	
+    91		entry := types.EventLogEntry{
+    92			EventID:   id,
+    93			EventType: types.EventStateTransition,
+    94			Timestamp: time.Now(),
+    95			Payload:   raw,
+    96		}
+    97	
+    98		return m.eventLog.Append(entry)
+    99	}
+   100	
+   101	// generateEventID returns a hex-encoded random 64-bit event identifier.
+   102	func generateEventID() (string, error) {
+   103		b := make([]byte, 8)
+   104		if _, err := rand.Read(b); err != nil {
+   105			return "", err
+   106		}
+   107		return hex.EncodeToString(b), nil
+   108	}
+   109	
+   110	// CanTransition checks whether a transition to the given state with the given trigger
+   111	// is valid from the current state.
+   112	func (m *Machine) CanTransition(to types.State, trigger string) bool {
+   113		m.mu.Lock()
+   114		defer m.mu.Unlock()
+   115		return IsValidTransition(m.state, to, trigger)
+   116	}
+   117	
+   118	// Replay reconstructs the machine state by applying events in order.
+   119	// Replay is deterministic: no goroutines, no Codex, no verification, no new events,
+   120	// no wall-clock time dependencies, no external files beyond the event payloads.
+   121	func (m *Machine) Replay(events []types.EventLogEntry) error {
+   122		m.mu.Lock()
+   123		defer m.mu.Unlock()
+   124	
+   125		for i, ev := range events {
+   126			if err := m.apply(ev); err != nil {
+   127				return fmt.Errorf("replay: event %d (%s): %w", i, ev.EventID, err)
+   128			}
+   129		}
+   130		return nil
+   131	}
+   132	
+   133	// apply dispatches a single event to its typed handler.
+   134	func (m *Machine) apply(ev types.EventLogEntry) error {
+   135		switch ev.EventType {
+   136		case types.EventStateTransition:
+   137			return m.applyStateTransition(ev)
+   138		case types.EventTaskDispatched, types.EventTaskDispatchRequested:
+   139			return nil // acknowledged, no state change
+   140		case types.EventTaskCompleted:
+   141			return nil // acknowledged
+   142		case types.EventTaskFailed:
+   143			return nil // acknowledged
+   144		case types.EventRunStarted, types.EventRunCompleted, types.EventRunRecoveryScanned:
+   145			return nil // acknowledged
+   146		case types.EventTaskAttemptStarted, types.EventTaskAttemptCompleted, types.EventTaskAttemptFailed,
+   147			types.EventTaskAttemptTimedOut, types.EventTaskAttemptInterrupted,
+   148			types.EventTaskAttemptRecoveryBlocked, types.EventTaskAttemptRetried:
+   149			return nil // acknowledged
+   150		case types.EventFailureClassified:
+   151			return nil // acknowledged
+   152		case types.EventRecoveryAction:
+   153			return m.applyRecoveryAction(ev)
+   154		case types.EventDecisionRequested, types.EventDecisionCardCreated:
+   155			return nil // acknowledged
+   156		case types.EventDecisionResponded, types.EventHumanDecision:
+   157			return m.applyDecisionResponded(ev)
+   158		case types.EventGateResult:
+   159			return nil // acknowledged
+   160		case types.EventSpecChanged, types.EventPlanChanged:
+   161			return nil // acknowledged
+   162		case types.EventMemoryCheck, types.EventDriftDetected:
+   163			return nil // acknowledged
+   164		case types.EventCheckpoint:
+   165			return nil // acknowledged
+   166		case types.EventAllDone:
+   167			return m.applyAllDone(ev)
+   168		default:
+   169			return fmt.Errorf("unknown event type: %s", ev.EventType)
+   170		}
+   171	}
+   172	
+   173	func (m *Machine) applyStateTransition(ev types.EventLogEntry) error {
+   174		var payload struct {
+   175			From string `json:"from"`
+   176			To   string `json:"to"`
+   177		}
+   178		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+   179			return fmt.Errorf("unmarshal state transition: %w", err)
+   180		}
+   181		for s := types.State(0); s <= types.StateABORTED; s++ {
+   182			if s.String() == payload.To {
+   183				m.state = s
+   184				m.transitionCount++
+   185				return nil
+   186			}
+   187		}
+   188		return fmt.Errorf("unknown target state: %s", payload.To)
+   189	}
+   190	
+   191	func (m *Machine) applyRecoveryAction(ev types.EventLogEntry) error {
+   192		var payload struct {
+   193			ToState string `json:"to_state"`
+   194		}
+   195		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+   196			return fmt.Errorf("unmarshal recovery action: %w", err)
+   197		}
+   198		for s := types.State(0); s <= types.StateABORTED; s++ {
+   199			if s.String() == payload.ToState {
+   200				m.state = s
+   201				m.transitionCount++
+   202				return nil
+   203			}
+   204		}
+   205		return fmt.Errorf("unknown recovery target state: %s", payload.ToState)
+   206	}
+   207	
+   208	func (m *Machine) applyDecisionResponded(ev types.EventLogEntry) error {
+   209		var payload struct {
+   210			Outcome string `json:"outcome"`
+   211		}
+   212		if err := json.Unmarshal(ev.Payload, &payload); err != nil {
+   213			return fmt.Errorf("unmarshal decision response: %w", err)
+   214		}
+   215		switch payload.Outcome {
+   216		case "approved", "approve":
+   217			m.state = types.StateRUNNING
+   218		case "blocked", "block":
+   219			m.state = types.StateBLOCKED
+   220		case "revised", "revise":
+===== internal/memory/event_log.go
+     1	package memory
+     2	
+     3	import (
+     4		"bufio"
+     5		"bytes"
+     6		"crypto/sha256"
+     7		"encoding/hex"
+     8		"encoding/json"
+     9		"fmt"
+    10		"os"
+    11		"sync"
+    12	
+    13		"github.com/autoforge/autoforge/pkg/types"
+    14	)
+    15	
+    16	// EventLog implements core.EventLogger using a JSONL file with SHA-256 hash chain.
+    17	type EventLog struct {
+    18		filePath     string
+    19		file         *os.File
+    20		mu           sync.RWMutex
+    21		lastChecksum string
+    22	}
+    23	
+    24	// NewEventLog opens or creates the event log file, performs startup recovery
+    25	// to discard trailing incomplete JSON, and reads the last known checksum.
+    26	func NewEventLog(filePath string) (*EventLog, error) {
+    27		if err := recoverFile(filePath); err != nil {
+    28			return nil, fmt.Errorf("startup recovery: %w", err)
+    29		}
+    30	
+    31		f, err := os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+    32		if err != nil {
+    33			return nil, fmt.Errorf("open event log: %w", err)
+    34		}
+    35	
+    36		l := &EventLog{
+    37			filePath: filePath,
+    38			file:     f,
+    39		}
+    40	
+    41		lastHash, err := lastEntryChecksum(filePath)
+    42		if err != nil {
+    43			f.Close()
+    44			return nil, fmt.Errorf("read last checksum: %w", err)
+    45		}
+    46		l.lastChecksum = lastHash
+    47	
+    48		return l, nil
+    49	}
+    50	
+    51	// recoverFile truncates any trailing incomplete JSON line from the log file.
+    52	func recoverFile(path string) error {
+    53		data, err := os.ReadFile(path)
+    54		if err != nil {
+    55			if os.IsNotExist(err) {
+    56				return nil
+    57			}
+    58			return err
+    59		}
+    60		if len(data) == 0 {
+    61			return nil
+    62		}
+    63	
+    64		// If the file does not end with a newline, the last line is incomplete.
+    65		if data[len(data)-1] != '\n' {
+    66			lastNewline := bytes.LastIndexByte(data, '\n')
+    67			if lastNewline < 0 {
+    68				// No complete line at all — clear the file.
+    69				return os.WriteFile(path, nil, 0644)
+    70			}
+    71			// Keep data up to and including the last \n.
+    72			if err := os.WriteFile(path, data[:lastNewline+1], 0644); err != nil {
+    73				return fmt.Errorf("truncate: %w", err)
+    74			}
+    75		}
+    76		return nil
+    77	}
+    78	
+    79	// lastEntryChecksum reads the final entry's checksum from the log file.
+    80	func lastEntryChecksum(path string) (string, error) {
+    81		f, err := os.Open(path)
+    82		if err != nil {
+    83			if os.IsNotExist(err) {
+    84				return "", nil
+    85			}
+    86			return "", err
+    87		}
+    88		defer f.Close()
+    89	
+    90		var last types.EventLogEntry
+    91		scanner := bufio.NewScanner(f)
+    92		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+    93		for scanner.Scan() {
+    94			line := bytes.TrimSpace(scanner.Bytes())
+    95			if len(line) == 0 {
+    96				continue
+    97			}
+    98			var entry types.EventLogEntry
+    99			if err := json.Unmarshal(line, &entry); err != nil {
+   100				return "", fmt.Errorf("unmarshal: %w", err)
+   101			}
+   102			last = entry
+   103		}
+   104		return last.Checksum, scanner.Err()
+   105	}
+   106	
+   107	// Close closes the underlying log file.
+   108	func (l *EventLog) Close() error {
+   109		return l.file.Close()
+   110	}
+   111	
+   112	// Append serialises an entry, computes its SHA-256 hash (over all fields
+   113	// except Checksum), sets PrevHash from the last entry, and writes the
+   114	// newline-terminated JSON line to the log with fsync.
+   115	func (l *EventLog) Append(entry types.EventLogEntry) error {
+   116		l.mu.Lock()
+   117		defer l.mu.Unlock()
+   118	
+   119		entry.PrevHash = l.lastChecksum
+   120		entry.Checksum = ""
+   121	
+   122		// Marshal without Checksum to compute the hash over the remaining fields.
+   123		data, err := json.Marshal(entry)
+   124		if err != nil {
+   125			return fmt.Errorf("marshal: %w", err)
+   126		}
+   127	
+   128		h := sha256.Sum256(data)
+   129		checksum := hex.EncodeToString(h[:])
+   130	
+   131		entry.Checksum = checksum
+   132		data, err = json.Marshal(entry)
+   133		if err != nil {
+   134			return fmt.Errorf("marshal with checksum: %w", err)
+   135		}
+   136	
+   137		data = append(data, '\n')
+   138		if _, err := l.file.Write(data); err != nil {
+   139			return fmt.Errorf("write: %w", err)
+   140		}
+   141		if err := l.file.Sync(); err != nil {
+   142			return fmt.Errorf("sync: %w", err)
+   143		}
+   144	
+   145		l.lastChecksum = checksum
+   146		return nil
+   147	}
+   148	
+   149	// Replay reads the entire event log, validates the hash chain, and returns
+   150	// all entries. If fromEventID is non-empty it returns entries starting from
+   151	// (and including) that event ID.
+   152	func (l *EventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) {
+   153		l.mu.RLock()
+   154		defer l.mu.RUnlock()
+   155	
+   156		f, err := os.Open(l.filePath)
+   157		if err != nil {
+   158			if os.IsNotExist(err) {
+   159				return nil, nil
+   160			}
+   161			return nil, fmt.Errorf("open for replay: %w", err)
+   162		}
+   163		defer f.Close()
+   164	
+   165		var entries []types.EventLogEntry
+   166		scanner := bufio.NewScanner(f)
+   167		scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+   168		for scanner.Scan() {
+   169			line := bytes.TrimSpace(scanner.Bytes())
+   170			if len(line) == 0 {
+   171				continue
+   172			}
+   173			var entry types.EventLogEntry
+   174			if err := json.Unmarshal(line, &entry); err != nil {
+   175				return nil, fmt.Errorf("unmarshal at index %d: %w", len(entries), err)
+   176			}
+   177			entries = append(entries, entry)
+   178		}
+   179		if err := scanner.Err(); err != nil {
+   180			return nil, fmt.Errorf("read: %w", err)
+   181		}
+   182	
+   183		if err := validateChain(entries); err != nil {
+   184			return nil, err
+   185		}
+   186	
+   187		if fromEventID == "" {
+   188			return entries, nil
+   189		}
+   190	
+   191		for i, e := range entries {
+   192			if e.EventID == fromEventID {
+   193				return entries[i:], nil
+   194			}
+   195		}
+   196		return nil, fmt.Errorf("event ID %q not found", fromEventID)
+   197	}
+   198	
+   199	// Validate reads the log and verifies the full hash chain. Returns nil on
+   200	// success or a descriptive error on any integrity violation.
+   201	func (l *EventLog) Validate() error {
+   202		_, err := l.Replay("")
+   203		return err
+   204	}
+   205	
+   206	// validateChain checks that every entry's PrevHash matches the previous
+   207	// entry's Checksum and that each entry's Checksum equals SHA-256 of its
+   208	// JSON-serialised content (with Checksum zeroed).
+   209	func validateChain(entries []types.EventLogEntry) error {
+   210		for i, e := range entries {
+   211			if i == 0 {
+   212				if e.PrevHash != "" {
+   213					return fmt.Errorf("entry %d: expected empty PrevHash, got %q", i, e.PrevHash)
+   214				}
+   215			} else if e.PrevHash != entries[i-1].Checksum {
+   216				return fmt.Errorf("entry %d: PrevHash mismatch: got %q, expected %q",
+   217					i, e.PrevHash, entries[i-1].Checksum)
+   218			}
+   219	
+   220			saved := e.Checksum
+===== internal/mcp/tools.go
+     1	package mcp
+     2	
+     3	// ToolDefinitions returns the full list of autoforge MCP tools with their
+     4	// JSON Schema input definitions. These are the tools that Codex can invoke
+     5	// through the MCP protocol.
+     6	func ToolDefinitions() []ToolDefinition {
+     7		return []ToolDefinition{
+     8			{
+     9				Name:        "autoforge.task.dispatch",
+    10				Description: "Dispatch a task from the current plan DAG to Codex for execution. Returns the dispatched task's ID, intent, and completion check.",
+    11				InputSchema: map[string]any{
+    12					"type": "object",
+    13					"properties": map[string]any{
+    14						"task_id": map[string]any{
+    15							"type":        "string",
+    16							"description": "The task ID to dispatch from the active frontier",
+    17						},
+    18					},
+    19					"required": []string{"task_id"},
+    20				},
+    21			},
+    22			{
+    23				Name:        "autoforge.task.complete",
+    24				Description: "Mark a previously dispatched task as completed, providing evidence that the completion check was satisfied.",
+    25				InputSchema: map[string]any{
+    26					"type": "object",
+    27					"properties": map[string]any{
+    28						"task_id": map[string]any{
+    29							"type":        "string",
+    30							"description": "The task ID to mark as completed",
+    31						},
+    32						"evidence": map[string]any{
+    33							"type":        "string",
+    34							"description": "Evidence that the completion check was satisfied (e.g., test output, file paths, build result)",
+    35						},
+    36					},
+    37					"required": []string{"task_id", "evidence"},
+    38				},
+    39			},
+    40			{
+    41				Name:        "autoforge.status",
+    42				Description: "Get the current state machine status, including current state, active tasks, and pending decisions.",
+    43				InputSchema: map[string]any{
+    44					"type":       "object",
+    45					"properties": map[string]any{},
+    46				},
+    47			},
+    48			{
+    49				Name:        "autoforge.verify.run",
+    50				Description: "Run phase-gate verification checks against the current project state. Returns a gate report with hard blocks and advisory flags.",
+    51				InputSchema: map[string]any{
+    52					"type": "object",
+    53					"properties": map[string]any{
+    54						"check_names": map[string]any{
+    55							"type": "array",
+    56							"items": map[string]any{
+    57								"type": "string",
+    58							},
+    59							"description": "Optional list of specific check names to run. If empty, all checks are run.",
+    60						},
+    61					},
+    62				},
+    63			},
+    64			{
+    65				Name:        "autoforge.spec.submit",
+    66				Description: "Submit a project specification for processing by the Spec Engine. The spec will be validated and prepared for plan generation.",
+    67				InputSchema: map[string]any{
+    68					"type": "object",
+    69					"properties": map[string]any{
+    70						"goal": map[string]any{
+    71							"type":        "string",
+    72							"description": "The project goal statement",
+    73						},
+    74						"modules": map[string]any{
+    75							"type": "array",
+    76							"items": map[string]any{
+    77								"type": "object",
+    78								"properties": map[string]any{
+    79									"name":       map[string]any{"type": "string", "description": "Module name"},
+    80									"purpose":    map[string]any{"type": "string", "description": "Module purpose"},
+    81									"inputs":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+    82									"outputs":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+    83									"interfaces": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+    84								},
+    85							},
+    86							"description": "List of module specifications",
+    87						},
+    88						"acceptance_criteria": map[string]any{
+    89							"type":        "array",
+    90							"items":       map[string]any{"type": "string"},
+    91							"description": "List of acceptance criteria",
+    92						},
+    93						"risks": map[string]any{
+    94							"type":        "array",
+    95							"items":       map[string]any{"type": "string"},
+    96							"description": "List of identified risks",
+    97						},
+    98						"assumptions": map[string]any{
+    99							"type":        "array",
+   100							"items":       map[string]any{"type": "string"},
+   101							"description": "List of assumptions",
+   102						},
+   103					},
+   104					"required": []string{"goal"},
+   105				},
+   106			},
+   107			{
+   108				Name:        "autoforge.decision.respond",
+   109				Description: "Respond to a pending human decision card with an approve, revise, or block decision.",
+   110				InputSchema: map[string]any{
+   111					"type": "object",
+   112					"properties": map[string]any{
+   113						"card_id": map[string]any{
+   114							"type":        "string",
+   115							"description": "The ID of the decision card to respond to",
+   116						},
+   117						"decision": map[string]any{
+   118							"type":        "string",
+   119							"enum":        []string{"approve", "revise", "block"},
+   120							"description": "The decision: approve (proceed to next phase), revise (modify and re-present), or block (hold at current gate)",
+   121						},
+   122						"feedback": map[string]any{
+   123							"type":        "string",
+   124							"description": "Optional feedback or revision notes when decision is 'revise'",
+   125						},
+   126					},
+   127					"required": []string{"card_id", "decision"},
+   128				},
+   129			},
+   130		}
+   131	}

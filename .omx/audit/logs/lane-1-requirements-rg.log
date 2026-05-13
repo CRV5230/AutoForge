@@ -1,0 +1,1304 @@
+## requirement status markers
+internal/mcp/client_test.go:28:	// Client started successfully means initialize completed.
+internal/mcp/client_test.go:64:// TestMCPClient_TaskComplete verifies dispatch → complete cycle.
+internal/mcp/client_test.go:90:	result, err := client.CallTool(ctx, "autoforge.task.complete", map[string]any{
+internal/mcp/client_test.go:95:		t.Logf("complete returned expected error: %v", err)
+internal/mcp/client_test.go:101:		t.Errorf("could not parse complete response: %v", err)
+internal/mcp/handlers_test.go:55:func (s *stubVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+internal/mcp/handlers_test.go:62:func (s *stubConfirmSurface) RenderCard(report *types.GateReport, currentState types.State) *types.DecisionCard {
+internal/mcp/server_test.go:44:		"autoforge.task.complete",
+internal/mcp/server_test.go:47:		"autoforge.spec.submit",
+internal/mcp/server_test.go:280:		"autoforge.task.complete",
+internal/mcp/server_test.go:283:		"autoforge.spec.submit",
+internal/mcp/tools.go:10:			Description: "Dispatch a task from the current plan DAG to Codex for execution. Returns the dispatched task's ID, intent, and completion check.",
+internal/mcp/tools.go:23:			Name:        "autoforge.task.complete",
+internal/mcp/tools.go:24:			Description: "Mark a previously dispatched task as completed, providing evidence that the completion check was satisfied.",
+internal/mcp/tools.go:30:						"description": "The task ID to mark as completed",
+internal/mcp/tools.go:50:			Description: "Run phase-gate verification checks against the current project state. Returns a gate report with hard blocks and advisory flags.",
+internal/mcp/tools.go:59:						"description": "Optional list of specific check names to run. If empty, all checks are run.",
+internal/mcp/tools.go:65:			Name:        "autoforge.spec.submit",
+internal/mcp/tools.go:66:			Description: "Submit a project specification for processing by the Spec Engine. The spec will be validated and prepared for plan generation.",
+internal/mcp/tools.go:86:						"description": "List of module specifications",
+internal/mcp/tools.go:120:						"description": "The decision: approve (proceed to next phase), revise (modify and re-present), or block (hold at current gate)",
+internal/plan/topological.go:1:package plan
+internal/memory/event_log_test.go:206:	// Append an incomplete JSON line (no terminal newline).
+internal/memory/event_log_test.go:216:	// Re-open — should truncate the incomplete line.
+internal/plan/task_validator.go:1:package plan
+internal/plan/task_validator.go:45:	// 8. Traceable to spec
+internal/plan/task_validator.go:47:		violations = append(violations, "Rule 8: not traceable to spec (SpecRef empty)")
+internal/mcp/server.go:51:// business tool dispatch is delegated to the ToolDispatcher interface.
+internal/mcp/server.go:71:// and version reported during initialize.
+internal/mcp/server.go:86:// SetAuthToken configures optional bearer-token auth for HTTP transport.
+internal/mcp/server.go:88:func (s *MCPServer) SetAuthToken(token string) {
+internal/mcp/server.go:89:	s.authToken = token
+internal/mcp/server.go:128:	// Wait for in-flight requests to complete.
+internal/mcp/server.go:249:			Error:   &JSONRPCError{Code: -32601, Message: fmt.Sprintf("Method %q not implemented", req.Method)},
+internal/mcp/server.go:261:// RunStdioWithVersion runs the MCP server in stdio mode and reports version
+internal/memory/retention.go:199:// API keys, tokens, or other secrets. Returns a copy with secrets replaced
+internal/memory/retention.go:209:	`(?i)["']?(api[_-]?key|secret|token|password|passwd|auth[_-]?token|access[_-]?key|private[_-]?key)["']?\s*[:=]\s*["']?[a-zA-Z0-9_\-\.]{16,}["']?`)
+internal/plan/builder.go:1:package plan
+internal/plan/builder.go:16:	SpecRef         string   // traceability back to spec
+internal/plan/builder.go:21:	IsGated         bool     // requires manual gate approval
+internal/plan/builder.go:26:// intent area, verification pattern, and spec reference prefix.
+internal/memory/retention_test.go:28:	input := []byte(`token: abcdefghijklmnopqrstuvwxyz`)
+internal/memory/retention_test.go:31:		t.Error("token value was not redacted")
+internal/mcp/handlers.go:34:	specEngine core.SpecEngine,
+internal/mcp/handlers.go:35:	planEngine core.PlanEngine,
+internal/mcp/handlers.go:42:		SpecEngine:     specEngine,
+internal/mcp/handlers.go:43:		PlanEngine:     planEngine,
+internal/mcp/handlers.go:61:	case "autoforge.task.complete":
+internal/mcp/handlers.go:67:	case "autoforge.spec.submit":
+internal/mcp/handlers.go:115:// taskCompleteParams holds the parameters for autoforge.task.complete.
+internal/mcp/handlers.go:121:// handleTaskComplete marks a dispatched task as completed with evidence.
+internal/mcp/handlers.go:136:		return nil, fmt.Errorf("complete task: %w", err)
+internal/mcp/handlers.go:170:// handleVerifyRun runs gate verification checks.
+internal/mcp/handlers.go:179:	var report *types.GateReport
+internal/mcp/handlers.go:181:		report = h.VerifyGateway.RunChecks(h.Handoff, h.DAG)
+internal/mcp/handlers.go:183:		report = (&verify.Gateway{}).RunChecks(h.Handoff, h.DAG)
+internal/mcp/handlers.go:186:	// Convert report to a map for the MCP response.
+internal/mcp/handlers.go:187:	hardBlocks := make([]map[string]any, 0, len(report.HardBlocks))
+internal/mcp/handlers.go:188:	for _, hb := range report.HardBlocks {
+internal/mcp/handlers.go:196:	advisoryFlags := make([]map[string]any, 0, len(report.AdvisoryFlags))
+internal/mcp/handlers.go:197:	for _, af := range report.AdvisoryFlags {
+internal/mcp/handlers.go:206:		"result":         report.Result.String(),
+internal/mcp/handlers.go:209:		"drift_detected": report.DriftDetected,
+internal/mcp/handlers.go:215:// specSubmitParams holds the parameters for autoforge.spec.submit.
+internal/mcp/handlers.go:216:type specSubmitParams struct {
+internal/mcp/handlers.go:232:// handleSpecSubmit processes a submitted spec and prepares it for planning.
+internal/mcp/handlers.go:234:	var p specSubmitParams
+internal/mcp/handlers.go:261:	_ = h.SpecEngine // Future: delegate to injected spec engine
+internal/mcp/handlers.go:262:	_ = h.PlanEngine // Future: trigger plan generation
+internal/mcp/handlers.go:270:		"message":             "Spec submitted and ready for plan generation. Run 'autoforge plan' to build the task DAG.",
+internal/plan/task_validator_test.go:1:package plan
+internal/plan/task_validator_test.go:6:	task := NewTask("Implement state machine", "core", "spec:core")
+internal/plan/task_validator_test.go:15:	task := NewTask("", "core", "spec:core")
+internal/plan/task_validator_test.go:29:	task := NewTask("Implement core and add tests", "core", "spec:core")
+internal/plan/task_validator_test.go:43:	task := NewTask("Implement core", "core", "spec:core")
+internal/plan/task_validator_test.go:58:	task := NewTask("Implement core", "core", "spec:core")
+internal/plan/task_validator_test.go:74:	task := NewTask("Database migration", "core", "spec:core")
+internal/plan/task_validator_test.go:105:	task1 := NewTask("", "core", "spec:core")
+internal/plan/task_validator_test.go:122:	task2 := NewTask("Implement core and add tests", "core", "spec:core")
+internal/plan/task_validator_test.go:171:	// Rule 8: empty spec ref
+internal/plan/task_validator_test.go:173:		t.Error("expected Rule 8 violation (empty spec ref)")
+internal/plan/task_validator_test.go:178:	task := NewTask("Implement core", "core", "spec:core")
+internal/plan/task_validator_test.go:194:	task := NewTask("Implement core", "core", "spec:core")
+internal/memory/event_log.go:25:// to discard trailing incomplete JSON, and reads the last known checksum.
+internal/memory/event_log.go:51:// recoverFile truncates any trailing incomplete JSON line from the log file.
+internal/memory/event_log.go:64:	// If the file does not end with a newline, the last line is incomplete.
+internal/memory/event_log.go:68:			// No complete line at all — clear the file.
+internal/core/failure.go:33:	case containsAny(lower, "contradictory", "missing boundary", "requirement cannot", "specification error"):
+internal/core/failure.go:75:			Action: "replan", TargetState: "REPLAN_REQUIRED",
+internal/core/failure.go:81:			Action: "spec_revise", TargetState: "SPEC_REVISION_REQUIRED",
+internal/memory/run_store.go:17:// operator views and caches for status/resume.
+internal/memory/run_store.go:141:			run.Status = "completed"
+internal/core/states.go:18:		{From: types.StateRUNNING, To: types.StateRUNNING, Trigger: "task_complete"},
+internal/core/states.go:20:		{From: types.StateRUNNING, To: types.StateHUMAN_REQUIRED, Trigger: "phase_complete"},
+internal/core/states.go:43:		{From: types.StateFIX_TASK_CREATED, To: types.StateRUNNING, Trigger: "fix_complete"},
+internal/core/states.go:46:		{From: types.StateREPLAN_REQUIRED, To: types.StateHUMAN_REQUIRED, Trigger: "replan_ready"},
+internal/core/states.go:49:		{From: types.StateSPEC_REVISION_REQUIRED, To: types.StateHUMAN_REQUIRED, Trigger: "spec_revise_ready"},
+internal/plan/dag.go:1:package plan
+internal/plan/dag.go:12:// DAGBuilder constructs dependency-first task DAGs from spec handoff packets.
+internal/plan/dag.go:26:// BuildDAG constructs a task DAG from a spec handoff packet using the
+internal/plan/dag.go:30://	interfaces → cross-module dependencies, risks → spike/gated tasks,
+internal/plan/dag.go:32:func (b *DAGBuilder) BuildDAG(handoff *core.SpecHandoffPacket) (*types.TaskDAG, error) {
+internal/plan/dag.go:33:	if handoff == nil || len(handoff.Modules) == 0 {
+internal/plan/dag.go:34:		return nil, fmt.Errorf("spec handoff has no modules")
+internal/plan/dag.go:39:	for _, mod := range handoff.Modules {
+internal/plan/dag.go:44:	for _, criterion := range handoff.AcceptanceCriteria {
+internal/plan/dag.go:45:		cand := candidateFromCriterion(criterion, handoff.Modules)
+internal/plan/dag.go:51:	for _, mod := range handoff.Modules {
+internal/plan/dag.go:79:	crossModuleDeps := inferCrossModuleDeps(handoff)
+internal/plan/dag.go:81:	// Step 5: Risks → spike / gated / human-decision candidates
+internal/plan/dag.go:82:	for _, risk := range handoff.Risks {
+internal/plan/dag.go:83:		cand := candidateFromRisk(risk, handoff)
+internal/plan/dag.go:116:	edges := buildEdges(tasks, workstreams, crossModuleDeps, handoff)
+internal/plan/dag.go:206:	var completed []string
+internal/plan/dag.go:209:			completed = append(completed, t.ID)
+internal/plan/dag.go:213:	return dag.ActiveFrontier(completed), nil
+internal/plan/dag.go:233:func candidateFromRisk(risk string, handoff *core.SpecHandoffPacket) TaskCandidate {
+internal/plan/dag.go:235:		Intent:    fmt.Sprintf("Mitigate risk: %s", risk),
+internal/plan/dag.go:242:	for _, u := range handoff.Unresolved {
+internal/plan/dag.go:249:		cand.Intent = fmt.Sprintf("Spike: investigate %s", risk)
+internal/plan/dag.go:256:	// High-risk keywords → gated tasks
+internal/plan/dag.go:331:// based on Inputs/Outputs matching in the spec.
+internal/plan/dag.go:332:func inferCrossModuleDeps(handoff *core.SpecHandoffPacket) map[string][]string {
+internal/plan/dag.go:334:	for _, mod := range handoff.Modules {
+internal/plan/dag.go:336:			for _, other := range handoff.Modules {
+internal/plan/dag.go:368:		// Merge interfaces and spec refs
+internal/plan/dag.go:388:// readiness gate requirement that high-risk items appear early.
+internal/plan/dag.go:459:func buildEdges(tasks []types.Task, workstreams map[string]*Workstream, crossModuleDeps map[string][]string, handoff *core.SpecHandoffPacket) []types.Edge {
+internal/plan/dag.go:473:			if strings.Contains(t.Intent, "Implement") || strings.Contains(t.Intent, "Fulfill") || strings.Contains(t.Intent, "Mitigate") || isSpikeTask(t) {
+internal/plan/dag.go:517:// mergeSpecRefs combines spec refs from multiple candidates.
+internal/core/redact_test.go:17:		t.Errorf("bearer token value was not redacted: %s", got)
+internal/core/redact_test.go:62:	input := `{"api_key": "key1", "secret": "secret2", "token": "token3", "data": "ok"}`
+internal/core/redact_test.go:70:	if containsUnredacted(got, "token3") {
+internal/core/redact_test.go:71:		t.Errorf("token not redacted: %s", got)
+internal/plan/readiness_test.go:1:package plan
+internal/plan/readiness_test.go:17:	report := PlanReadinessGate(dag, h)
+internal/plan/readiness_test.go:18:	if report.Result.String() != "VERIFIED" {
+internal/plan/readiness_test.go:19:		t.Errorf("readiness = %v, want VERIFIED. Checks:", report.Result)
+internal/plan/readiness_test.go:20:		for _, c := range report.HardBlocks {
+internal/plan/readiness_test.go:29:	report := PlanReadinessGate(nil, makeHandoff())
+internal/plan/readiness_test.go:30:	if report.Result.String() == "VERIFIED" {
+internal/plan/readiness_test.go:31:		t.Errorf("readiness = %v with nil DAG, should not be VERIFIED", report.Result)
+internal/plan/readiness_test.go:38:	report := PlanReadinessGate(dag, nil)
+internal/plan/readiness_test.go:40:	if len(report.HardBlocks) == 0 {
+internal/plan/readiness_test.go:41:		t.Error("expected checks even with nil handoff")
+internal/plan/readiness_test.go:57:	report := PlanReadinessGate(dag, h)
+internal/plan/readiness_test.go:58:	for _, c := range report.HardBlocks {
+internal/plan/readiness_test.go:79:	report := PlanReadinessGate(dag, nil)
+internal/plan/readiness_test.go:80:	for _, c := range report.HardBlocks {
+internal/core/machine_test.go:70:	if err := m.Transition(types.StateRUNNING, "task_complete"); err != nil {
+internal/core/machine_test.go:71:		t.Fatalf("task_complete transition failed: %v", err)
+internal/core/machine_test.go:207:	if err := m.Transition(types.StateRUNNING, "fix_complete"); err != nil {
+internal/core/machine_test.go:208:		t.Fatalf("fix_complete transition failed: %v", err)
+internal/core/machine_test.go:215:func TestReplanReady(t *testing.T) {
+internal/core/machine_test.go:220:	if err := m.Transition(types.StateHUMAN_REQUIRED, "replan_ready"); err != nil {
+internal/core/machine_test.go:221:		t.Fatalf("replan_ready transition failed: %v", err)
+internal/core/machine_test.go:233:	if err := m.Transition(types.StateHUMAN_REQUIRED, "spec_revise_ready"); err != nil {
+internal/core/machine_test.go:234:		t.Fatalf("spec_revise_ready transition failed: %v", err)
+internal/core/machine_test.go:762:	// Last entry should be the task completed event.
+internal/plan/task.go:1:package plan
+internal/plan/task.go:5:// PlanTask extends types.Task with additional plan-level metadata for validation.
+internal/plan/task.go:15:func NewTask(intent, moduleArea, specRef string) *PlanTask {
+internal/plan/task.go:20:			SpecRef:         specRef,
+internal/core/interfaces.go:13:// SpecEngine is the deep interview and spec generation interface.
+internal/core/interfaces.go:16:	ReadinessGate(spec *SpecHandoffPacket) *types.GateReport
+internal/core/interfaces.go:23:// SpecHandoffPacket is the compact spec snapshot passed to the Plan Engine.
+internal/core/interfaces.go:33:// ModuleSpec describes a single module within the spec.
+internal/core/interfaces.go:44:	BuildDAG(spec *SpecHandoffPacket) (*types.TaskDAG, error)
+internal/core/interfaces.go:48:// VerificationGateway is the phase-gate verification interface.
+internal/core/interfaces.go:50:	RunChecks(handoff *SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport
+internal/core/interfaces.go:55:	RenderCard(report *types.GateReport, currentState types.State) *types.DecisionCard
+internal/core/machine.go:20:	planEngine      PlanEngine
+internal/core/machine.go:235:// CompleteTaskAndAdvance atomically completes a task, classifies any failure,
+internal/core/machine.go:242:		return nil, fmt.Errorf("cannot complete task in state %s", m.state)
+internal/core/machine.go:257:		return nil, fmt.Errorf("log task completed: %w", err)
+internal/core/machine.go:260:	// Mark the task completed in the DAG so frontier recomputation works.
+internal/core/machine.go:272:		completedIDs := completedTaskIDs(dag)
+internal/core/machine.go:273:		frontier := dag.ActiveFrontier(completedIDs)
+internal/core/machine.go:433:	m.planEngine = pe
+internal/core/machine.go:436:// completedTaskIDs returns the IDs of all completed tasks in the DAG.
+internal/core/machine.go:437:func completedTaskIDs(dag *types.TaskDAG) []string {
+internal/core/redact.go:6:	jsonKeyRe = regexp.MustCompile(`("(?:api_key|apikey|secret|token|password|passwd|credential|authorization|auth_token|access_token|refresh_token|private_key|ssh_key|jwt|bearer)"\s*:\s*")[^"]*(")`)
+internal/plan/dag_test.go:1:package plan
+internal/plan/dag_test.go:50:	report := b.ValidateDAG(dag)
+internal/plan/dag_test.go:51:	if report.Result != types.GateVERIFIED {
+internal/plan/dag_test.go:52:		t.Errorf("validate result = %v, want VERIFIED", report.Result)
+internal/plan/dag_test.go:157:// TestBuildDAG_ModulesAndCriteria verifies that a spec with modules and
+internal/plan/dag_test.go:235:// TestBuildDAG_VagueSpec verifies that a spec with unresolved/vague risks
+internal/plan/dag_test.go:245:		// one high-risk keyword (→ gated)
+internal/plan/dag_test.go:295:	report := b.ValidateDAG(cyclic)
+internal/plan/dag_test.go:298:	for _, c := range report.HardBlocks {
+internal/plan/dag_test.go:332:	report := b.ValidateDAG(dag)
+internal/plan/dag_test.go:334:	// ValidateDAG delegates to ValidateDAGConstraints which returns
+internal/plan/dag_test.go:337:	for _, c := range report.HardBlocks {
+internal/plan/doc.go:1:// Package plan implements the Plan & Task Engine: dependency-first DAG
+internal/plan/doc.go:3:package plan
+internal/core/failure_test.go:64:		{"ambiguous specification", ""},
+internal/core/failure_test.go:108:		{"specification error in module", ""},
+internal/core/failure_test.go:191:	fi := ClassifyFailure(errors.New("something completely unknown"), "", "t9")
+internal/core/failure_test.go:219:		{types.FailurePlanStructural, "REPLAN_REQUIRED", "replan", 0, true, false},
+internal/core/failure_test.go:220:		{types.FailureSpecContradiction, "SPEC_REVISION_REQUIRED", "spec_revise", 0, true, false},
+internal/core/machine_fault_test.go:31:	if !contains(err.Error(), "log task completed") {
+internal/core/machine_fault_test.go:32:		t.Errorf("expected 'log task completed' in error, got: %v", err)
+internal/core/machine_fault_test.go:48:func TestCompleteTaskAndAdvance_LogError_Propagated(t *testing.T) {
+internal/core/machine_fault_test.go:62:	// First task completes and triggers a dispatch log for T2.
+internal/core/machine_fault_test.go:65:		t.Fatal("expected propagated log error, got nil")
+internal/plan/readiness.go:1:package plan
+internal/plan/readiness.go:11:// PlanReadinessGate evaluates the 8 criteria for plan readiness before Codex dispatch.
+internal/plan/readiness.go:12:func PlanReadinessGate(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) *types.GateReport {
+internal/plan/readiness.go:24:	checks = append(checks, checkCoverage(dag, handoff))
+internal/plan/readiness.go:33:	checks = append(checks, checkInterfacesExplicit(dag, handoff))
+internal/plan/readiness.go:45:		Evidence:    "VERIFIED (stub: independent review simulated)",
+internal/plan/readiness.go:66:func checkCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {
+internal/plan/readiness.go:67:	if handoff == nil || len(handoff.AcceptanceCriteria) == 0 {
+internal/plan/readiness.go:81:	for _, c := range handoff.AcceptanceCriteria {
+internal/plan/readiness.go:97:			Evidence:    fmt.Sprintf("FAILED (%d of %d criteria uncovered)", uncovered, len(handoff.AcceptanceCriteria)),
+internal/plan/readiness.go:104:		Evidence:    fmt.Sprintf("VERIFIED (%d criteria covered by %d tasks)", len(handoff.AcceptanceCriteria), len(dag.Tasks)),
+internal/plan/readiness.go:130:func checkInterfacesExplicit(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {
+internal/plan/readiness.go:131:	if handoff == nil {
+internal/plan/readiness.go:132:		return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (no handoff)", Enforcement: "advisory"}
+internal/plan/readiness.go:135:	for _, m := range handoff.Modules {
+internal/plan/readiness.go:144:	return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (interfaces referenced in module specs)", Enforcement: "advisory"}
+internal/core/doc.go:3:// Import rule: Spoke packages (spec, plan, verify, confirm, memory) may import
+internal/cli/plan.go:10:	"github.com/autoforge/autoforge/internal/plan"
+internal/cli/plan.go:15:// NewPlanCmd creates the "autoforge plan" cobra command.
+internal/cli/plan.go:18:		Use:   "plan",
+internal/cli/plan.go:19:		Short: "Generate a task DAG from the spec",
+internal/cli/plan.go:27:			specPath, err := rt.SpecPath()
+internal/cli/plan.go:31:			planPath, err := rt.PlanPath()
+internal/cli/plan.go:35:			handoff, err := rt.SpecEngine.HandoffPacket()
+internal/cli/plan.go:36:			if err != nil || handoff == nil || len(handoff.Modules) == 0 {
+internal/cli/plan.go:37:				// Fallback: try to load spec from file.
+internal/cli/plan.go:38:				data, readErr := os.ReadFile(specPath)
+internal/cli/plan.go:40:					cmd.Println("No spec handoff available. Run 'autoforge interview' first.")
+internal/cli/plan.go:41:					return fmt.Errorf("no spec handoff available — run 'autoforge interview' first")
+internal/cli/plan.go:43:				handoff = &core.SpecHandoffPacket{}
+internal/cli/plan.go:44:				if err := json.Unmarshal(data, handoff); err != nil {
+internal/cli/plan.go:45:					cmd.Println("No spec handoff available. Run 'autoforge interview' first.")
+internal/cli/plan.go:46:					return fmt.Errorf("no spec handoff available — run 'autoforge interview' first")
+internal/cli/plan.go:48:				if len(handoff.Modules) == 0 {
+internal/cli/plan.go:49:					cmd.Println("No spec handoff available. Run 'autoforge interview' first.")
+internal/cli/plan.go:50:					return fmt.Errorf("no spec handoff available — run 'autoforge interview' first")
+internal/cli/plan.go:53:			dag, err := rt.PlanEngine.BuildDAG(handoff)
+internal/cli/plan.go:56:				return fmt.Errorf("plan build failed: %w", err)
+internal/cli/plan.go:59:				cmd.Println("No DAG produced — check spec modules and acceptance criteria.")
+internal/cli/plan.go:60:				return fmt.Errorf("no DAG produced — check spec modules and acceptance criteria")
+internal/cli/plan.go:68:			report := plan.PlanReadinessGate(dag, handoff)
+internal/cli/plan.go:69:			cmd.Printf("Plan Readiness Gate: %s\n", report.Result)
+internal/cli/plan.go:70:			if report.Result != types.GateVERIFIED {
+internal/cli/plan.go:71:				return fmt.Errorf("plan readiness gate FAILED")
+internal/cli/plan.go:74:			// Persist plan snapshot.
+internal/cli/plan.go:75:			if err := os.MkdirAll(filepath.Dir(planPath), 0755); err != nil {
+internal/cli/plan.go:80:				return fmt.Errorf("marshal plan: %w", err)
+internal/cli/plan.go:82:			if err := os.WriteFile(planPath, data, 0644); err != nil {
+internal/cli/plan.go:83:				return fmt.Errorf("write plan.json: %w", err)
+internal/cli/plan.go:85:			cmd.Printf("Plan persisted to %s\n", planPath)
+docs/v0.5.0-verification-gate-depth.md:1:# AutoForge V2 v0.5.0 Verification Gate Depth
+docs/v0.5.0-verification-gate-depth.md:3:**Status:** implementation-facing operator guide for v0.5.0 evidence collection.  
+docs/v0.5.0-verification-gate-depth.md:4:**Scope:** verification/report evidence only; this release does not add a UI, SQLite index, embedding search, distributed workers, or product-level multi-agent orchestration.
+docs/v0.5.0-verification-gate-depth.md:6:v0.5.0 deepens the existing `verify`, `gate`, and `status` surfaces so an operator can distinguish a green test run from a release-ready verification decision. The append-only event log remains the source of truth. JSON report files are durable operator artifacts that can be inspected, archived, and compared, but event replay must not depend on those files being present.
+docs/v0.5.0-verification-gate-depth.md:13:| Implementation proof | v0.5.0 report/event/status behavior is implemented and covered | Focused tests for report JSON, gate semantics, event linkage, and status/report inspection | Release promotion without disposable smoke |
+docs/v0.5.0-verification-gate-depth.md:14:| Release proof | A disposable project produces real report and event-log evidence | Smoke artifact under `.autoforge/reports/`, valid JSON, `gate_result` linkage, status/report inspection output | Merge unless reviewer/signoff also approves |
+docs/v0.5.0-verification-gate-depth.md:19:Operators must treat gate result strings as release decisions, not as generic command health:
+docs/v0.5.0-verification-gate-depth.md:24:- `NOT_VERIFIED`: AutoForge could not prove a required condition. This blocks release promotion even if product tests are green.
+docs/v0.5.0-verification-gate-depth.md:25:- `REQUIRES_HUMAN`: a human-gated boundary is explicit and must not be auto-promoted.
+docs/v0.5.0-verification-gate-depth.md:27:A non-zero `verify` exit for `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` is an honest gate outcome. Do not reclassify it as an implementation test failure unless the smoke expected `VERIFIED` or `ADVISORY` and the evidence shows a product defect.
+docs/v0.5.0-verification-gate-depth.md:29:## Expected report artifacts
+docs/v0.5.0-verification-gate-depth.md:31:The stabilized v0.5.0 CLI shape must remain grep-friendly and scriptable. The implementation may expose equivalent flags or subcommands, but release evidence should record the exact commands used.
+docs/v0.5.0-verification-gate-depth.md:38:  reports/
+docs/v0.5.0-verification-gate-depth.md:39:    gate-<report-id>.json
+docs/v0.5.0-verification-gate-depth.md:41:    <run-id>/
+docs/v0.5.0-verification-gate-depth.md:46:Minimum JSON report fields expected by the v0.5.0 contract:
+docs/v0.5.0-verification-gate-depth.md:48:- report id and schema/version marker;
+docs/v0.5.0-verification-gate-depth.md:51:- gate result;
+docs/v0.5.0-verification-gate-depth.md:68:REPORT="$PROJECT/.autoforge/reports/gate-v050-smoke.json"
+docs/v0.5.0-verification-gate-depth.md:73:autoforge --dir "$PROJECT" run --run-id "$RUN_ID"
+docs/v0.5.0-verification-gate-depth.md:74:autoforge --dir "$PROJECT" verify --report "$REPORT"
+docs/v0.5.0-verification-gate-depth.md:76:autoforge --dir "$PROJECT" gate --report "$REPORT"
+docs/v0.5.0-verification-gate-depth.md:77:autoforge --dir "$PROJECT" status --run-id "$RUN_ID"
+docs/v0.5.0-verification-gate-depth.md:78:autoforge --dir "$PROJECT" status --report "$REPORT"
+docs/v0.5.0-verification-gate-depth.md:79:grep -F 'gate_result' "$PROJECT/.autoforge/event.log"
+docs/v0.5.0-verification-gate-depth.md:80:grep -F 'gate-v050-smoke.json' "$PROJECT/.autoforge/event.log"
+docs/v0.5.0-verification-gate-depth.md:83:If the final CLI uses `--json --out`, `report gate`, or `status --latest-report` instead of the exact flags above, replace only those lines and record the actual command output in the closeout evidence. The proof requirement is stable: a real report artifact exists, parses as JSON, is referenced by a `gate_result` event or equivalent evidence basis, and can be displayed or located through the operator surface.
+docs/v0.5.0-verification-gate-depth.md:87:- `gate_result` events may include `report_id`, `report_path`, or an evidence reference sufficient to rebuild operator context.
+docs/v0.5.0-verification-gate-depth.md:88:- Report files are rebuildable artifacts; deleting a report file must not make event replay nondeterministic.
+docs/v0.5.0-verification-gate-depth.md:90:- Release reviewers should inspect both the report JSON and the event-log linkage before accepting v0.5.0 evidence.
+docs/v0.5.0-verification-gate-depth.md:94:When v0.5.0 implementation is complete, create or update a closeout evidence file with:
+docs/v0.5.0-verification-gate-depth.md:99:4. JSON validation result for the report artifact;
+docs/v0.5.0-verification-gate-depth.md:100:5. `gate_result` event excerpt showing report linkage;
+docs/v0.5.0-verification-gate-depth.md:101:6. `status` or report-inspection output;
+docs/v0.5.0-verification-gate-depth.md:104:Do not call v0.5.0 release-ready from tests alone. Do not merge without explicit confirmation.
+internal/cli/interview.go:21:		Short: "Run the spec interview engine",
+internal/cli/interview.go:22:		Long: `Start a convergence-budgeted deep interview to build a project spec.
+internal/cli/interview.go:32:			specPath, err := rt.SpecPath()
+internal/cli/interview.go:44:				cmd.Println("  Ready to hand off to Plan Engine: use 'autoforge plan' when ready")
+internal/cli/interview.go:52:					cmd.Printf("Interview complete: goal=%q, modules=%d\n", packet.Goal, len(packet.Modules))
+internal/cli/interview.go:56:			// Persist spec snapshot after interview.
+internal/cli/interview.go:57:			handoff, err := rt.SpecEngine.HandoffPacket()
+internal/cli/interview.go:58:			if err != nil || handoff == nil {
+internal/cli/interview.go:61:			if err := os.MkdirAll(filepath.Dir(specPath), 0755); err != nil {
+internal/cli/interview.go:64:			data, err := json.MarshalIndent(handoff, "", "  ")
+internal/cli/interview.go:66:				return fmt.Errorf("marshal spec: %w", err)
+internal/cli/interview.go:68:			if err := os.WriteFile(specPath, data, 0644); err != nil {
+internal/cli/interview.go:69:				return fmt.Errorf("write spec.json: %w", err)
+internal/cli/interview.go:71:			cmd.Printf("Spec persisted to %s\n", specPath)
+internal/cli/interview.go:106:	cmd.Printf("Interview complete: %d rounds, %d answers processed\n", engine.RoundCount(), len(answers))
+docs/v0.4.0-implementation-plan.md:1:# AutoForge V2 v0.4.0 Implementation Plan — Recoverable Bounded Execution Kernel
+docs/v0.4.0-implementation-plan.md:4:**Mode:** `$oh-my-codex plan`  
+docs/v0.4.0-implementation-plan.md:5:**Status:** Draft implementation plan  
+docs/v0.4.0-implementation-plan.md:6:**Spec:** `.omx/specs/v040-spec.md` and `.omx/specs/v040-spec.json`  
+docs/v0.4.0-implementation-plan.md:13:Proceed with v0.4.0 as a **durability and execution-kernel release**. Do not start UI, SQLite, embedding, distributed worker, or product multi-agent work.
+docs/v0.4.0-implementation-plan.md:35:git checkout -b feature/v0.4.0-recoverable-run-kernel
+docs/v0.4.0-implementation-plan.md:40:- Write production code only inside the planned package scopes.
+docs/v0.4.0-implementation-plan.md:44:- No product multi-agent scheduler: `--max-concurrency` is a bounded internal executor only.
+docs/v0.4.0-implementation-plan.md:51:- recovery can duplicate a completed attempt silently;
+docs/v0.4.0-implementation-plan.md:78:   - `task_attempt_completed`;
+docs/v0.4.0-implementation-plan.md:100:**Acceptance gate:**
+docs/v0.4.0-implementation-plan.md:126:2. After evidence write succeeds, append a terminal event and complete/fail through the core machine.
+docs/v0.4.0-implementation-plan.md:127:3. On `run --resume`, replay event log and rebuild run/attempt projections.
+docs/v0.4.0-implementation-plan.md:137:9. Update `status --run-id` to show stale attempts and blockers.
+docs/v0.4.0-implementation-plan.md:141:- simulated crash after `task_attempt_started` produces stale attempt on resume;
+docs/v0.4.0-implementation-plan.md:142:- default resume blocks automatic retry;
+docs/v0.4.0-implementation-plan.md:148:**Acceptance gate:**
+docs/v0.4.0-implementation-plan.md:173:1. Add `--max-concurrency <n>` with conservative default `1`.
+docs/v0.4.0-implementation-plan.md:183:- active goroutine/attempt count never exceeds `--max-concurrency`;
+docs/v0.4.0-implementation-plan.md:184:- `--max-tasks` and `--max-concurrency` interact correctly;
+docs/v0.4.0-implementation-plan.md:190:**Acceptance gate:**
+docs/v0.4.0-implementation-plan.md:212:- new `internal/cli/codex_executor.go` if needed
+docs/v0.4.0-implementation-plan.md:218:   - local synthetic evidence executor;
+docs/v0.4.0-implementation-plan.md:228:   - `codex_not_found`;
+docs/v0.4.0-implementation-plan.md:229:   - `codex_unhealthy`;
+docs/v0.4.0-implementation-plan.md:244:**Acceptance gate:**
+docs/v0.4.0-implementation-plan.md:272:3. Add optional bearer token auth for HTTP requests.
+docs/v0.4.0-implementation-plan.md:273:4. Define token source precedence:
+docs/v0.4.0-implementation-plan.md:275:5. Ensure token is never printed in normal logs.
+docs/v0.4.0-implementation-plan.md:277:7. Document TLS as deferred unless implemented.
+docs/v0.4.0-implementation-plan.md:282:- missing token rejected when auth configured;
+docs/v0.4.0-implementation-plan.md:283:- wrong token rejected;
+docs/v0.4.0-implementation-plan.md:284:- correct token accepted;
+docs/v0.4.0-implementation-plan.md:288:**Acceptance gate:**
+docs/v0.4.0-implementation-plan.md:294:If auth hardening breaks stdio MCP or decision replay, revert P4 and keep HTTP local-only warning for v0.4.0 rather than compromising core MCP behavior.
+docs/v0.4.0-implementation-plan.md:300:**Goal:** Prove v0.4.0 behavior end to end and update truthful documentation.
+docs/v0.4.0-implementation-plan.md:309:- new `docs/v0.4.0-closeout-evidence.md`
+docs/v0.4.0-implementation-plan.md:314:1. Complete `status --run-id` output for run/attempt states.
+docs/v0.4.0-implementation-plan.md:342:**Acceptance gate:**
+docs/v0.4.0-implementation-plan.md:347:- docs truthfully separate v0.4 shipped behavior from future deferrals.
+docs/v0.4.0-implementation-plan.md:366:- [ ] v0.4.0 branch is created from clean `master`.
+docs/v0.4.0-implementation-plan.md:367:- [ ] `.omx/specs/v040-spec.md` is accepted or edited.
+docs/v0.4.0-implementation-plan.md:368:- [ ] `--stale-policy=block|retry` vs `--retry-stale` is chosen.
+docs/v0.4.0-implementation-plan.md:369:- [ ] token precedence is chosen.
+docs/v0.4.0-implementation-plan.md:370:- [ ] P0 API names are frozen before P1 merge.
+docs/v0.4.0-implementation-plan.md:371:- [ ] no team/worker lane writes outside its package scope.
+docs/v0.4.0-implementation-plan.md:377:If this plan is approved, the next implementation prompt should be:
+docs/v0.4.0-implementation-plan.md:380:$oh-my-codex:team implement AutoForge V2 v0.4.0 according to .omx/specs/v040-spec.md and .omx/plans/v040-implementation-plan.md. Obey package boundaries. P1 must wait until P0 run path/helper/API is stable. Do not implement UI, SQLite, embedding, or product multi-agent scope.
+internal/cli/verify_cmd.go:14:	var reportPath string
+internal/cli/verify_cmd.go:17:		Short: "Run gate verification checks",
+internal/cli/verify_cmd.go:37:			handoff, dag, err := rt.LoadGateContext()
+internal/cli/verify_cmd.go:41:			report := rt.VerifyGateway.RunChecks(handoff, dag)
+internal/cli/verify_cmd.go:46:			if jsonOutput || reportPath != "" {
+internal/cli/verify_cmd.go:47:				envelope, err := buildCLIGateReportEnvelope(cmd, report, machineState)
+internal/cli/verify_cmd.go:51:				if reportPath != "" {
+internal/cli/verify_cmd.go:52:					if err := writeGateReportEnvelope(reportPath, envelope); err != nil {
+internal/cli/verify_cmd.go:60:					return verifyGateExit(report.Result)
+internal/cli/verify_cmd.go:63:			cmd.Printf("Gate: %s\n", report.Result)
+internal/cli/verify_cmd.go:65:			for _, hb := range report.HardBlocks {
+internal/cli/verify_cmd.go:72:			if len(report.AdvisoryFlags) > 0 {
+internal/cli/verify_cmd.go:74:				for _, af := range report.AdvisoryFlags {
+internal/cli/verify_cmd.go:78:			cmd.Printf("Drift Detected: %t\n", report.DriftDetected)
+internal/cli/verify_cmd.go:79:			return verifyGateExit(report.Result)
+internal/cli/verify_cmd.go:82:	cmd.Flags().BoolVar(&jsonOutput, "json", false, "emit machine-readable gate report JSON")
+internal/cli/verify_cmd.go:83:	cmd.Flags().StringVar(&reportPath, "report", "", "write machine-readable gate report JSON to path")
+internal/cli/verify_cmd.go:90:		return fmt.Errorf("gate verification %s", result)
+internal/cli/verify_cmd.go:94:		return fmt.Errorf("gate verification %s", result)
+README.md:3:AutoForge V2 is a Codex enhancement harness — state-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation.
+README.md:11:- **Spec Engine** — Convergence-budgeted deep interview that produces dual-format specs (JSON schema + human summary).
+README.md:12:- **Plan Engine** — Dependency-first DAG construction from specs, with 8 validity rules and topological ordering.
+README.md:13:- **Verification Gateway** — 10 hard-block checks and 10 advisory flags that gate phase transitions.
+README.md:15:- **MCP Server** — JSON-RPC server exposing 6 tools for Codex integration (task.dispatch, task.complete, status, verify.run, spec.submit, decision.respond).
+README.md:26:# Run the spec interview
+README.md:29:# Generate a task plan
+README.md:30:./autoforge plan
+README.md:45:| `interview` | Run the spec interview engine |
+README.md:46:| `plan` | Generate a task DAG from the spec |
+README.md:50:| `gate` | Evaluate and display gate summary |
+README.md:51:| `verify` | Run gate verification checks |
+README.md:68:│   ├── plan/               # DAG construction and task validation
+README.md:69:│   ├── spec/               # Interview engine and spec generation
+README.md:70:│   └── verify/             # Verification gateway and checks
+README.md:94:| `autoforge.task.complete` | Mark a task as completed with evidence |
+README.md:96:| `autoforge.verify.run` | Run gate verification checks |
+README.md:97:| `autoforge.spec.submit` | Submit a spec for processing |
+README.md:107:- `docs/05-gate-review.md` — Verification gates
+README.md:108:- `docs/06-mvp-scope.md` — MVP boundaries
+README.md:113:**v0.3.0 closeout** (completed for the conservative single-agent MVP scope)
+README.md:115:- [x] Core runtime path contract: `--dir` selects the project root and all state is written under `<project>/.autoforge`.
+README.md:116:- [x] Event log replay and state machine restoration are bound to the parsed project root.
+README.md:117:- [x] `verify` and `gate` load real spec/plan/evidence context and report honest exit codes.
+README.md:118:- [x] MCP decision responses are replay-safe and `initialize` reports the runtime version.
+README.md:119:- [x] Run-loop v0.3 semantics are deterministic at the state-mutation boundary while evidence generation remains parallel.
+README.md:120:- [x] Integration tests and disposable-project smoke coverage exist for the v0.3 closeout path.
+README.md:122:Still intentionally deferred to v0.4+: true crash recovery after process death, worker-pool tuning, per-task MCP subprocesses, external MCP auth/TLS hardening, release packaging/installers, and UI surfaces.
+internal/cli/memory.go:26:		Long:  "Read the project .autoforge/event.log, validate the SHA-256 hash chain, and report integrity status.",
+internal/cli/mcp_test.go:36:func (s *mcpVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+internal/cli/mcp_test.go:43:func (s *mcpConfirmSurface) RenderCard(report *types.GateReport, currentState types.State) *types.DecisionCard {
+internal/spec/interview.go:1:package spec
+internal/spec/interview.go:71:// ExtractionResult represents entities and spec fields extracted from a single answer.
+internal/spec/interview.go:88:// InterviewEngine manages the deep interview process for spec generation.
+internal/spec/interview.go:138:	// Update spec fields based on answer content.
+internal/spec/interview.go:151:// RunInterview returns the current spec as a SpecHandoffPacket.
+internal/spec/interview.go:157:// ReadinessGate runs 8 readiness criteria against the spec and returns a GateReport.
+internal/spec/interview.go:159:func (ie *InterviewEngine) ReadinessGate(spec *core.SpecHandoffPacket) *types.GateReport {
+internal/spec/interview.go:160:	return SpecReadinessGate(spec)
+internal/spec/interview.go:175:// RoundCount returns the number of interview rounds completed.
+internal/spec/interview.go:208:// rather than spec content, when encountered in non-interactive mode.
+internal/spec/interview.go:571:// updateSpec processes answer content to populate spec fields.
+internal/spec/interview.go:587:				// Update purpose if the new one is more specific.
+internal/cli/run_test.go:25:func (s *stubPlanEngine) BuildDAG(spec *core.SpecHandoffPacket) (*types.TaskDAG, error) {
+internal/cli/run_test.go:44:func (e *emptyPlanEngine) BuildDAG(spec *core.SpecHandoffPacket) (*types.TaskDAG, error) {
+internal/cli/run_test.go:45:	return nil, fmt.Errorf("no spec handoff")
+internal/cli/run_test.go:64:	if !strings.Contains(out, "Run pass complete") {
+internal/cli/run_test.go:65:		t.Errorf("output = %q, want 'Run pass complete'", out)
+internal/cli/run_test.go:73:	plan := &stubPlanEngine{
+internal/cli/run_test.go:82:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:105:	if !strings.Contains(out, "Run pass complete") {
+internal/cli/run_test.go:106:		t.Errorf("output = %q, want 'Run pass complete'", out)
+internal/cli/run_test.go:119:	root.SetArgs([]string{"--dir", dir, "run", "--run-id", "run-test"})
+internal/cli/run_test.go:141:	status.SetArgs([]string{"--dir", dir, "status", "--run-id", "run-test"})
+internal/cli/run_test.go:170:	first.SetArgs([]string{"--dir", dir, "run", "--run-id", "resume-real", "--max-tasks", "1"})
+internal/cli/run_test.go:175:	resume := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+internal/cli/run_test.go:176:	resumeBuf := new(bytes.Buffer)
+internal/cli/run_test.go:177:	resume.SetOut(resumeBuf)
+internal/cli/run_test.go:178:	resume.SetErr(resumeBuf)
+internal/cli/run_test.go:179:	resume.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "resume-real", "--max-tasks", "1"})
+internal/cli/run_test.go:180:	if err := resume.Execute(); err != nil {
+internal/cli/run_test.go:181:		t.Fatalf("resume failed: %v\n%s", err, resumeBuf.String())
+internal/cli/run_test.go:183:	out := resumeBuf.String()
+internal/cli/run_test.go:185:		t.Fatalf("resume hit replay/start conflict: %s", out)
+internal/cli/run_test.go:188:		t.Fatalf("resume output = %q, want completed run to have empty frontier", out)
+internal/cli/run_test.go:203:	root.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "run-stale"})
+internal/cli/run_test.go:241:	root.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "run-retry", "--stale-policy", "retry"})
+internal/cli/run_test.go:258:		t.Fatalf("new attempt status = %s, want completed; attempts=%#v", got, run.Attempts)
+internal/cli/run_test.go:330:	// Use a DAG with one task that completes, leaving frontier empty.
+internal/cli/run_test.go:331:	plan := &stubPlanEngine{
+internal/cli/run_test.go:338:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:347:	if !strings.Contains(out, "All tasks complete") {
+internal/cli/run_test.go:348:		t.Errorf("output = %q, want 'All tasks complete'", out)
+internal/cli/run_test.go:354:	// This DAG's tasks will all be dispatched and completed, but loop max-loops=1
+internal/cli/run_test.go:356:	plan := &stubPlanEngine{
+internal/cli/run_test.go:364:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:413:	// Three tasks, max-tasks=1 per iteration, max-loops=3 — should complete
+internal/cli/run_test.go:415:	plan := &stubPlanEngine{
+internal/cli/run_test.go:424:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:444:	plan := &stubPlanEngine{
+internal/cli/run_test.go:452:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:465:	if !strings.Contains(out, "Run pass complete: 2 task(s)") {
+internal/cli/run_test.go:466:		t.Errorf("output = %q, want 'Run pass complete: 2 task(s)'", out)
+internal/cli/run_test.go:472:	plan := &stubPlanEngine{
+internal/cli/run_test.go:481:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:492:	if !strings.Contains(out, "Run pass complete: 2 task(s)") {
+internal/cli/run_test.go:493:		t.Errorf("output = %q, want 'Run pass complete: 2 task(s)'", out)
+internal/cli/run_test.go:499:	plan := &stubPlanEngine{
+internal/cli/run_test.go:510:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:527:	plan := &stubPlanEngine{
+internal/cli/run_test.go:535:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:542:	if !strings.Contains(out, "Run pass complete") {
+internal/cli/run_test.go:543:		t.Errorf("output = %q, want 'Run pass complete'", out)
+internal/cli/run_test.go:558:	plan := &stubPlanEngine{
+internal/cli/run_test.go:566:	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:591:			return "", fmt.Errorf("synthetic evidence failure")
+internal/cli/run_test.go:599:	plan := &stubPlanEngine{
+internal/cli/run_test.go:607:	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:623:func TestRun_BoundedSchedulerRespectsMaxConcurrency(t *testing.T) {
+internal/cli/run_test.go:643:	plan := &stubPlanEngine{
+internal/cli/run_test.go:653:	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:655:	cmd.Flags().Set("max-concurrency", "2")
+internal/cli/run_test.go:665:	if got := buf.String(); !strings.Contains(got, "Run pass complete: 4 task(s)") {
+internal/cli/run_test.go:666:		t.Fatalf("output = %q, want all selected tasks completed", got)
+internal/cli/run_test.go:690:	plan := &stubPlanEngine{
+internal/cli/run_test.go:700:	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:703:	cmd.Flags().Set("max-concurrency", "2")
+internal/cli/run_test.go:710:	if !strings.Contains(out, "Reached max-tasks limit (3)") || !strings.Contains(out, "Run pass complete: 3 task(s)") {
+internal/cli/run_test.go:714:		t.Fatalf("max active attempts = %d, want max-concurrency 2 within capped batch", got)
+internal/cli/run_test.go:722:	cmd.Flags().Set("max-concurrency", "0")
+internal/cli/run_test.go:724:	if err == nil || !strings.Contains(err.Error(), "--max-concurrency must be > 0") {
+internal/cli/run_test.go:725:		t.Fatalf("RunE error = %v, want max-concurrency validation", err)
+internal/cli/run_test.go:734:	codexPath := filepath.Join(binDir, "codex")
+internal/cli/run_test.go:735:	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo codex-test 1.0; exit 0; fi\necho '{\"status\":\"ok\",\"codex\":true}'\n"), 0755); err != nil {
+internal/cli/run_test.go:736:		t.Fatalf("write fake codex: %v", err)
+internal/cli/run_test.go:753:		return fmt.Sprintf(`{"status":"ok","output":"%s codex done"}`, task.ID), nil
+internal/cli/run_test.go:757:	plan := &stubPlanEngine{dag: &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}}}
+internal/cli/run_test.go:758:	rt := &Runtime{ProjectDir: t.TempDir(), Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:760:	cmd.Flags().Set("codex", "true")
+internal/cli/run_test.go:767:		t.Fatal("evidence generator was not invoked in codex mode")
+internal/cli/run_test.go:769:	if out := buf.String(); !strings.Contains(out, "Codex CLI: codex-test 1.0") {
+internal/cli/run_test.go:770:		t.Fatalf("output = %q, want codex health check", out)
+internal/cli/run_test.go:779:	codexPath := filepath.Join(binDir, "codex")
+internal/cli/run_test.go:780:	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo codex-test 1.0; exit 0; fi\necho '{\"status\":\"ok\",\"codex\":true}'\n"), 0755); err != nil {
+internal/cli/run_test.go:781:		t.Fatalf("write fake codex: %v", err)
+internal/cli/run_test.go:802:		return fmt.Sprintf(`{"status":"ok","output":"%s codex done"}`, task.ID), nil
+internal/cli/run_test.go:820:	runCmd.SetArgs([]string{"--dir", projectDir, "run", "--codex", "--run-id", "codex-root"})
+internal/cli/run_test.go:825:		t.Fatalf("projectRoot passed to codex evidence = %q, want %q", sawRoot, projectDir)
+internal/cli/run_test.go:845:		t.Fatalf("task_completed events = %d, want exactly 1", counts[types.EventTaskCompleted])
+internal/cli/run_test.go:859:	if err == nil || !strings.Contains(err.Error(), "no valid plan found") {
+internal/cli/run_test.go:860:		t.Fatalf("RunE error = %v, want no valid plan found", err)
+internal/cli/run_test.go:873:	if err := os.WriteFile(filepath.Join(af, "plan.json"), []byte("{not-json"), 0644); err != nil {
+internal/cli/run_test.go:881:	if err == nil || !strings.Contains(err.Error(), "parse plan") {
+internal/cli/run_test.go:882:		t.Fatalf("RunE error = %v, want parse plan", err)
+internal/cli/run_test.go:892:	plan := &stubPlanEngine{
+internal/cli/run_test.go:900:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:902:	cmd.Flags().Set("codex", "true")
+internal/cli/run_test.go:907:		t.Error("expected error when codex is not installed")
+internal/cli/run_test.go:913:	codexPath := filepath.Join(binDir, "codex")
+internal/cli/run_test.go:914:	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\necho codex-cli-test 9.9.9\n"), 0755); err != nil {
+internal/cli/run_test.go:915:		t.Fatalf("write fake codex: %v", err)
+internal/cli/run_test.go:923:	if version != "codex-cli-test 9.9.9" {
+internal/cli/run_test.go:924:		t.Fatalf("version = %q, want fake codex version", version)
+internal/cli/run_test.go:933:		t.Fatal("expected missing codex error")
+internal/cli/run_test.go:935:	if !strings.Contains(err.Error(), "codex CLI not found") {
+internal/cli/run_test.go:936:		t.Fatalf("error = %v, want codex CLI not found", err)
+internal/cli/run_test.go:960:	cmd.Flags().Set("resume", "true")
+internal/cli/run_test.go:974:		t.Fatalf("output = %q, should not imply true iteration resume", out)
+internal/cli/run_test.go:997:	root.SetArgs([]string{"--dir", dir, "run", "--loop", "--resume", "--max-loops", "1"})
+internal/cli/run_test.go:999:		t.Fatalf("recovered loop resume failed: %v\n%s", err, buf.String())
+internal/cli/run_test.go:1002:	if !strings.Contains(out, "Machine recovered — loop complete") {
+internal/cli/run_test.go:1043:	plan := &stubPlanEngine{
+internal/cli/run_test.go:1050:	rt := &Runtime{Machine: m, PlanEngine: plan}
+internal/cli/run_test.go:1062:	if !strings.Contains(out, "All tasks complete") {
+internal/cli/run_test.go:1063:		t.Errorf("output = %q, want 'All tasks complete — loop finished'", out)
+internal/spec/readiness.go:1:package spec
+internal/spec/readiness.go:10:// SpecReadinessGate runs 8 checks against the handoff packet and returns a GateReport.
+internal/spec/readiness.go:11:func SpecReadinessGate(handoff *core.SpecHandoffPacket) *types.GateReport {
+internal/spec/readiness.go:12:	report := &types.GateReport{
+internal/spec/readiness.go:20:	if handoff.Goal == "" {
+internal/spec/readiness.go:22:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:29:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:39:	for _, m := range handoff.Modules {
+internal/spec/readiness.go:45:	if !modulesValid || len(handoff.Modules) == 0 {
+internal/spec/readiness.go:47:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:54:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:64:	for _, m := range handoff.Modules {
+internal/spec/readiness.go:69:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:72:			Evidence:    "No external interfaces specified across modules",
+internal/spec/readiness.go:76:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:86:	for _, ac := range handoff.AcceptanceCriteria {
+internal/spec/readiness.go:92:	if !acValid || len(handoff.AcceptanceCriteria) == 0 {
+internal/spec/readiness.go:94:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:101:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:110:	if len(handoff.Risks) == 0 && len(handoff.Assumptions) == 0 {
+internal/spec/readiness.go:112:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:119:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:128:	if len(handoff.AcceptanceCriteria) > 0 && len(handoff.Modules) > 0 {
+internal/spec/readiness.go:129:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:135:	} else if len(handoff.AcceptanceCriteria) > 0 && len(handoff.Modules) == 0 {
+internal/spec/readiness.go:137:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:144:		report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:153:	report.HardBlocks = append(report.HardBlocks, types.HardBlock{
+internal/spec/readiness.go:161:	if len(handoff.Unresolved) > 0 {
+internal/spec/readiness.go:162:		report.AdvisoryFlags = append(report.AdvisoryFlags, types.AdvisoryFlag{
+internal/spec/readiness.go:165:			Description: "Unresolved items remain: " + strings.Join(handoff.Unresolved, "; "),
+internal/spec/readiness.go:171:		if len(report.AdvisoryFlags) > 0 {
+internal/spec/readiness.go:172:			report.Result = types.GateADVISORY
+internal/spec/readiness.go:174:			report.Result = types.GateVERIFIED
+internal/spec/readiness.go:177:		report.Result = types.GateFAILED
+internal/spec/readiness.go:180:	return report
+internal/cli/verify_test.go:17:	report      *types.GateReport
+internal/cli/verify_test.go:22:func (g *verifyTestGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+internal/cli/verify_test.go:23:	g.seenHandoff = handoff
+internal/cli/verify_test.go:25:	return g.report
+internal/cli/verify_test.go:29:	report := &types.GateReport{
+internal/cli/verify_test.go:39:	rt := &Runtime{VerifyGateway: &verifyTestGateway{report: report}}
+internal/cli/verify_test.go:64:	report := &types.GateReport{
+internal/cli/verify_test.go:70:	rt := &Runtime{VerifyGateway: &verifyTestGateway{report: report}}
+internal/cli/verify_test.go:91:	spec := core.SpecHandoffPacket{Goal: "ship", AcceptanceCriteria: []string{"criterion"}}
+internal/cli/verify_test.go:92:	plan := types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "criterion", Status: types.TaskPending, SpecRef: "spec:criterion"}}}
+internal/cli/verify_test.go:93:	writeJSON(t, filepath.Join(af, "spec.json"), spec)
+internal/cli/verify_test.go:94:	writeJSON(t, filepath.Join(af, "plan.json"), plan)
+internal/cli/verify_test.go:96:	gw := &verifyTestGateway{report: &types.GateReport{Result: types.GateVERIFIED}}
+internal/cli/verify_test.go:104:		t.Fatalf("RunChecks handoff = %#v, want loaded spec", gw.seenHandoff)
+internal/cli/verify_test.go:107:		t.Fatalf("RunChecks dag = %#v, want loaded plan", gw.seenDAG)
+internal/cli/verify_test.go:113:		gw := &verifyTestGateway{report: &types.GateReport{Result: result}}
+internal/cli/verify_test.go:123:	report := &types.GateReport{
+internal/cli/verify_test.go:129:	cmd := NewVerifyCmd(&Runtime{VerifyGateway: &verifyTestGateway{report: report}})
+internal/cli/verify_test.go:139:		t.Fatalf("verify --json did not emit valid report JSON: %v\n%s", err, buf.String())
+internal/cli/verify_test.go:145:		t.Fatal("report_id is empty")
+internal/cli/verify_test.go:148:		t.Fatalf("gate_result = %q, want VERIFIED", envelope.GateResult)
+internal/cli/verify_test.go:159:	report := &types.GateReport{
+internal/cli/verify_test.go:166:	reportPath := filepath.Join(t.TempDir(), "reports", "gate.json")
+internal/cli/verify_test.go:167:	cmd := NewVerifyCmd(&Runtime{VerifyGateway: &verifyTestGateway{report: report}})
+internal/cli/verify_test.go:169:	cmd.SetArgs([]string{"--report", reportPath})
+internal/cli/verify_test.go:174:	data, err := os.ReadFile(reportPath)
+internal/cli/verify_test.go:176:		t.Fatalf("read report: %v", err)
+internal/cli/verify_test.go:180:		t.Fatalf("report file is not valid JSON: %v\n%s", err, string(data))
+internal/cli/verify_test.go:183:		t.Fatalf("gate_result = %q, want ADVISORY", envelope.GateResult)
+internal/cli/gate_test.go:14:type gateTestLog struct {
+internal/cli/gate_test.go:18:func (l *gateTestLog) Append(entry types.EventLogEntry) error {
+internal/cli/gate_test.go:22:func (l *gateTestLog) Replay(fromEventID string) ([]types.EventLogEntry, error) {
+internal/cli/gate_test.go:25:func (l *gateTestLog) Validate() error { return nil }
+internal/cli/gate_test.go:33:	writeJSON(t, filepath.Join(af, "spec.json"), core.SpecHandoffPacket{
+internal/cli/gate_test.go:37:	writeJSON(t, filepath.Join(af, "plan.json"), types.TaskDAG{
+internal/cli/gate_test.go:38:		Tasks: []types.Task{{ID: "T1", Intent: "criterion", Status: types.TaskPending, SpecRef: "spec:criterion"}},
+internal/cli/gate_test.go:41:	log := &gateTestLog{}
+internal/cli/gate_test.go:65:			t.Fatalf("gate payload unmarshal: %v", err)
+internal/cli/gate_test.go:68:			t.Fatal("gate event result is empty")
+internal/cli/gate_test.go:74:			t.Fatal("gate event should carry evidence references")
+internal/cli/gate_test.go:88:	writeJSON(t, filepath.Join(af, "spec.json"), core.SpecHandoffPacket{
+internal/cli/gate_test.go:92:	writeJSON(t, filepath.Join(af, "plan.json"), types.TaskDAG{
+internal/cli/gate_test.go:93:		Tasks: []types.Task{{ID: "T1", Intent: "criterion", Status: types.TaskPending, SpecRef: "spec:criterion"}},
+internal/cli/gate_test.go:96:	reportPath := filepath.Join(dir, ".autoforge", "reports", "gate.json")
+internal/cli/gate_test.go:97:	log := &gateTestLog{}
+internal/cli/gate_test.go:105:	cmd.SetArgs([]string{"--report", reportPath})
+internal/cli/gate_test.go:110:	data, err := os.ReadFile(reportPath)
+internal/cli/gate_test.go:112:		t.Fatalf("read report: %v", err)
+internal/cli/gate_test.go:116:		t.Fatalf("report file is not valid JSON: %v\n%s", err, string(data))
+internal/cli/gate_test.go:122:		t.Fatal("report_id is empty")
+internal/cli/gate_test.go:127:	if envelope.Invocation.Command != "gate" {
+internal/cli/gate_test.go:128:		t.Fatalf("invocation.command = %q, want gate", envelope.Invocation.Command)
+internal/cli/gate_test.go:140:			ReportID   string `json:"report_id"`
+internal/cli/gate_test.go:141:			ReportPath string `json:"report_path"`
+internal/cli/gate_test.go:144:			t.Fatalf("gate payload unmarshal: %v", err)
+internal/cli/gate_test.go:146:		if payload.ReportID == envelope.ReportID && payload.ReportPath == reportPath {
+internal/cli/gate_test.go:151:		t.Fatalf("gate_result event missing report linkage for report_id=%q report_path=%q", envelope.ReportID, reportPath)
+internal/cli/gate_test.go:156:	log := &gateTestLog{}
+internal/cli/gate_test.go:157:	report := &types.GateReport{
+internal/cli/gate_test.go:165:	if err := appendGateResultEventWithLinkage(log, report, "evidence", gateResultEventLinkage{
+internal/cli/gate_test.go:166:		ReportID:   "report-123",
+internal/cli/gate_test.go:167:		ReportPath: ".autoforge/reports/report-123.json",
+internal/cli/gate_test.go:176:		ReportID   string   `json:"report_id"`
+internal/cli/gate_test.go:177:		ReportPath string   `json:"report_path"`
+internal/cli/gate_test.go:186:	if payload.ReportID != "report-123" {
+internal/cli/gate_test.go:187:		t.Fatalf("report_id = %q", payload.ReportID)
+internal/cli/gate_test.go:189:	if payload.ReportPath != ".autoforge/reports/report-123.json" {
+internal/cli/gate_test.go:190:		t.Fatalf("report_path = %q", payload.ReportPath)
+docs/07-risk-register.md:4:**状态:** 基于 17 轮深度访谈 + ralplan 共识 + pre-mortem 分析
+docs/07-risk-register.md:33:- 启动恢复检查 trailing incomplete entry
+docs/07-risk-register.md:37:**残留风险:** 磁盘硬件故障或文件系统 corruption 仍然可能破坏 event log。Post-MVP 可考虑备份 + segment 校验。
+docs/07-risk-register.md:51:- 参考 MCP 官方 spec 实现 JSON-RPC 消息格式
+docs/07-risk-register.md:71:**残留风险:** 如果 Codex 服务不可用, 系统完全阻塞。对于高可用需求, post-MVP 可考虑多模型回退。
+docs/07-risk-register.md:75:**描述:** 即使 5 行 decision card 格式简化了确认, 如果 gate 过于频繁或 card 内容质量差, 人类仍可能开始 rubber-stamping。
+docs/07-risk-register.md:86:- Gate frequency 由 phase 结构控制 (不是每个 task 都 gate)
+docs/07-risk-register.md:103:- Spec Readiness Gate 在 plan 生成前验证
+docs/07-risk-register.md:124:**残留风险:** 真实项目中可能触发未达到的组合条件。Post-MVP 可考虑 formal state machine verification。
+docs/07-risk-register.md:140:**残留风险:** 单进程模型对 MVP 足够。Post-MVP 可分离为 CLI 和 MCP 两个二进制。
+docs/07-risk-register.md:163:从 implementation plan DELIBERATE mode 提取。
+docs/07-risk-register.md:175:**故障:** Phase-gate decision card 展示后, 人类长时间不响应。状态机卡在 HUMAN_REQUIRED。
+docs/07-risk-register.md:198:| Phase completion time | Event log timestamp diff | 超出预期 → 检查阻塞因素 |
+docs/07-risk-register.md:199:| Drift detection frequency | EventDriftDetected 计数 | 每次 phase gate >0 → 检查 spec/plan 质量 |
+internal/spec/schema.go:1:package spec
+internal/spec/schema.go:32:func GenerateJSONSchema(spec *core.SpecHandoffPacket) (*JSONSchema, error) {
+internal/spec/schema.go:33:	if spec == nil {
+internal/spec/schema.go:34:		return nil, fmt.Errorf("spec cannot be nil")
+internal/spec/schema.go:41:		Description: "AutoForge V2 spec handoff packet — compact spec snapshot passed from Spec Engine to Plan Engine",
+internal/spec/schema.go:49:				Description: "Module specifications with purpose and boundary",
+internal/spec/schema.go:64:				Description: "Testable acceptance criteria for the spec",
+internal/spec/schema.go:90:func MarshalSchema(spec *core.SpecHandoffPacket) ([]byte, error) {
+internal/spec/schema.go:91:	schema, err := GenerateJSONSchema(spec)
+internal/spec/schema.go:100:func GenerateSpecSchema(spec *core.SpecHandoffPacket) ([]byte, error) {
+internal/spec/schema.go:101:	return MarshalSchema(spec)
+internal/cli/root_test.go:12:	"github.com/autoforge/autoforge/internal/plan"
+internal/cli/root_test.go:13:	"github.com/autoforge/autoforge/internal/spec"
+internal/cli/root_test.go:56:	planPath := filepath.Join(projectRoot, ".autoforge", "plan.json")
+internal/cli/root_test.go:57:	if err := os.WriteFile(planPath, []byte(`{"tasks":[{"id":"T1","intent":"root-bound task","status":0}],"edges":[]}`), 0644); err != nil {
+internal/cli/root_test.go:58:		t.Fatalf("write test plan: %v", err)
+internal/cli/root_test.go:95:	planEngine := plan.NewDAGBuilder()
+internal/cli/root_test.go:97:	machine.SetPlanEngine(planEngine)
+internal/cli/root_test.go:100:		SpecEngine:     spec.NewInterviewEngine(),
+internal/cli/root_test.go:101:		PlanEngine:     planEngine,
+docs/02-core-workflow.md:4:**状态:** 基于 17 轮深度访谈 + ralplan 共识
+docs/02-core-workflow.md:36:   (Approved) → Next Phase / Slice
+docs/02-core-workflow.md:47:**输入:** 用户的项目描述（自然语言或已有 spec 片段）
+docs/02-core-workflow.md:65:- P0 ambiguity 未解决 → 阻止 handoff 到 Plan Engine
+docs/02-core-workflow.md:74:**状态变化:** RUNNING → (phase_complete 时进入 HUMAN_REQUIRED)
+docs/02-core-workflow.md:84:**失败处理:** Spec 变更与已有 task 冲突 → 触发 replan
+docs/02-core-workflow.md:86:**核心规则:** Hidden ambiguity blocks handoff; explicit uncertainty becomes planned work.
+docs/02-core-workflow.md:105:8. 可追溯至 spec acceptance criterion
+docs/02-core-workflow.md:119:1. 每个 spec requirement 追溯到 ≥1 task
+docs/02-core-workflow.md:134:**状态变化:** RUNNING → task_complete → RUNNING (自循环) 或 RUNNING → task_failed → FAILED_CLASSIFIED
+docs/02-core-workflow.md:152:| 4 | Plan Structural | wrong DAG dep, interface mismatch | replan + human approve |
+docs/02-core-workflow.md:180:**输入:** Evidence 包 + Task completion status + Phase definition
+docs/02-core-workflow.md:182:**状态变化:** HUMAN_REQUIRED（如果 gate card 需要人审阅）
+docs/02-core-workflow.md:183:**失败处理:** Hard block failure → 不通过，进入 Fix/Replan/Spec Revision
+docs/02-core-workflow.md:186:**10 Hard Blocks:** 见 `docs/05-gate-review.md`
+docs/02-core-workflow.md:187:**10 Advisory Flags:** 见 `docs/05-gate-review.md`
+docs/02-core-workflow.md:224:**为什么需要:** 当 spec 变更、task 失败或漂移检测发现不一致时，修正 plan 以反映新现实。
+docs/02-core-workflow.md:226:**输入:** Spec delta + Failed task evidence + Drift detection report
+docs/02-core-workflow.md:229:**失败处理:** 无法修正 → 保持当前 plan，标记不一致，请求人类决策
+docs/02-core-workflow.md:232:- Spec 变更导致 plan 不再匹配
+docs/02-core-workflow.md:233:- Multiple task failures 暗示 plan 结构错误
+docs/02-core-workflow.md:234:- Drift Detection 发现 spec/plan/task 不一致
+docs/02-core-workflow.md:239:**为什么需要:** 当前 phase 通过 gate 后，生成下一 phase/slice 的 task 队列。
+docs/02-core-workflow.md:243:**状态变化:** RUNNING → phase_complete → HUMAN_REQUIRED → (approved) → RUNNING
+docs/02-core-workflow.md:244:**失败处理:** Plan 中无剩余 task 且 spec 通过所有 criteria → all_done → RECOVERED
+internal/spec/handoff.go:1:package spec
+internal/spec/handoff.go:10:// AssembleHandoff constructs a SpecHandoffPacket from individual spec components.
+internal/spec/handoff.go:11:// All string slices may be nil or empty; the handoff packet ensures each field
+internal/spec/handoff.go:46:// ValidateHandoff checks a SpecHandoffPacket for completeness and returns
+internal/spec/handoff.go:50:		return fmt.Errorf("handoff packet is nil")
+internal/spec/handoff.go:71:			return fmt.Errorf("module %q: at least one input must be specified", mod.Name)
+internal/spec/handoff.go:74:			return fmt.Errorf("module %q: at least one output must be specified", mod.Name)
+internal/spec/doc.go:1:// Package spec implements the Spec Engine: deep interview, readiness gate,
+internal/spec/doc.go:3:package spec
+docs/04-state-and-memory.md:4:**状态:** 基于 17 轮深度访谈 + ralplan 共识
+docs/04-state-and-memory.md:15:IDLE ──[start]──▶ RUNNING ──[task_complete]──▶ RUNNING (autonomous loop)
+docs/04-state-and-memory.md:47:                    RUNNING ──[phase_complete]──▶ HUMAN_REQUIRED   │
+docs/04-state-and-memory.md:61:| RUNNING | 正常执行中 | start, task_complete, human approve, recovery success | task_failed, phase_complete, all_done |
+docs/04-state-and-memory.md:64:| FIX_TASK_CREATED | 修复任务生成 (Class 2) | FAILED_CLASSIFIED → Class 2 | fix task complete → RUNNING |
+docs/04-state-and-memory.md:65:| REPLAN_REQUIRED | 需要重规划 (Class 4-5) | FAILED_CLASSIFIED → Class 4-5 | human approval → replan → RUNNING |
+docs/04-state-and-memory.md:66:| SPEC_REVISION_REQUIRED | 需要修改 Spec (Class 6) | FAILED_CLASSIFIED → Class 6 | human approval → spec revise → RUNNING |
+docs/04-state-and-memory.md:67:| HUMAN_REQUIRED | 等待人类决策 | phase_complete, Class 7-8, gate yellow/red, spec/plan handoff | human_decision |
+docs/04-state-and-memory.md:89:  "event_type": "state_transition | task_dispatched | task_completed | task_failed | human_decision | gate_result | spec_changed | plan_changed | failure_classified | recovery_action | decision_card_created | decision_card_expired | memory_check | drift_detected | all_done",
+docs/04-state-and-memory.md:91:  "payload": { /* type-specific data */ },
+docs/04-state-and-memory.md:118:   - 不完整 → truncate to last complete newline boundary
+docs/04-state-and-memory.md:130:| task_completed | Codex 返回成功 |
+docs/04-state-and-memory.md:133:| gate_result | Gate check 完成 |
+docs/04-state-and-memory.md:134:| spec_changed | Spec 发生变更 |
+docs/04-state-and-memory.md:135:| plan_changed | Plan 发生变更 |
+docs/04-state-and-memory.md:142:| all_done | 所有 task 完成，所有 spec criterion 通过 |
+docs/04-state-and-memory.md:150:| **1. Permanent Audit Ledger** | 状态转换, 人类决策, gate 结果, spec/plan 版本, 失败分类, 证据哈希, git ref | 永久 | Event Log (JSONL) |
+docs/04-state-and-memory.md:154:| **5. Never Store** | Secrets, tokens, credentials, 不必要的私有数据 | 永久不存储 | N/A |
+docs/04-state-and-memory.md:156:**MVP 约束:** Event log 是 append-only 的，不做任何删除。Tier 4 的修剪和 Tier 3 的压缩是 post-MVP 优化。
+docs/04-state-and-memory.md:169:6. **Decision Context Drift Check** — 验证在相同事实下, 重启后的 gate 结果和 decision surface 不变
+docs/03-module-map.md:4:**状态:** 基于 ralplan 共识实现计划
+docs/03-module-map.md:18:├── internal/spec/              (Spec Engine)
+docs/03-module-map.md:23:├── internal/plan/              (Plan & Task Engine)
+docs/03-module-map.md:29:│   ├── gateway.go              (Gate 执行引擎)
+docs/03-module-map.md:56:    ├── spec.go                  (SpecSchema, HandoffPacket)
+docs/03-module-map.md:57:    ├── gate.go                  (GateResult, HardBlock, AdvisoryFlag)
+docs/03-module-map.md:88:### 2. Spec Engine (`internal/spec/`)
+docs/03-module-map.md:101:### 3. Plan & Task Engine (`internal/plan/`)
+docs/03-module-map.md:109:- 在 spec 变更或 task 失败后重建 DAG
+docs/03-module-map.md:121:- 检测 spec/plan/task/memory 漂移
+docs/03-module-map.md:174:- 定义 6 tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`, `log.query`, `decision.respond`
+docs/03-module-map.md:182:**为什么需要:** 项目级配置（retry 参数, gate 阈值, 超时时间, memory 策略）。
+internal/cli/run.go:36:tasks from the active frontier until N tasks complete or a phase boundary is reached.
+internal/cli/run.go:38:Without --codex, task execution is simulated with synthetic success evidence.
+internal/cli/run.go:40:With --codex, tasks are dispatched via an MCP subprocess client that calls
+internal/cli/run.go:42:Requires the 'codex' CLI to be installed.
+internal/cli/run.go:44:With --loop, after each execution pass the machine re-plans and continues
+internal/cli/run.go:45:until the gate is VERIFIED and no tasks remain, or --max-loops is reached.
+internal/cli/run.go:47:With --resume, AutoForge replays the event log and run/attempt projections
+internal/cli/run.go:57:			planPath, err := rt.PlanPath()
+internal/cli/run.go:78:				return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, maxLoops, autoResume, runID, stalePolicy)
+internal/cli/run.go:83:			return runOnce(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, autoResume, runID, stalePolicy)
+internal/cli/run.go:88:	cmd.Flags().IntVar(&maxConcurrency, "max-concurrency", 1, "Maximum concurrent task attempts (must be > 0)")
+internal/cli/run.go:89:	cmd.Flags().BoolVar(&useCodex, "codex", false, "Use real Codex CLI execution via MCP subprocess client")
+internal/cli/run.go:92:	cmd.Flags().BoolVar(&autoResume, "resume", false, "Resume a previous run by replaying run/attempt events")
+internal/cli/run.go:93:	cmd.Flags().StringVar(&runID, "run-id", "", "Run id to create, resume, or inspect")
+internal/cli/run.go:123:// Uses two-phase dispatch: Phase 1 runs evidence generation in parallel goroutines,
+internal/cli/run.go:124:// Phase 2 processes completion results serially in the main goroutine.
+internal/cli/run.go:125:func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks, maxConcurrency int, useCodex, resume bool, runID, stalePolicy string) error {
+internal/cli/run.go:127:		return fmt.Errorf("--max-concurrency must be > 0")
+internal/cli/run.go:137:	dag, err := loadOrBuildDAG(rt, planPath)
+internal/cli/run.go:142:	runCtx, err := prepareRunContext(cmd, rt, runID, resume, stalePolicy)
+internal/cli/run.go:156:	completedIDs := completedTaskIDs(dag)
+internal/cli/run.go:157:	frontier := dag.ActiveFrontier(completedIDs)
+internal/cli/run.go:168:	// Phase 1: bounded evidence generation.
+internal/cli/run.go:220:	// Phase 2: serial completion. The loop iterates over the pre-snapshot frontier,
+internal/cli/run.go:223:	completed := 0
+internal/cli/run.go:254:		completed++
+internal/cli/run.go:257:	if runCtx != nil && len(dag.ActiveFrontier(completedTaskIDs(dag))) == 0 {
+internal/cli/run.go:258:		if err := completeRun(rt, runCtx, &runMu); err != nil {
+internal/cli/run.go:259:			return fmt.Errorf("complete run projection: %w", err)
+internal/cli/run.go:263:	cmd.Printf("Run pass complete: %d task(s) executed, machine state: %s\n", completed, rt.Machine.CurrentState())
+internal/cli/run.go:271:// generateEvidence produces evidence for a task. For simulated mode, evidence is a
+internal/cli/run.go:272:// JSON string. For codex mode, it calls Codex CLI via the shared MCP client.
+internal/cli/run.go:283:	return fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID), nil
+internal/cli/run.go:287:func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks, maxConcurrency int, useCodex bool, maxLoops int, autoResume bool, runID, stalePolicy string) error {
+internal/cli/run.go:297:			// Refuse resume if saved state is terminal.
+internal/cli/run.go:300:				return fmt.Errorf("cannot resume: machine was in terminal state %s", state.MachineState)
+internal/cli/run.go:316:			cmd.Println("Machine recovered — loop complete")
+internal/cli/run.go:322:			// Try to resume from non-terminal non-RUNNING states.
+internal/cli/run.go:324:				return fmt.Errorf("cannot resume from state %s at iteration %d: %w", st, loopNum, err)
+internal/cli/run.go:328:		if err := runOnce(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, autoResume, runID, stalePolicy); err != nil {
+internal/cli/run.go:333:		dag, _ := loadOrBuildDAG(rt, planPath)
+internal/cli/run.go:335:			completedIDs := completedTaskIDs(dag)
+internal/cli/run.go:336:			frontier := dag.ActiveFrontier(completedIDs)
+internal/cli/run.go:338:				cmd.Println("All tasks complete — loop finished")
+internal/cli/run.go:344:		// Save loop state for resume.
+internal/cli/run.go:348:			CompletedTaskIDs: completedTaskIDs(dag),
+internal/cli/run.go:355:		// Re-plan: try to build a fresh DAG from spec.
+internal/cli/run.go:357:			cmd.Println("Re-planning for next iteration...")
+internal/cli/run.go:372:		return "", fmt.Errorf("resolve autoforge binary for --codex: %w", err)
+internal/cli/run.go:400:	codexCmd := exec.CommandContext(ctx, "codex", "exec", "--task", task.Intent)
+internal/cli/run.go:402:		codexCmd.Dir = projectRoot
+internal/cli/run.go:404:	codexOutput, codexErr := codexCmd.Output()
+internal/cli/run.go:405:	if codexErr != nil {
+internal/cli/run.go:406:		return "", fmt.Errorf("codex exec failed: %w (output: %s)", codexErr, string(codexOutput))
+internal/cli/run.go:409:	evidence := strings.TrimSpace(string(codexOutput))
+internal/cli/run.go:411:		evidence = fmt.Sprintf(`{"status":"codex_executed","task_id":"%s"}`, task.ID)
+internal/cli/run.go:417:// loadOrBuildDAG loads a DAG from disk or builds one from spec.
+internal/cli/run.go:418:func loadOrBuildDAG(rt *Runtime, planPath string) (*types.TaskDAG, error) {
+internal/cli/run.go:424:	data, readErr := os.ReadFile(planPath)
+internal/cli/run.go:427:			return nil, fmt.Errorf("no valid plan found at %s; run autoforge plan first", planPath)
+internal/cli/run.go:429:		return nil, fmt.Errorf("read plan %s: %w", planPath, readErr)
+internal/cli/run.go:433:		return nil, fmt.Errorf("parse plan %s: %w", planPath, err)
+internal/cli/run.go:436:		return nil, fmt.Errorf("no valid plan found at %s; plan has no tasks", planPath)
+internal/cli/run.go:441:// completedTaskIDs returns the IDs of all completed tasks in the DAG.
+internal/cli/run.go:442:func completedTaskIDs(dag *types.TaskDAG) []string {
+internal/cli/run.go:460:func prepareRunContext(cmd *cobra.Command, rt *Runtime, requestedRunID string, resume bool, stalePolicy string) (*runContext, error) {
+internal/cli/run.go:470:	if resume && runID == "" {
+internal/cli/run.go:593:		mode = "codex"
+internal/cli/run.go:669:func completeRun(rt *Runtime, ctx *runContext, mu *sync.Mutex) error {
+internal/cli/run.go:673:	ctx.run.Status = "completed"
+internal/cli/run.go:724:	completed := map[string]bool{}
+internal/cli/run.go:729:			completed[attempt.TaskID] = true
+internal/cli/run.go:732:			if !completed[attempt.TaskID] {
+internal/cli/run.go:738:		if completed[dag.Tasks[i].ID] {
+internal/cli/run.go:788:// checkCodexAvailable verifies that the 'codex' CLI is installed and returns
+internal/cli/run.go:789:// its version string. Returns an error if codex is not found or fails --version.
+internal/cli/run.go:791:	codexPath, err := exec.LookPath("codex")
+internal/cli/run.go:793:		return "", fmt.Errorf("codex CLI not found in PATH: install with 'npm install -g @openai/codex'")
+internal/cli/run.go:795:	out, err := exec.Command(codexPath, "--version").Output()
+internal/cli/run.go:797:		return "", fmt.Errorf("codex --version failed: %w", err)
+internal/cli/run.go:806:	CompletedTaskIDs []string `json:"completed_task_ids"`
+internal/spec/interview_test.go:1:package spec
+internal/spec/interview_test.go:129:- should reject invalid tokens
+internal/spec/interview_test.go:287:// duplicate entries in spec fields or entities.
+internal/spec/interview_test.go:299:- should mark tasks complete
+internal/spec/interview_test.go:347:// on a complete spec with all required fields.
+internal/spec/interview_test.go:351:	// Build a complete spec through the interview.
+internal/spec/interview_test.go:356:- token-service: Manage JWT token lifecycle
+internal/spec/interview_test.go:364:- should reject expired tokens
+internal/spec/interview_test.go:375:	// more structured follow-up or manual specification).
+internal/spec/interview_test.go:383:	report := ie.ReadinessGate(packet)
+internal/spec/interview_test.go:386:	if report.Result == types.GateFAILED {
+internal/spec/interview_test.go:387:		t.Fatalf("expected non-FAILED result, got %s", report.Result)
+internal/spec/interview_test.go:388:		for _, hb := range report.HardBlocks {
+internal/spec/interview_test.go:396:	for _, hb := range report.HardBlocks {
+internal/spec/interview_test.go:403:// TestRunInterview verifies that RunInterview returns the assembled spec.
+internal/cli/root.go:17:that enhances Codex with structured spec generation, dependency-first
+internal/cli/root.go:18:task decomposition, phase-gate verification, event-sourced memory,
+internal/spec/landscape.go:1:package spec
+internal/spec/landscape.go:7:// Landscape represents the projected project landscape derived from a spec handoff.
+internal/spec/landscape.go:24:func BuildLandscape(handoff *core.SpecHandoffPacket) *Landscape {
+internal/spec/landscape.go:26:		Goal:       handoff.Goal,
+internal/spec/landscape.go:27:		Modules:    handoff.Modules,
+internal/spec/landscape.go:29:		Risks:      handoff.Risks,
+internal/spec/landscape.go:35:	for _, mod := range handoff.Modules {
+internal/spec/landscape.go:45:	for _, ac := range handoff.AcceptanceCriteria {
+docs/05-gate-review.md:4:**状态:** 基于 17 轮深度访谈 + ralplan 共识
+docs/05-gate-review.md:25:| **FAILED** | 硬证据未通过 | 任何 hard block 的 evidence 不满足 | 阻断, 进入 Fix/Replan |
+docs/05-gate-review.md:40:| 3 | **DAG Invalid** | 拓扑排序结果, 循环检测 | FAILED, 需要 replan |
+docs/05-gate-review.md:53:Advisory Flags 不阻断 gate，但作为 yellow flag 在 decision card 上展示。
+docs/05-gate-review.md:66:| 10 | **Product Direction Concern** | 变更偏离 spec 声明的 non-goal |
+docs/05-gate-review.md:72:**目的:** 持续监控 spec/plan/task/memory 一致性，在漂移积累到不可修复前检测。
+docs/05-gate-review.md:74:**检查频率:** 每个 phase gate 执行一次。
+docs/05-gate-review.md:80:| **Spec ↔ Plan** | Plan 中的 task 是否仍然覆盖所有 spec criteria | Spec 变更或 task 增删 |
+docs/05-gate-review.md:97:Phase Gate 触发
+docs/05-gate-review.md:107:│    Blocks        │  Any FAILED → gate FAILED
+docs/05-gate-review.md:124:│ 5. Aggregate     │  GateResult = VERIFIED | FAILED | ADVISORY | NOT VERIFIED | REQUIRES HUMAN
+internal/spec/landscape_test.go:1:package spec
+internal/spec/landscape_test.go:10:	handoff := &core.SpecHandoffPacket{
+internal/spec/landscape_test.go:36:	ls := BuildLandscape(handoff)
+internal/spec/landscape_test.go:117:	handoff := &core.SpecHandoffPacket{
+internal/spec/landscape_test.go:122:	delta := DiffSpecs(handoff, handoff)
+internal/spec/landscape_test.go:125:		t.Fatal("expected empty delta for identical specs")
+internal/cli/runtime.go:77:	return filepath.Join(dir, "spec.json"), nil
+internal/cli/runtime.go:85:	return filepath.Join(dir, "plan.json"), nil
+internal/cli/runtime.go:152:// LoadGateContext loads the persisted spec and plan from <project-root>/.autoforge.
+internal/cli/runtime.go:153:// Missing files are not errors; callers still receive nil context so the gateway
+internal/cli/runtime.go:154:// can report honest NOT_VERIFIED checks.
+internal/cli/runtime.go:156:	specPath, err := rt.SpecPath()
+internal/cli/runtime.go:160:	planPath, err := rt.PlanPath()
+internal/cli/runtime.go:165:	var handoff *core.SpecHandoffPacket
+internal/cli/runtime.go:166:	if data, err := os.ReadFile(specPath); err == nil {
+internal/cli/runtime.go:169:			return nil, nil, fmt.Errorf("load spec.json: %w", err)
+internal/cli/runtime.go:171:		handoff = &loaded
+internal/cli/runtime.go:173:		return nil, nil, fmt.Errorf("read spec.json: %w", err)
+internal/cli/runtime.go:177:	if data, err := os.ReadFile(planPath); err == nil {
+internal/cli/runtime.go:180:			return nil, nil, fmt.Errorf("load plan.json: %w", err)
+internal/cli/runtime.go:184:		return nil, nil, fmt.Errorf("read plan.json: %w", err)
+internal/cli/runtime.go:187:	return handoff, dag, nil
+internal/cli/plan_test.go:12:// testSpecEngine implements core.SpecEngine for plan CLI tests.
+internal/cli/plan_test.go:14:	handoff *core.SpecHandoffPacket
+internal/cli/plan_test.go:17:func (s *testSpecEngine) RunInterview() (*core.SpecHandoffPacket, error) { return s.handoff, nil }
+internal/cli/plan_test.go:21:func (s *testSpecEngine) HandoffPacket() (*core.SpecHandoffPacket, error) { return s.handoff, nil }
+internal/cli/plan_test.go:26:// testPlanEngine implements core.PlanEngine for plan CLI tests.
+internal/cli/plan_test.go:47:		SpecEngine: &testSpecEngine{handoff: nil},
+internal/cli/plan_test.go:56:	if !strings.Contains(out, "No spec handoff available") {
+internal/cli/plan_test.go:57:		t.Errorf("expected 'No spec handoff', got: %s", out)
+internal/cli/plan_test.go:68:	handoff := &core.SpecHandoffPacket{
+internal/cli/plan_test.go:75:		SpecEngine: &testSpecEngine{handoff: handoff},
+internal/cli/plan_test.go:93:	handoff := &core.SpecHandoffPacket{
+internal/cli/plan_test.go:100:		SpecEngine: &testSpecEngine{handoff: handoff},
+internal/cli/status_test.go:125:	reportPath := dir + "/gate-report.json"
+internal/cli/status_test.go:126:	writeJSON(t, reportPath, map[string]any{
+internal/cli/status_test.go:127:		"report_id":   "report-123",
+internal/cli/status_test.go:128:		"gate_result": "VERIFIED",
+internal/cli/status_test.go:139:		"evidence_refs": []map[string]any{{"path": "evidence/report.json"}},
+internal/cli/status_test.go:144:	if err := cmd.Flags().Set("report", reportPath); err != nil {
+internal/cli/status_test.go:154:		"Report ID: report-123",
+internal/cli/status_test.go:159:		"evidence/report.json",
+internal/cli/status_test.go:169:	reportsDir := dir + "/.autoforge/reports"
+internal/cli/status_test.go:170:	if err := os.MkdirAll(reportsDir, 0755); err != nil {
+internal/cli/status_test.go:173:	writeJSON(t, reportsDir+"/old.json", map[string]any{"report_id": "old", "result": "FAILED"})
+internal/cli/status_test.go:174:	latestPath := reportsDir + "/latest.json"
+internal/cli/status_test.go:175:	writeJSON(t, latestPath, map[string]any{"report_id": "latest", "result": "VERIFIED"})
+internal/cli/status_test.go:183:	if err := cmd.Flags().Set("latest-report", "true"); err != nil {
+internal/cli/status_test.go:193:		t.Fatalf("expected latest report, got:\n%s", out)
+internal/cli/status.go:27:		runID, _ := cmd.Flags().GetString("run-id")
+internal/cli/status.go:28:		reportPath, _ := cmd.Flags().GetString("report")
+internal/cli/status.go:29:		latestReport, _ := cmd.Flags().GetBool("latest-report")
+internal/cli/status.go:37:		case reportPath != "":
+internal/cli/status.go:38:			if err := printGateReport(cmd, reportPath); err != nil {
+internal/cli/status.go:57:		Long:  "Display the state machine's current state, active tasks, pending decisions, and gate report summaries.",
+internal/cli/status.go:64:	cmd.Flags().String("run-id", "", "Show run/attempt status for a run id")
+internal/cli/status.go:65:	cmd.Flags().String("report", "", "Inspect a gate verification report JSON file")
+internal/cli/status.go:66:	cmd.Flags().Bool("latest-report", false, "Inspect the newest gate verification report in .autoforge/reports")
+internal/cli/status.go:104:	for _, status := range []string{"started", "completed", "failed", "timed_out", "interrupted", "blocked"} {
+internal/cli/status.go:128:type inspectedGateReport struct {
+internal/cli/status.go:142:	reportsDir := filepath.Join(root, ".autoforge", "reports")
+internal/cli/status.go:143:	entries, err := os.ReadDir(reportsDir)
+internal/cli/status.go:145:		return "", fmt.Errorf("read reports dir %s: %w", reportsDir, err)
+internal/cli/status.go:158:		path := filepath.Join(reportsDir, entry.Name())
+internal/cli/status.go:165:		return "", fmt.Errorf("no JSON gate reports found in %s", reportsDir)
+internal/cli/status.go:171:	report, err := inspectGateReport(path)
+internal/cli/status.go:175:	cmd.Printf("Report Path: %s\n", report.Path)
+internal/cli/status.go:176:	cmd.Printf("Report ID: %s\n", valueOrUnknown(report.ReportID))
+internal/cli/status.go:177:	cmd.Printf("Result: %s\n", valueOrUnknown(report.Result))
+internal/cli/status.go:178:	cmd.Printf("Hard Blocks: %d\n", report.HardBlocks)
+internal/cli/status.go:179:	cmd.Printf("Advisories: %d\n", report.Advisories)
+internal/cli/status.go:180:	if len(report.EvidencePaths) == 0 {
+internal/cli/status.go:185:	for _, p := range report.EvidencePaths {
+internal/cli/status.go:191:func inspectGateReport(path string) (*inspectedGateReport, error) {
+internal/cli/status.go:194:		return nil, fmt.Errorf("read gate report %s: %w", path, err)
+internal/cli/status.go:198:		return nil, fmt.Errorf("parse gate report %s: %w", path, err)
+internal/cli/status.go:200:	out := &inspectedGateReport{Path: path}
+internal/cli/status.go:201:	out.ReportID = firstString(raw, "report_id", "id")
+internal/cli/status.go:202:	out.Result = normalizeReportResult(firstNonNil(raw, "gate_result", "result"))
+internal/cli/mcp.go:22:	var token string
+internal/cli/mcp.go:38:			// Load DAG and spec from disk so handlers have context.
+internal/cli/mcp.go:51:			if token == "" {
+internal/cli/mcp.go:52:				token = os.Getenv("AUTOFORGE_MCP_TOKEN")
+internal/cli/mcp.go:56:			server.SetAuthToken(token)
+internal/cli/mcp.go:99:	cmd.Flags().StringVar(&token, "token", "", "Bearer token for HTTP MCP; prefer AUTOFORGE_MCP_TOKEN for operator use because CLI flags can be visible in process listings; stdio is unaffected")
+internal/cli/mcp.go:103:// loadHandlerContext loads plan.json and spec.json from disk into the handler
+internal/cli/mcp.go:104:// so that tools like autoforge.task.complete have access to the current DAG.
+internal/cli/mcp.go:106:	planPath := filepath.Join(projectDir, ".autoforge", "plan.json")
+internal/cli/mcp.go:107:	if data, err := os.ReadFile(planPath); err == nil {
+internal/cli/mcp.go:114:	specPath := filepath.Join(projectDir, ".autoforge", "spec.json")
+internal/cli/mcp.go:115:	if data, err := os.ReadFile(specPath); err == nil {
+internal/cli/mcp.go:116:		var handoff core.SpecHandoffPacket
+internal/cli/mcp.go:117:		if err := json.Unmarshal(data, &handoff); err == nil && handoff.Goal != "" {
+internal/cli/mcp.go:118:			h.Handoff = &handoff
+internal/spec/readiness_test.go:1:package spec
+internal/spec/readiness_test.go:11:	handoff := fullHandoff()
+internal/spec/readiness_test.go:12:	report := SpecReadinessGate(handoff)
+internal/spec/readiness_test.go:14:	if report.Result == types.GateFAILED {
+internal/spec/readiness_test.go:16:			report.Result, len(report.HardBlocks))
+internal/spec/readiness_test.go:20:	for _, hb := range report.HardBlocks {
+internal/spec/readiness_test.go:28:	handoff := fullHandoff()
+internal/spec/readiness_test.go:29:	handoff.Goal = ""
+internal/spec/readiness_test.go:31:	report := SpecReadinessGate(handoff)
+internal/spec/readiness_test.go:33:	if report.Result != types.GateFAILED {
+internal/spec/readiness_test.go:34:		t.Fatalf("expected FAILED, got %s", report.Result)
+internal/spec/readiness_test.go:38:	for _, hb := range report.HardBlocks {
+internal/spec/readiness_test.go:50:	handoff := fullHandoff()
+internal/spec/readiness_test.go:51:	handoff.Modules = nil
+internal/spec/readiness_test.go:53:	report := SpecReadinessGate(handoff)
+internal/spec/readiness_test.go:55:	if report.Result != types.GateFAILED {
+internal/spec/readiness_test.go:56:		t.Fatalf("expected FAILED, got %s", report.Result)
+internal/spec/readiness_test.go:60:	for _, hb := range report.HardBlocks {
+internal/spec/readiness_test.go:72:	handoff := fullHandoff()
+internal/spec/readiness_test.go:73:	handoff.Unresolved = []string{"Need to decide on database technology"}
+internal/spec/readiness_test.go:75:	report := SpecReadinessGate(handoff)
+internal/spec/readiness_test.go:77:	if report.Result != types.GateADVISORY {
+internal/spec/readiness_test.go:78:		t.Fatalf("expected ADVISORY when unresolved items exist, got %s", report.Result)
+internal/spec/readiness_test.go:82:	for _, af := range report.AdvisoryFlags {
+internal/spec/readiness_test.go:101:				Outputs:    []string{"JWT token"},
+internal/spec/readiness_test.go:107:			"should reject invalid tokens",
+docs/00-product-philosophy.md:4:**来源:** 17 轮深度访谈 + 竞品调研 + ralplan 共识规划
+docs/00-product-philosophy.md:10:> **"State-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation."**
+docs/00-product-philosophy.md:22:12 个强制人类门禁点：spec 移交、plan 移交、phase 转换、DAG 重构、架构/API/schema/auth/security 变更、高风险/不可逆操作、需要 replan/spec revision 的失败恢复、memory 损坏、yellow/red 门禁项、release/merge/deploy。
+docs/00-product-philosophy.md:24:人类不应在以下场景被要求介入：routine task dispatch、可逆低风险代码变更、test/build/lint、证据收集、event log append、decision card 生成、advisory review、transient retry、deterministic fix tasks、green gate checks。
+docs/00-product-philosophy.md:30:状态机在 RUNNING 状态内通过 `task_complete` 自循环，自动 dispatch active frontier 中的下一个可用 task。自主推进的前提：plan 已经人类批准、task 在批准的 DAG 内、risk class 为低/可逆、gate check 全部 green。
+docs/00-product-philosophy.md:38:- 每次 phase gate 结果
+docs/00-product-philosophy.md:39:- 每个 spec 版本
+docs/00-product-philosophy.md:40:- 每个 plan 版本
+docs/00-product-philosophy.md:69:核心规则：**"Hidden ambiguity blocks handoff; explicit uncertainty becomes planned work."**
+docs/00-product-philosophy.md:95:- Spec/Plan 文档存在 ≠ 阶段完成。阶段完成的唯一证据是 gate check 结果 + human decision
+docs/00-product-philosophy.md:103:- Code 存在但 spec 未 trace → `ADVISORY` 或 `FAILED`
+docs/00-product-philosophy.md:104:- Code 存在但 gate check 缺失 → `FAILED`
+docs/00-product-philosophy.md:109:**Drift Detection 持续监控 spec/plan/task/memory 一致性。**
+docs/00-product-philosophy.md:111:- 每次 phase gate 检查：plan 是否仍然匹配 spec？task 状态是否与 event log 一致？memory 是否与 git 证据一致？
+docs/00-product-philosophy.md:113:- 漂移不自动修复 → 人类确认后才可以调整 plan/spec
+docs/00-product-philosophy.md:120:Gate: Phase 2 → Phase 3 | CONDITIONAL PASS | 8/10 checks passed
+docs/00-product-philosophy.md:137:- Codex 在已批准的 plan 内可以持续 dispatch 多个 task（状态机自循环 RUNNING → RUNNING）
+docs/00-product-philosophy.md:138:- 遇到边界（phase boundary, failure class 4-8, human-gated events）时自动停止，请求人类确认
+docs/00-product-philosophy.md:154:5. **Conservative First, Async Later.** MVP 是单 agent 严格状态机。不做多 agent 并行、SQLite、Web UI、embedding search。
+docs/v0.3.0-closeout-evidence.md:4:**Scope:** v0.3.0 closeout only; v0.4 features remain deferred.
+docs/v0.3.0-closeout-evidence.md:5:**Source plan:** `.omx/plans/v030-closeout-ralplan-approved.md`
+docs/v0.3.0-closeout-evidence.md:6:**Verdict:** PASS — v0.3.0 closeout completed after P0/P1/P2 integration and final P3 proof.
+docs/v0.3.0-closeout-evidence.md:13:| P1 Gate + Replay Credibility | `22bb05c` | worker-2 `7fc421c`; real spec/plan gate context; MCP replay/version tests; `go test ./...` |
+docs/v0.3.0-closeout-evidence.md:19:All commands below completed with exit code 0 on 2026-05-13.
+docs/v0.3.0-closeout-evidence.md:57:- `.autoforge/event.log`, `spec.json`, `plan.json`, and evidence JSON files existed under the temp project;
+docs/v0.3.0-closeout-evidence.md:58:- `verify` loaded real spec/plan/evidence context and returned `Gate: VERIFIED`;
+docs/v0.3.0-closeout-evidence.md:72:- real spec/plan/evidence loading for `verify` and `gate`;
+docs/v0.3.0-closeout-evidence.md:78:Deferred to v0.4+:
+internal/cli/report.go:18:func buildCLIGateReportEnvelope(cmd *cobra.Command, report *types.GateReport, machineState string) (*types.GateReportEnvelope, error) {
+internal/cli/report.go:19:	reportID, err := generateCLIReportID()
+internal/cli/report.go:26:	return verify.BuildGateReportEnvelope(report, verify.ReportMetadata{
+internal/cli/report.go:27:		ReportID:            reportID,
+internal/cli/report.go:30:		SourceEvidencePaths: collectGateEvidencePaths(report),
+internal/cli/report.go:41:		return fmt.Errorf("create report directory: %w", err)
+internal/cli/report.go:45:		return fmt.Errorf("create report file: %w", err)
+internal/cli/report.go:57:func collectGateEvidencePaths(report *types.GateReport) []string {
+internal/cli/report.go:58:	if report == nil {
+internal/cli/report.go:61:	paths := make([]string, 0, len(report.HardBlocks))
+internal/cli/report.go:62:	for _, hb := range report.HardBlocks {
+internal/cli/report.go:95:		return "", fmt.Errorf("generate report id: %w", err)
+internal/cli/report.go:97:	return "gate-" + hex.EncodeToString(b), nil
+docs/01-project-panorama.md:4:**状态:** 基于 17 轮深度访谈 + 竞品调研 + ralplan 共识
+docs/01-project-panorama.md:19:**核心一句话:** "State-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation."
+docs/01-project-panorama.md:25:- MVP 不做多 agent 并行
+docs/01-project-panorama.md:26:- MVP 不做 Web UI / VS Code 扩展
+docs/01-project-panorama.md:33:- **Developer:** 使用 autoforge CLI 管理项目生命周期。参与 deep interview，在 gate 点审阅 decision card，批准/修订/阻断状态转换。
+docs/01-project-panorama.md:40:3. **计划生成 (autoforge plan):** 从 Spec 构建 dependency-first DAG，通过 Plan Readiness Gate 后锁定任务队列。
+docs/01-project-panorama.md:41:4. **执行调度 (autoforge run):** 状态机自主 dispatch task 给 Codex，收集 evidence，在 phase gate 处暂停等待人类确认。
+docs/01-project-panorama.md:42:5. **状态查看 (autoforge status):** 查看当前 phase、active tasks、gate 状态、最近的 decision cards。
+docs/01-project-panorama.md:43:6. **证据审查 (autoforge verify):** 运行 gate checks，展示 evidence，render decision card。
+docs/01-project-panorama.md:93:| Spec Engine | `internal/spec/` | 深度访谈, 双格式输出, Spec Readiness Gate, 全景图管理 |
+docs/01-project-panorama.md:94:| Plan & Task Engine | `internal/plan/` | Dependency-first DAG, 8 条任务规则, Plan Readiness Gate |
+docs/01-project-panorama.md:147:  ├── RUNNING → task_complete → RUNNING (autonomous loop)
+docs/01-project-panorama.md:148:  ├── RUNNING → phase_complete → HUMAN_REQUIRED
+docs/01-project-panorama.md:176:│   ├── spec/           (interview engine, readiness gate)
+docs/01-project-panorama.md:177:│   ├── plan/           (DAG builder, task validator)
+docs/01-project-panorama.md:178:│   ├── verify/         (gate checks, drift detection)
+docs/01-project-panorama.md:185:├── specs/              (项目 spec 文件)
+docs/01-project-panorama.md:186:├── plans/              (实施计划文件)
+docs/01-project-panorama.md:199:| `autoforge plan` | 从 Spec 生成 Task DAG |
+docs/01-project-panorama.md:202:| `autoforge verify` | 运行 gate checks |
+docs/01-project-panorama.md:209:- **MCP (Model Context Protocol):** `autoforge mcp` 启动 server, Codex 作为 MCP client 连接。Tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`
+docs/01-project-panorama.md:210:- **CLI tools:** Codex 通过 MCP 调用 autoforge CLI 子命令, 获取状态、提交 evidence、触发 gate check
+docs/01-project-panorama.md:216:- 每次 spec version change, plan version change, decision record 触发 git commit
+docs/01-project-panorama.md:227:- Specs/Plans: 人类可读的 Markdown 文件在 `specs/` 和 `plans/` 目录
+docs/01-project-panorama.md:231:- **SQLite:** post-MVP 可选, 作为 event log 的 query 加速层
+docs/01-project-panorama.md:232:- **LSP:** post-MVP, 用于代码质量检查
+docs/01-project-panorama.md:233:- **Codex CLI:** 第一阶段执行器 (`codex exec`)
+docs/01-project-panorama.md:239:## 18. MVP 范围
+docs/01-project-panorama.md:245:1. **Post-MVP Phase 1:** SQLite query 层, 多 agent 并行执行
+docs/01-project-panorama.md:246:2. **Post-MVP Phase 2:** LSP 集成, 代码质量自动检查
+docs/01-project-panorama.md:247:3. **Post-MVP Phase 3:** Web UI 或 TUI 仪表板
+docs/01-project-panorama.md:248:4. **Post-MVP Phase 4:** 多 Codex 实例协调, CI/CD 集成
+docs/release-evidence-checklist.md:3:Use this checklist for v0.5.0 and later release/promotion decisions. It intentionally separates implementation proof from release proof and merge approval.
+docs/release-evidence-checklist.md:7:- [ ] `GOCACHE=/tmp/autoforge-v2-v050-gocache GOPROXY=off go test -count=1 ./...`
+docs/release-evidence-checklist.md:8:- [ ] `GOCACHE=/tmp/autoforge-v2-v050-racecache GOPROXY=off go test -race -count=1 ./...`
+docs/release-evidence-checklist.md:9:- [ ] `GOCACHE=/tmp/autoforge-v2-v050-gocache GOPROXY=off go vet ./...`
+docs/release-evidence-checklist.md:10:- [ ] `gofmt -l $(find cmd internal pkg test -name '*.go' | sort)` prints nothing.
+docs/release-evidence-checklist.md:16:- [ ] `verify` and/or `gate` can write a machine-readable report artifact.
+docs/release-evidence-checklist.md:17:- [ ] The report artifact parses as JSON, for example with `python -m json.tool <report>`.
+docs/release-evidence-checklist.md:18:- [ ] The report includes report id, gate result, timestamp, hard blocks, advisory flags, drift flag, source evidence paths, and invocation metadata.
+docs/release-evidence-checklist.md:19:- [ ] Result semantics are tested for `VERIFIED`, `ADVISORY`, `FAILED`, `NOT_VERIFIED`, and `REQUIRES_HUMAN` where applicable.
+docs/release-evidence-checklist.md:23:- [ ] Smoke uses a new temp directory, not the repository checkout.
+docs/release-evidence-checklist.md:24:- [ ] `autoforge init` succeeds in the disposable project.
+docs/release-evidence-checklist.md:25:- [ ] At least one `run --run-id <id>` execution produces run/attempt evidence.
+docs/release-evidence-checklist.md:26:- [ ] `verify` or `gate` writes a report under `.autoforge/reports/` or another documented path.
+docs/release-evidence-checklist.md:27:- [ ] The report artifact is valid JSON.
+docs/release-evidence-checklist.md:28:- [ ] Smoke paths are recorded so a reviewer can inspect artifacts before cleanup.
+docs/release-evidence-checklist.md:36:REPORT="$PROJECT/.autoforge/reports/gate-release-smoke.json"
+docs/release-evidence-checklist.md:41:- [ ] `status --run-id <id>` shows run id, machine status, attempt count, attempt statuses, and evidence path(s).
+docs/release-evidence-checklist.md:42:- [ ] Stale/interrupted/blocked attempts, if present, are visible and not hidden behind a green summary.
+docs/release-evidence-checklist.md:43:- [ ] Operator output is copied into the closeout evidence.
+docs/release-evidence-checklist.md:45:## 5. Verify/gate report proof
+docs/release-evidence-checklist.md:47:- [ ] The chosen CLI shape is recorded exactly, for example `verify --report <path>`, `verify --json --out <path>`, or `report gate --latest`.
+docs/release-evidence-checklist.md:48:- [ ] Operator inspection can display or locate the report without manually hunting raw logs.
+docs/release-evidence-checklist.md:49:- [ ] The displayed summary includes result, report id, hard-block count, advisory count, and evidence path(s).
+docs/release-evidence-checklist.md:53:- [ ] `.autoforge/event.log` contains a `gate_result` event for the smoke.
+docs/release-evidence-checklist.md:54:- [ ] The event includes report linkage (`report_id`, `report_path`, or equivalent evidence basis) when a report was written.
+docs/release-evidence-checklist.md:55:- [ ] Replay/status behavior remains deterministic if report files are treated as artifacts rather than canonical state.
+docs/release-evidence-checklist.md:56:- [ ] Projection/cache output is not used as the sole source of truth.
+docs/release-evidence-checklist.md:60:- [ ] `FAILED`, `NOT_VERIFIED`, and `REQUIRES_HUMAN` are documented as release blockers.
+docs/release-evidence-checklist.md:61:- [ ] `ADVISORY` is documented as hard checks passed with review-required risk.
+docs/release-evidence-checklist.md:62:- [ ] Any human-gated decision is explicitly captured in the evidence file; no automatic promotion is inferred.
+docs/release-evidence-checklist.md:66:- [ ] Independent release/code review was run after implementation and smoke evidence were recorded.
+docs/release-evidence-checklist.md:67:- [ ] The reviewer returned no `REQUEST CHANGES` blocker.
+docs/release-evidence-checklist.md:68:- [ ] Remaining non-blocking notes are recorded with owner/follow-up decision.
+docs/release-evidence-checklist.md:69:- [ ] Merge is performed only after explicit user/maintainer confirmation.
+docs/release-evidence-checklist.md:80:Status/report inspection: <output reference>
+docs/06-mvp-scope.md:1:# 06 — MVP 范围
+docs/06-mvp-scope.md:4:**状态:** v0.3.0 closeout 后的保守 MVP 真相（2026-05-13）
+docs/06-mvp-scope.md:10:截至 v0.3.0，AutoForge V2 已形成可运行的保守单 Agent MVP：CLI、事件日志、状态机、Spec/Plan/Gate、MCP 基础面、项目根目录 `--dir` 契约、以及 v0.3 run-loop 确定性语义均有测试或一次性 smoke 证据。
+docs/06-mvp-scope.md:14:## MVP 定义
+docs/06-mvp-scope.md:16:AutoForge V2 MVP 是一个 Go 单二进制 CLI 工具，提供 Codex 增强的 6 个核心能力：
+docs/06-mvp-scope.md:21:4. Dependency-first plan 生成
+docs/06-mvp-scope.md:27:## Must Have (MVP Ship)
+docs/06-mvp-scope.md:30:- [x] 11 状态明确的状态机 (IDLE through ABORTED)
+docs/06-mvp-scope.md:31:- [x] 所有定义的状态转换 (包括 RUNNING → RUNNING 自主自循环)
+docs/06-mvp-scope.md:32:- [x] 8-class failure taxonomy with per-class recovery
+docs/06-mvp-scope.md:33:- [x] 每次状态转换记录到 event log
+docs/06-mvp-scope.md:34:- [ ] 所有状态转换在 MCP 模式下由 sync.Mutex 保护
+docs/06-mvp-scope.md:37:- [x] JSONL append-only event log
+docs/06-mvp-scope.md:38:- [x] SHA-256 hash chain (sequential IDs, Checksum, PrevHash)
+docs/06-mvp-scope.md:39:- [x] 原子写入协议: O_APPEND + fsync
+docs/06-mvp-scope.md:40:- [x] 启动恢复: hash chain 验证, 尾部截断, 事件重放
+docs/06-mvp-scope.md:41:- [x] State files (projections from event log)
+docs/06-mvp-scope.md:42:- [ ] 1-2 级 memory retention (审计账本 + 热工作记忆)
+docs/06-mvp-scope.md:45:- [x] `autoforge version` — 版本信息
+docs/06-mvp-scope.md:46:- [x] `autoforge init` — 项目初始化
+docs/06-mvp-scope.md:47:- [x] `autoforge interview` — 启动 deep interview
+docs/06-mvp-scope.md:48:- [x] `autoforge plan` — 生成 Task DAG
+docs/06-mvp-scope.md:49:- [x] `autoforge run` — 启动状态机
+docs/06-mvp-scope.md:50:- [x] `autoforge status` — 查看当前状态
+docs/06-mvp-scope.md:51:- [x] `autoforge verify` — 运行 gate checks
+docs/06-mvp-scope.md:52:- [x] `autoforge log` — 查看 event log
+docs/06-mvp-scope.md:53:- [x] `autoforge mcp` — 启动 MCP server
+docs/06-mvp-scope.md:56:- [x] MCP server 启动/停止
+docs/06-mvp-scope.md:57:- [ ] Tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`
+docs/06-mvp-scope.md:58:- [x] JSON-RPC 消息处理
+docs/06-mvp-scope.md:59:- [ ] 并发请求由 sync.Mutex 串行化
+docs/06-mvp-scope.md:62:- [x] 基本的 deep interview flow (convergence-budgeted)
+docs/06-mvp-scope.md:63:- [x] 双格式输出 (JSON schema + human summary)
+docs/06-mvp-scope.md:64:- [ ] Spec Readiness Gate (8 criteria)
+docs/06-mvp-scope.md:65:- [ ] 收敛检测 (2 consecutive rounds no new P0/P1 entities)
+docs/06-mvp-scope.md:68:- [x] Dependency-first DAG 构建
+docs/06-mvp-scope.md:69:- [x] 拓扑排序
+docs/06-mvp-scope.md:70:- [x] Task 验证 (8 rules)
+docs/06-mvp-scope.md:71:- [ ] Plan Readiness Gate (8 criteria)
+docs/06-mvp-scope.md:72:- [ ] DAG 约束执行 (5-12 tasks/phase, critical path ≤8-10, max 4 levels)
+docs/06-mvp-scope.md:75:- [x] 10 hard block 检查
+docs/06-mvp-scope.md:76:- [x] 5 结果状态 (VERIFIED/FAILED/ADVISORY/NOT VERIFIED/REQUIRES HUMAN)
+docs/06-mvp-scope.md:77:- [x] Advisory flags 生成 (不阻断)
+docs/06-mvp-scope.md:78:- [x] Basic drift detection (spec ↔ plan consistency)
+docs/06-mvp-scope.md:81:- [x] 5 行 DecisionCard 结构
+docs/06-mvp-scope.md:82:- [ ] Green 折叠 / Yellow+Red 默认展示
+docs/06-mvp-scope.md:83:- [ ] 可展开 evidence（至少 diff summary + acceptance checklist + test logs）
+docs/06-mvp-scope.md:84:- [ ] 人类决策选项: Approve / Revise / Block
+docs/06-mvp-scope.md:85:- [ ] Decision card lifecycle: CREATED → PRESENTED → PENDING → RESOLVED/EXPIRED
+docs/06-mvp-scope.md:88:- [x] Go module (go.mod)
+docs/06-mvp-scope.md:89:- [x] 完整目录结构
+docs/06-mvp-scope.md:90:- [x] README 指导首次运行
+docs/06-mvp-scope.md:91:- [x] `go test ./...` 可运行
+docs/06-mvp-scope.md:92:- [x] CLI help 文本完整
+docs/06-mvp-scope.md:96:## Should Have (MVP if time permits)
+docs/06-mvp-scope.md:98:- [ ] Git backend (git commit 关联到 event ID)
+docs/06-mvp-scope.md:99:- [ ] Decision card timeout + escalation
+docs/06-mvp-scope.md:100:- [ ] Spec delta 生成
+docs/06-mvp-scope.md:101:- [ ] `autoforge log --verbose` 详细日志查看
+docs/06-mvp-scope.md:102:- [ ] `autoforge verify --all` 全量重新验证
+docs/06-mvp-scope.md:103:- [ ] Event log 从 scratch 重放的集成测试
+docs/06-mvp-scope.md:104:- [ ] `autoforge init --from-existing` 对已有项目的 adapter
+docs/06-mvp-scope.md:108:## Won't Have (Post-MVP)
+docs/06-mvp-scope.md:110:- [ ] SQLite query layer
+docs/06-mvp-scope.md:111:- [ ] 多 agent 并行执行
+docs/06-mvp-scope.md:112:- [ ] 多 Codex 实例协调
+docs/06-mvp-scope.md:113:- [ ] Web UI / TUI dashboard
+docs/06-mvp-scope.md:114:- [ ] VS Code extension
+docs/06-mvp-scope.md:115:- [ ] Embedding-based semantic search over memory
+docs/06-mvp-scope.md:116:- [ ] 多用户 / 实时协作
+docs/06-mvp-scope.md:117:- [ ] CI/CD pipeline 集成
+docs/06-mvp-scope.md:118:- [ ] Cloud / remote Codex dispatch
+docs/06-mvp-scope.md:119:- [ ] Plugin system (MCP 工具可扩展性)
+docs/06-mvp-scope.md:120:- [ ] 自定义 gate check 插件
+docs/06-mvp-scope.md:121:- [ ] 跨项目 memory 共享
+docs/06-mvp-scope.md:122:- [ ] Performance profiling / benchmarking suite
+docs/06-mvp-scope.md:123:- [ ] i18n / 多语言支持
+docs/06-mvp-scope.md:124:- [ ] Air-gapped / offline mode
+docs/06-mvp-scope.md:128:## MVP 成功标准
+docs/06-mvp-scope.md:131:2. 系统从 interview 结果生成 spec
+docs/06-mvp-scope.md:132:3. 用户批准 plan, 系统 dispatch 至少一个 task
+docs/06-mvp-scope.md:133:4. Task 完成后, gateway 收集 evidence 并通过/不通过
+docs/06-mvp-scope.md:139:## MVP 阶段划分
+docs/06-mvp-scope.md:141:| Phase | 内容 | 预计文件数 |
+docs/06-mvp-scope.md:143:| **Phase 0** | 仓库骨架: go.mod, 目录结构, config, README, `autoforge version` | 8-10 |
+docs/06-mvp-scope.md:144:| **Phase 1** | Event Log + State Machine + Shared Types | 8-10 |
+docs/06-mvp-scope.md:145:| **Phase 2** | CLI command tree + MCP server skeleton | 10-12 |
+docs/06-mvp-scope.md:146:| **Phase 3** | Spec Engine (interview + readiness gate) | 8-10 |
+docs/06-mvp-scope.md:147:| **Phase 4** | Plan & Task Engine (DAG + validation + readiness gate) | 8-10 |
+docs/06-mvp-scope.md:148:| **Phase 5** | Verification Gateway + Confirmation Surface | 10-12 |
+docs/06-mvp-scope.md:149:| **Phase 6** | Integration: end-to-end flow, main.go wiring, tests | 8-10 |
+docs/v0.4.0-spec.md:1:# AutoForge V2 v0.4.0 Spec — Recoverable Bounded Execution Kernel
+docs/v0.4.0-spec.md:4:**Mode:** `$oh-my-codex plan` / spec-first planning  
+docs/v0.4.0-spec.md:5:**Status:** Draft spec — ready for implementation planning review  
+docs/v0.4.0-spec.md:13:v0.4.0 should **not** be a UI, SQLite, embedding, or multi-agent milestone. It should be the first durability milestone after v0.3.0: a **recoverable bounded execution kernel**.
+docs/v0.4.0-spec.md:15:v0.3.0 closed path correctness, real gate context, MCP replay credibility, and deterministic run-loop mutation. The explicitly deferred items now define v0.4.0:
+docs/v0.4.0-spec.md:21:5. `status --run-id` and operator proof for recovery.
+docs/v0.4.0-spec.md:29:This spec must preserve the project principles:
+docs/v0.4.0-spec.md:35:5. **Conservative First** — no SQLite, no web UI, no embedding search, and no product multi-agent orchestration in v0.4.0.
+docs/v0.4.0-spec.md:44:- `verify` and `gate` load real spec/plan/evidence context.
+docs/v0.4.0-spec.md:47:- `run --resume` / `.autoforge/loop.json` is honestly documented as bookkeeping, not true crash recovery.
+docs/v0.4.0-spec.md:49:### Deferred into v0.4.0
+docs/v0.4.0-spec.md:59:## 3. v0.4.0 Goal
+docs/v0.4.0-spec.md:65:3. recovery does not silently duplicate completed work or mutate state out of order;
+docs/v0.4.0-spec.md:69:7. `status --run-id` shows actionable run/attempt state and evidence paths.
+docs/v0.4.0-spec.md:75:The following are explicitly out of scope for v0.4.0:
+docs/v0.4.0-spec.md:82:- remote SaaS control plane;
+docs/v0.4.0-spec.md:95:- `--run-id <id>`: operate on a named run when resuming or inspecting. If omitted for a fresh run, AutoForge creates a run id.
+docs/v0.4.0-spec.md:96:- `--resume`: resume from the latest or specified run projection after replaying the append-only log.
+docs/v0.4.0-spec.md:97:- `--max-concurrency <n>`: bound task execution concurrency. Default should remain conservative, likely `1` unless explicitly configured higher.
+docs/v0.4.0-spec.md:103:- existing `--max-tasks`, `--codex`, `--loop`, `--max-loops`, and `--resume` semantics must not regress;
+docs/v0.4.0-spec.md:104:- `--resume` must stop claiming full recovery unless it is backed by attempt replay;
+docs/v0.4.0-spec.md:107:### 5.2 `autoforge status --run-id <id>`
+docs/v0.4.0-spec.md:113:- started/completed/stale/failed attempt counts;
+docs/v0.4.0-spec.md:116:- whether automatic resume is blocked by a human/retry decision.
+docs/v0.4.0-spec.md:122:- If token auth is configured, unauthenticated HTTP requests must be rejected.
+docs/v0.4.0-spec.md:157:- `status`: `started | completed | failed | timed_out | interrupted | blocked`;
+docs/v0.4.0-spec.md:159:- execution mode: `local | codex | mcp`;
+docs/v0.4.0-spec.md:197:3. `task_attempt_completed`;
+docs/v0.4.0-spec.md:204:10. `run_completed`.
+docs/v0.4.0-spec.md:230:On resume:
+docs/v0.4.0-spec.md:237:6. report stale attempts through `status --run-id`;
+docs/v0.4.0-spec.md:238:7. allow retry only through explicit `--retry-stale` or an equivalent human-gated decision;
+docs/v0.4.0-spec.md:243:If an evidence file or terminal event already exists for a task attempt, resume must not append a second completion for the same attempt. A retry must create a new attempt id.
+docs/v0.4.0-spec.md:253:- `--max-concurrency n` must cap concurrently running attempts at `n`;
+docs/v0.4.0-spec.md:266:For `--codex` or MCP-backed task execution:
+docs/v0.4.0-spec.md:278:- `codex_not_found`;
+docs/v0.4.0-spec.md:279:- `codex_unhealthy`;
+docs/v0.4.0-spec.md:290:v0.4.0 should harden the local MCP surface without pretending to be a production remote service.
+docs/v0.4.0-spec.md:296:- optional bearer token auth for HTTP transport;
+docs/v0.4.0-spec.md:297:- token must not be printed in normal logs;
+docs/v0.4.0-spec.md:298:- unauthorized request tests must cover missing and wrong token;
+docs/v0.4.0-spec.md:304:- if TLS is not implemented, docs must explicitly say HTTP MCP is local/trusted only unless protected by an external layer.
+docs/v0.4.0-spec.md:310:v0.4.0 is complete only if all of the following pass:
+docs/v0.4.0-spec.md:317:6. Crash-recovery smoke simulates process death after `task_attempt_started`; resume detects stale attempt and blocks automatic retry by default.
+docs/v0.4.0-spec.md:319:8. Concurrency test proves active attempts never exceed `--max-concurrency`.
+docs/v0.4.0-spec.md:322:11. HTTP MCP auth test rejects unauthenticated requests when token auth is configured.
+docs/v0.4.0-spec.md:323:12. `status --run-id <id>` shows run id, attempt states, stale attempts, evidence paths, and recovery blockers.
+docs/v0.4.0-spec.md:324:13. v0.4 docs state exactly what is included and what remains deferred.
+docs/v0.4.0-spec.md:345:2. Should run projections be rebuilt on every `status --run-id` or only when drift is detected?
+docs/v0.4.0-spec.md:347:4. Should task timeout default be configured globally or only active for `--codex`/MCP mode?
+docs/v0.4.0-spec.md:348:5. Should optional HTTP token be configured by env (`AUTOFORGE_MCP_TOKEN`), config file, CLI flag, or all three with a precedence rule?
+docs/v0.4.0-spec.md:353:- replay event log on every status/run resume in v0.4 for correctness over speed;
+docs/v0.4.0-spec.md:355:- default timeout applies to Codex/MCP execution, not pure local synthetic evidence;
+docs/v0.4.0-spec.md:356:- token precedence: CLI flag > env > config.
+internal/cli/gate.go:15:// NewGateCmd creates the "autoforge gate" cobra command.
+internal/cli/gate.go:17:	var reportPath string
+internal/cli/gate.go:19:		Use:   "gate",
+internal/cli/gate.go:20:		Short: "Evaluate and display a gate summary",
+internal/cli/gate.go:21:		Long:  "Run gate checks and display a 5-line DecisionCard summary for the current state.",
+internal/cli/gate.go:36:			handoff, dag, err := rt.LoadGateContext()
+internal/cli/gate.go:41:			report := g.RunChecks(handoff, dag)
+internal/cli/gate.go:42:			linkage := gateResultEventLinkage{}
+internal/cli/gate.go:43:			if reportPath != "" {
+internal/cli/gate.go:44:				envelope, err := buildCLIGateReportEnvelope(cmd, report, rt.Machine.CurrentState().String())
+internal/cli/gate.go:48:				if err := writeGateReportEnvelope(reportPath, envelope); err != nil {
+internal/cli/gate.go:52:				linkage.ReportPath = reportPath
+internal/cli/gate.go:55:				if err := appendGateResultEventWithLinkage(rt.EventLog, report, evidenceDir, linkage); err != nil {
+internal/cli/gate.go:59:			card := confirm.RenderCard(*report, rt.Machine.CurrentState())
+internal/cli/gate.go:68:	cmd.Flags().StringVar(&reportPath, "report", "", "write machine-readable gate report JSON to path")
+internal/cli/gate.go:80:type gateResultEventLinkage struct {
+internal/cli/gate.go:87:}, report *types.GateReport, evidenceDir string) error {
+internal/cli/gate.go:88:	return appendGateResultEventWithLinkage(log, report, evidenceDir, gateResultEventLinkage{})
+internal/cli/gate.go:93:}, report *types.GateReport, evidenceDir string, linkage gateResultEventLinkage) error {
+internal/cli/gate.go:94:	evidence := make([]string, 0, len(report.HardBlocks))
+internal/cli/gate.go:95:	for _, hb := range report.HardBlocks {
+internal/cli/gate.go:101:		"result":         report.Result.String(),
+internal/cli/gate.go:104:		"drift_detected": report.DriftDetected,
+internal/cli/gate.go:107:		payloadFields["report_id"] = linkage.ReportID
+internal/cli/gate.go:110:		payloadFields["report_path"] = linkage.ReportPath
+docs/v0.4.0-closeout-evidence.md:1:# AutoForge V2 v0.4.0 Closeout Evidence
+docs/v0.4.0-closeout-evidence.md:4:**Scope:** v0.4.0 recoverable bounded execution kernel; no UI, SQLite, embedding, distributed workers, or product multi-agent scope.  
+docs/v0.4.0-closeout-evidence.md:5:**Source spec:** `docs/v0.4.0-spec.md`  
+docs/v0.4.0-closeout-evidence.md:6:**Source plan:** `docs/v0.4.0-implementation-plan.md`  
+docs/v0.4.0-closeout-evidence.md:7:**Verdict:** PASS — v0.4.0 implementation and proof completed on the feature branch.
+docs/v0.4.0-closeout-evidence.md:14:| P1 Crash Recovery | `run --run-id`, `run --resume`, replayed `RUNNING` machine reuse, stale-attempt block by default, explicit `--stale-policy=retry`, `TaskInProgress` replay from attempt events |
+docs/v0.4.0-closeout-evidence.md:15:| P2 Bounded Scheduler | `--max-concurrency`, bounded attempt execution, deterministic completion mutation, tests for max concurrency and max-tasks interaction |
+docs/v0.4.0-closeout-evidence.md:17:| P4 MCP Local Security | loopback HTTP remains default; optional HTTP bearer auth; `AUTOFORGE_MCP_TOKEN` is preferred for operator use, `--token` remains a local/testing convenience; stdio unaffected |
+docs/v0.4.0-closeout-evidence.md:18:| P5 Status/Docs | `status --run-id`, v0.4 limitations refresh, closeout evidence doc |
+docs/v0.4.0-closeout-evidence.md:22:All commands below completed with exit code 0 on 2026-05-13.
+docs/v0.4.0-closeout-evidence.md:55:  completed: 1
+docs/v0.4.0-closeout-evidence.md:56:Attempt attempt-demo-1-001: task=demo-1 status=completed mode=local evidence=<temp-project>/.autoforge/runs/smoke-run/evidence/demo-1-attempt-demo-1-001.json
+docs/v0.4.0-closeout-evidence.md:66:- `status --run-id smoke-run` printed run id, attempt count, completed status, and evidence path.
+docs/v0.4.0-closeout-evidence.md:72:- stale task attempt replay blocks automatic resume by default;
+docs/v0.4.0-closeout-evidence.md:74:- HTTP MCP rejects missing/wrong bearer token when auth is configured;
+docs/v0.4.0-closeout-evidence.md:75:- HTTP MCP accepts the correct token;
+docs/v0.4.0-closeout-evidence.md:76:- no-token HTTP MCP remains usable;
+docs/v0.4.0-closeout-evidence.md:79:## v0.4.0 Boundary
+docs/v0.4.0-closeout-evidence.md:83:- durable run and attempt projections under `.autoforge/runs/<run-id>/`;
+docs/v0.4.0-closeout-evidence.md:85:- `run --run-id`, `run --resume`, `--stale-policy=block|retry`;
+docs/v0.4.0-closeout-evidence.md:87:- `status --run-id` operator view;
+docs/v0.4.0-closeout-evidence.md:88:- bounded scheduler via `--max-concurrency`;
+docs/v0.4.0-closeout-evidence.md:90:- HTTP MCP bearer token hardening; prefer `AUTOFORGE_MCP_TOKEN` for operator use because CLI flags can be visible in shell history/process listings.
+docs/v0.4.0-closeout-evidence.md:92:Deferred beyond v0.4.0:
+docs/v0.4.0-closeout-evidence.md:104:An independent release/code review found one merge-blocking issue after the initial closeout: a real CLI `run --resume` after event-log replay could fail with `invalid transition from RUNNING to RUNNING` because the command unconditionally called `Machine.Start()` after `BindProjectRuntime()` had already replayed the machine into `RUNNING`.
+docs/v0.4.0-closeout-evidence.md:106:The remediation pass completed on 2026-05-13 and added:
+docs/v0.4.0-closeout-evidence.md:112:  - loop mode keeps recovered-session handling inside the loop so `run --loop --resume` can finish cleanly without starting a new session;
+docs/v0.4.0-closeout-evidence.md:114:- a real CLI lifecycle regression proving `run --resume --run-id` does not restart an already `RUNNING` machine;
+docs/v0.4.0-closeout-evidence.md:115:- a loop regression proving replayed `RECOVERED` completes without dispatching a new task;
+docs/v0.4.0-closeout-evidence.md:118:- MCP token guidance that prefers `AUTOFORGE_MCP_TOKEN` over command-line `--token` for operator use.
+docs/v0.4.0-closeout-evidence.md:120:Additional remediation proof commands completed with exit code 0:
+docs/v0.4.0-closeout-evidence.md:145:- a second real CLI `run --resume --run-id fresh-run` continues from replayed `RUNNING` and dispatches the next task instead of failing with an invalid restart transition;
+docs/v0.4.0-closeout-evidence.md:146:- a realistic stale started attempt blocks by default and is visible through `status --run-id`;
+docs/v0.4.0-closeout-evidence.md:147:- `--stale-policy=retry` creates `attempt-demo-1-002`, marks the old attempt interrupted, logs `task_attempt_retried`, and reports completed/interrupted attempt counts through `status --run-id`.
+docs/alpha-limitations.md:1:# Current Limitations — v0.4.0
+docs/alpha-limitations.md:3:AutoForge V2 v0.4.0 remains a conservative, single-agent Codex enhancement harness. The core state machine, append-only event log, project-root runtime contract, verification gateway, MCP surface, run/attempt projections, bounded execution, crash-recovery detection, and local MCP hardening are implemented and covered by tests.
+docs/alpha-limitations.md:7:`autoforge run --codex` performs a local Codex CLI health check with `codex --version` and uses task-scoped MCP/Codex execution lifecycle. The default run path still uses local evidence generation for deterministic MVP operation. This is not a product multi-agent scheduler.
+docs/alpha-limitations.md:11:v0.4.0 adds run ids, task attempt projections, `TaskInProgress` replay from attempt events, stale attempt detection, `status --run-id`, and explicit retry via `--stale-policy=retry`. By default, stale in-flight attempts block automatic progress. AutoForge does not try to prove arbitrary task side-effect idempotency.
+docs/alpha-limitations.md:13:## Single-Agent MVP
+docs/alpha-limitations.md:15:The MVP remains single-agent and conservative. `--max-concurrency` is a bounded internal executor for task attempts, not product-level multi-agent coordination. There is still no SQLite query layer, no web UI, and no embedding search.
+docs/alpha-limitations.md:19:HTTP MCP binds to loopback by default. Optional bearer-token authentication is available for HTTP. Prefer `AUTOFORGE_MCP_TOKEN` for operator use because command-line flags can be visible in shell history and process listings; `--token` remains a local/testing convenience. Stdio MCP remains unauthenticated by design for trusted local subprocess use. Full TLS/certificate lifecycle and production remote exposure controls remain deferred.
+docs/alpha-limitations.md:23:The project is developed and verified in the current Linux environment. Cross-platform packaging, installers, and release automation are not part of v0.4.0.
+docs/alpha-limitations.md:27:`verify` and `gate` load real spec/plan/evidence context and emit honest results. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` result is a valid product outcome and should not be treated as a test failure unless a release smoke expects `VERIFIED` or `ADVISORY`.
+docs/alpha-limitations.md:29:## v0.5.0 verification-depth boundary
+docs/alpha-limitations.md:31:v0.5.0 deepens verification/report evidence rather than product scope. JSON gate reports, report-linked `gate_result` events, and operator report inspection are release evidence surfaces; they do not replace the append-only event log as source of truth. Tests-green, implementation-ready, release-ready, and merge-ready remain separate decisions. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` gate result blocks release promotion until explicitly resolved or approved by a human reviewer.
+## repo tracked source status
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+## git branch
+feature/v0.4.0-recoverable-run-kernel
+cded3b95a05d210fa7fadcc426422b61db525322
