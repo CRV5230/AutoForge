@@ -16,7 +16,7 @@ The MVP remains single-agent and conservative. `--max-concurrency` is a bounded 
 
 ## MCP Security
 
-HTTP MCP binds to loopback by default. Optional bearer-token authentication is available for HTTP via `--token` or `AUTOFORGE_MCP_TOKEN`. Stdio MCP remains unauthenticated by design for trusted local subprocess use. Full TLS/certificate lifecycle and production remote exposure controls remain deferred.
+HTTP MCP binds to loopback by default. Optional bearer-token authentication is available for HTTP. Prefer `AUTOFORGE_MCP_TOKEN` for operator use because command-line flags can be visible in shell history and process listings; `--token` remains a local/testing convenience. Stdio MCP remains unauthenticated by design for trusted local subprocess use. Full TLS/certificate lifecycle and production remote exposure controls remain deferred.
 
 ## Platform and Packaging
 

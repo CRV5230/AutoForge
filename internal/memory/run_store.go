@@ -75,17 +75,35 @@ func (s *RunStore) LatestRunID() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var ids []string
+	type candidate struct {
+		id      string
+		updated time.Time
+	}
+	var candidates []candidate
 	for _, e := range entries {
 		if e.IsDir() {
-			ids = append(ids, e.Name())
+			updated := time.Time{}
+			if run, err := s.LoadRun(e.Name()); err == nil {
+				updated = run.UpdatedAt
+			}
+			if updated.IsZero() {
+				if info, err := os.Stat(s.RunDir(e.Name())); err == nil {
+					updated = info.ModTime()
+				}
+			}
+			candidates = append(candidates, candidate{id: e.Name(), updated: updated})
 		}
 	}
-	if len(ids) == 0 {
+	if len(candidates) == 0 {
 		return "", os.ErrNotExist
 	}
-	sort.Strings(ids)
-	return ids[len(ids)-1], nil
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].updated.Equal(candidates[j].updated) {
+			return candidates[i].id < candidates[j].id
+		}
+		return candidates[i].updated.Before(candidates[j].updated)
+	})
+	return candidates[len(candidates)-1].id, nil
 }
 
 func (s *RunStore) SaveRecovery(runID string, payload any) error {

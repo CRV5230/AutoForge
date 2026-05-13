@@ -62,10 +62,6 @@ start new attempt ids.`,
 			if err != nil {
 				return err
 			}
-			if err := rt.Machine.Start(); err != nil {
-				return fmt.Errorf("start failed: %w", err)
-			}
-
 			if err := os.MkdirAll(evidenceDir, 0755); err != nil {
 				return fmt.Errorf("create evidence dir: %w", err)
 			}
@@ -81,6 +77,9 @@ start new attempt ids.`,
 			if useLoop {
 				return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, maxLoops, autoResume, runID, stalePolicy)
 			}
+			if err := ensureRunMachineReady(rt.Machine); err != nil {
+				return err
+			}
 			return runOnce(cmd, rt, planPath, evidenceDir, maxTasks, maxConcurrency, useCodex, autoResume, runID, stalePolicy)
 		},
 	}
@@ -94,6 +93,30 @@ start new attempt ids.`,
 	cmd.Flags().StringVar(&runID, "run-id", "", "Run id to create, resume, or inspect")
 	cmd.Flags().StringVar(&stalePolicy, "stale-policy", "block", "Stale attempt policy: block or retry")
 	return cmd
+}
+
+func ensureRunMachineReady(machine *core.Machine) error {
+	if machine == nil {
+		return fmt.Errorf("runtime machine not initialized")
+	}
+	switch state := machine.CurrentState(); state {
+	case types.StateIDLE:
+		if err := machine.Start(); err != nil {
+			return fmt.Errorf("start failed: %w", err)
+		}
+	case types.StateRUNNING:
+		return nil
+	case types.StateRECOVERED:
+		if err := machine.Transition(types.StateIDLE, "session_start"); err != nil {
+			return fmt.Errorf("start new session from recovered state: %w", err)
+		}
+		if err := machine.Start(); err != nil {
+			return fmt.Errorf("start recovered session failed: %w", err)
+		}
+	default:
+		return fmt.Errorf("cannot run from machine state %s", state)
+	}
+	return nil
 }
 
 // runOnce executes a single pass of the task execution loop.

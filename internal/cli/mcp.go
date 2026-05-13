@@ -96,7 +96,7 @@ Use --stdio for line-delimited JSON-RPC over stdin/stdout (for subprocess client
 
 	cmd.Flags().IntVarP(&port, "port", "p", 0, "Port to listen on (0 = random)")
 	cmd.Flags().BoolVar(&stdio, "stdio", false, "Run in stdio mode (line-delimited JSON-RPC over stdin/stdout)")
-	cmd.Flags().StringVar(&token, "token", "", "Bearer token for HTTP MCP (default: AUTOFORGE_MCP_TOKEN); stdio is unaffected")
+	cmd.Flags().StringVar(&token, "token", "", "Bearer token for HTTP MCP; prefer AUTOFORGE_MCP_TOKEN for operator use because CLI flags can be visible in process listings; stdio is unaffected")
 	return cmd
 }
 

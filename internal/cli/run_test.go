@@ -158,6 +158,47 @@ func TestRunCreatesRunProjectionAndStatusRunID(t *testing.T) {
 	}
 }
 
+func TestRunResumeAfterCompletedPassDoesNotRestartRunningMachine(t *testing.T) {
+	dir := t.TempDir()
+	dag := func() *types.TaskDAG {
+		return &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}}
+	}
+
+	initCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+	initBuf := new(bytes.Buffer)
+	initCmd.SetOut(initBuf)
+	initCmd.SetErr(initBuf)
+	initCmd.SetArgs([]string{"--dir", dir, "init"})
+	if err := initCmd.Execute(); err != nil {
+		t.Fatalf("init failed: %v\n%s", err, initBuf.String())
+	}
+
+	first := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+	firstBuf := new(bytes.Buffer)
+	first.SetOut(firstBuf)
+	first.SetErr(firstBuf)
+	first.SetArgs([]string{"--dir", dir, "run", "--run-id", "resume-real", "--max-tasks", "1"})
+	if err := first.Execute(); err != nil {
+		t.Fatalf("first run failed: %v\n%s", err, firstBuf.String())
+	}
+
+	resume := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{dag: dag()}})
+	resumeBuf := new(bytes.Buffer)
+	resume.SetOut(resumeBuf)
+	resume.SetErr(resumeBuf)
+	resume.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "resume-real", "--max-tasks", "1"})
+	if err := resume.Execute(); err != nil {
+		t.Fatalf("resume failed: %v\n%s", err, resumeBuf.String())
+	}
+	out := resumeBuf.String()
+	if strings.Contains(out, "invalid transition from RUNNING to RUNNING") {
+		t.Fatalf("resume hit replay/start conflict: %s", out)
+	}
+	if !strings.Contains(out, "No runnable tasks") {
+		t.Fatalf("resume output = %q, want completed run to have empty frontier", out)
+	}
+}
+
 func TestRunResumeBlocksStaleAttemptByDefault(t *testing.T) {
 	dir := t.TempDir()
 	writeStartedAttempt(t, dir, "run-stale", "T1", "attempt-T1-001")
@@ -246,6 +287,11 @@ func writeStartedAttempt(t *testing.T, dir, runID, taskID, attemptID string) {
 		t.Fatal(err)
 	}
 	defer log.Close()
+	appendTestEvent(t, log, types.EventStateTransition, map[string]any{
+		"from":    types.StateIDLE.String(),
+		"to":      types.StateRUNNING.String(),
+		"trigger": "start",
+	})
 	appendTestEvent(t, log, types.EventRunStarted, map[string]any{"run_id": runID})
 	appendTestEvent(t, log, types.EventTaskAttemptStarted, map[string]any{
 		"run_id":     runID,
@@ -342,9 +388,7 @@ func TestRunLoop_StopOnMaxLoops(t *testing.T) {
 
 func TestRunLoop_StopOnAborted(t *testing.T) {
 	m := core.NewMachine(nil)
-	m.Start()
-	// Move machine to ABORTED before loop starts.
-	m.Transition(types.StateABORTED, "unrecoverable")
+	forceMachineState(t, m, types.StateABORTED)
 
 	rt := &Runtime{Machine: m, PlanEngine: &stubPlanEngine{}}
 	cmd := NewRunCmd(rt)
@@ -360,9 +404,7 @@ func TestRunLoop_StopOnAborted(t *testing.T) {
 
 func TestRunLoop_StopOnBlocked(t *testing.T) {
 	m := core.NewMachine(nil)
-	m.Start()
-	// Move machine to BLOCKED before loop starts.
-	m.Transition(types.StateBLOCKED, "class_3")
+	forceMachineState(t, m, types.StateBLOCKED)
 
 	rt := &Runtime{Machine: m, PlanEngine: &stubPlanEngine{}}
 	cmd := NewRunCmd(rt)
@@ -828,6 +870,38 @@ func TestRunLoop_ResumeWordingIsBookkeepingOnly(t *testing.T) {
 	}
 }
 
+func TestRunLoopRecoveredReplayCompletesWithoutRestart(t *testing.T) {
+	dir := t.TempDir()
+	initCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{}})
+	initBuf := new(bytes.Buffer)
+	initCmd.SetOut(initBuf)
+	initCmd.SetErr(initBuf)
+	initCmd.SetArgs([]string{"--dir", dir, "init"})
+	if err := initCmd.Execute(); err != nil {
+		t.Fatalf("init failed: %v\n%s", err, initBuf.String())
+	}
+	appendStateTransitionEvents(t, dir,
+		map[string]any{"from": types.StateIDLE.String(), "to": types.StateRUNNING.String(), "trigger": "start"},
+		map[string]any{"from": types.StateRUNNING.String(), "to": types.StateRECOVERED.String(), "trigger": "all_done"},
+	)
+
+	root := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{}})
+	buf := new(bytes.Buffer)
+	root.SetOut(buf)
+	root.SetErr(buf)
+	root.SetArgs([]string{"--dir", dir, "run", "--loop", "--resume", "--max-loops", "1"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("recovered loop resume failed: %v\n%s", err, buf.String())
+	}
+	out := buf.String()
+	if !strings.Contains(out, "Machine recovered — loop complete") {
+		t.Fatalf("output = %q, want recovered loop completion", out)
+	}
+	if strings.Contains(out, "Dispatching task") {
+		t.Fatalf("output = %q, recovered loop should not start a new session and dispatch", out)
+	}
+}
+
 func TestLoopState_SaveLoadRoundtrip(t *testing.T) {
 	dir := t.TempDir()
 	state := &LoopState{
@@ -888,6 +962,38 @@ func TestLoopState_CleanupOnSuccess(t *testing.T) {
 	loopFile := filepath.Join(rt.ProjectDir, ".autoforge", "loop.json")
 	if _, err := os.Stat(loopFile); err == nil {
 		t.Error("loop.json should be deleted after successful loop completion")
+	}
+}
+
+func forceMachineState(t *testing.T, m *core.Machine, state types.State) {
+	t.Helper()
+	raw, err := json.Marshal(map[string]string{
+		"from":    types.StateIDLE.String(),
+		"to":      state.String(),
+		"trigger": "test_force_state",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Replay([]types.EventLogEntry{{
+		EventID:   generateShortID(),
+		EventType: types.EventStateTransition,
+		Timestamp: time.Now(),
+		Payload:   raw,
+	}}); err != nil {
+		t.Fatalf("force machine state %s: %v", state, err)
+	}
+}
+
+func appendStateTransitionEvents(t *testing.T, dir string, payloads ...map[string]any) {
+	t.Helper()
+	log, err := memory.NewEventLog(filepath.Join(dir, ".autoforge", "event.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer log.Close()
+	for _, payload := range payloads {
+		appendTestEvent(t, log, types.EventStateTransition, payload)
 	}
 }
 
