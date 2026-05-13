@@ -1,0 +1,15 @@
+# worker-4 security dependency evidence
+timestamp: 2026-05-14T05:43:55+08:00
+## go list -m all
+github.com/autoforge/autoforge
+github.com/cpuguy83/go-md2man/v2 v2.0.6
+github.com/inconshreveable/mousetrap v1.1.0
+github.com/russross/blackfriday/v2 v2.1.0
+github.com/spf13/cobra v1.10.2
+github.com/spf13/pflag v1.0.9
+go.yaml.in/yaml/v3 v3.0.4
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405
+gopkg.in/yaml.v3 v3.0.1
+## command -v govulncheck
+## govulncheck ./...
+/bin/bash: line 10: govulncheck: command not found

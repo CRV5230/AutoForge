@@ -31,3 +31,27 @@ Scope: secret handling, authn/authz, input validation, and dependency/build-adja
 - `nl -ba internal/core/redact.go | sed -n '1,40p'`
 - `nl -ba internal/core/machine.go | sed -n '378,399p'`
 - `nl -ba docs/alpha-limitations.md | sed -n '17,19p'`
+
+## Worker-4 supplemental security audit (2026-05-14T05:44+08:00)
+
+### SEC-W4-1 — Security advisory gate is simultaneously noisy and weak
+- False-positive evidence: `checkSecurityConcern` returns `Severity: "high"` even when no findings exist and the description is `No obvious security concerns detected` (`internal/verify/gateway.go:237-240`; see `.omx/audit/logs/worker-4-impl-numbered-full.log`).
+- Runtime evidence: disposable smoke rendered `Security Concern (high): No obvious security concerns detected` in gate output (`.omx/audit/logs/worker-4-cli-smoke.log`).
+- False-negative evidence: patterns such as `TODO.*security` and `FIXME.*auth` are tested with `strings.Contains`, not regexp matching (`internal/verify/gateway.go:210-224`; duplicate pattern family in `internal/verify/advisory_checks.go:142-157`).
+- OWASP relevance: weak/noisy automated security signaling can hide real security debt and create alert fatigue.
+
+### SEC-W4-2 — Secret redaction only covers fixed JSON keys and selected headers before append-only logging
+- Redaction patterns are limited to a fixed JSON-key allowlist and three header names (`internal/core/redact.go:5-14`).
+- Task evidence is written into append-only event-log payloads through `redactSecrets(string(evidence))` (`internal/core/machine.go:378-399`).
+- This is positive evidence that common keys are redacted, but also evidence that secrets in non-listed field names or free-form plaintext evidence may persist permanently in the event log.
+
+### SEC-W4-3 — Dependency security scan is not currently reproducible from repo commands
+- Dependency inventory from `go list -m all` is recorded in `.omx/audit/logs/worker-4-security-deps.log`.
+- `govulncheck` is not installed in the worker environment; `govulncheck ./...` failed with `command not found` (`.omx/audit/logs/worker-4-security-deps.log`).
+- No repo-local make target or pinned tool bootstrap was found for govulncheck in `Makefile:1-24`.
+
+### SEC-W4-4 — MCP HTTP auth exists but remote-production security is explicitly deferred
+- HTTP requests are rejected when configured auth token is missing/wrong (`internal/mcp/server.go:142-145`).
+- CLI applies token from `--token` or `AUTOFORGE_MCP_TOKEN` (`internal/cli/mcp.go:48-56`) and warns that CLI flags can be visible in process listings (`internal/cli/mcp.go:99`).
+- Current limitations explicitly defer TLS/certificate lifecycle and production remote exposure controls (`docs/alpha-limitations.md:19`).
+- Verdict: acceptable for loopback/local alpha use; not evidence of production-ready remote MCP security.
