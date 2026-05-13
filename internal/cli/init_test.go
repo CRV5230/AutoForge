@@ -13,11 +13,12 @@ func TestInitCmd_DryRun(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(orig)
 
-	cmd := NewInitCmd()
+	rt := &Runtime{ProjectDir: dir}
+	cmd := NewInitCmd(rt)
 	cmd.Flags().Set("dry-run", "true")
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Dry run") {
@@ -31,13 +32,14 @@ func TestInitCmd_CreatesProjectDir(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(orig)
 
-	cmd := NewInitCmd()
+	rt := &Runtime{ProjectDir: dir}
+	cmd := NewInitCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
-	if !strings.Contains(out, "Initialized .autoforge/ with event log and config") {
+	if !strings.Contains(out, "Initialized") {
 		t.Errorf("expected initialization message, got: %s", out)
 	}
 
@@ -57,10 +59,11 @@ func TestInitCmd_AlreadyInitialized(t *testing.T) {
 
 	os.MkdirAll(".autoforge", 0755)
 
-	cmd := NewInitCmd()
+	rt := &Runtime{ProjectDir: dir}
+	cmd := NewInitCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Already initialized") {
@@ -77,11 +80,12 @@ func TestInitCmd_DryRun_WithExistingDir(t *testing.T) {
 	os.MkdirAll(".autoforge", 0755)
 	os.WriteFile(".autoforge/event.log", []byte("old"), 0644)
 
-	cmd := NewInitCmd()
+	rt := &Runtime{ProjectDir: dir}
+	cmd := NewInitCmd(rt)
 	cmd.Flags().Set("dry-run", "true")
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Dry run") {

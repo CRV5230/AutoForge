@@ -18,24 +18,32 @@ func (l *testEventLog) Append(entry types.EventLogEntry) error {
 	l.entries = append(l.entries, entry)
 	return nil
 }
-func (l *testEventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) { return l.entries, nil }
-func (l *testEventLog) Validate() error                                           { return nil }
+func (l *testEventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) {
+	return l.entries, nil
+}
+func (l *testEventLog) Validate() error { return nil }
 
 // stubSpecEngine implements core.SpecEngine for tests.
 type stubSpecEngine struct{}
 
-func (s *stubSpecEngine) RunInterview() (*core.SpecHandoffPacket, error)      { return nil, nil }
-func (s *stubSpecEngine) ReadinessGate(sp *core.SpecHandoffPacket) *types.GateReport { return &types.GateReport{} }
-func (s *stubSpecEngine) HandoffPacket() (*core.SpecHandoffPacket, error)     { return nil, nil }
-func (s *stubSpecEngine) Ask(q, a string) bool                                { return false }
-func (s *stubSpecEngine) RoundCount() int                                     { return 0 }
-func (s *stubSpecEngine) Convergence() bool                                   { return false }
+func (s *stubSpecEngine) RunInterview() (*core.SpecHandoffPacket, error) { return nil, nil }
+func (s *stubSpecEngine) ReadinessGate(sp *core.SpecHandoffPacket) *types.GateReport {
+	return &types.GateReport{}
+}
+func (s *stubSpecEngine) HandoffPacket() (*core.SpecHandoffPacket, error) { return nil, nil }
+func (s *stubSpecEngine) Ask(q, a string) bool                            { return false }
+func (s *stubSpecEngine) RoundCount() int                                 { return 0 }
+func (s *stubSpecEngine) Convergence() bool                               { return false }
 
 // stubPlanEngine implements core.PlanEngine for tests.
 type stubPlanEngine struct{}
 
-func (s *stubPlanEngine) BuildDAG(sp *core.SpecHandoffPacket) (*types.TaskDAG, error) { return nil, nil }
-func (s *stubPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport            { return &types.GateReport{} }
+func (s *stubPlanEngine) BuildDAG(sp *core.SpecHandoffPacket) (*types.TaskDAG, error) {
+	return nil, nil
+}
+func (s *stubPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
 func (s *stubPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
 	return nil, nil
 }
@@ -43,7 +51,9 @@ func (s *stubPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error
 // stubVerifyGateway implements core.VerificationGateway for tests.
 type stubVerifyGateway struct{}
 
-func (s *stubVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport { return &types.GateReport{} }
+func (s *stubVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
 
 // stubConfirmSurface implements core.ConfirmationSurface for tests.
 type stubConfirmSurface struct{}

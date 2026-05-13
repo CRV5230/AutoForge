@@ -18,15 +18,17 @@ func (l *testStopEventLog) Append(entry types.EventLogEntry) error {
 	l.entries = append(l.entries, entry)
 	return nil
 }
-func (l *testStopEventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) { return l.entries, nil }
-func (l *testStopEventLog) Validate() error                                           { return nil }
+func (l *testStopEventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) {
+	return l.entries, nil
+}
+func (l *testStopEventLog) Validate() error { return nil }
 
 func TestStopCmd_Idle(t *testing.T) {
 	m := core.NewMachine(nil)
 	cmd := NewStopCmd(m, nil)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "IDLE") {
@@ -42,7 +44,7 @@ func TestStopCmd_Running(t *testing.T) {
 	cmd := NewStopCmd(m, log)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "RECOVERED") {

@@ -24,7 +24,9 @@ func (s *stubPlanEngine) BuildDAG(spec *core.SpecHandoffPacket) (*types.TaskDAG,
 		},
 	}, nil
 }
-func (s *stubPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport { return &types.GateReport{} }
+func (s *stubPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
 func (s *stubPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
 	return core.ActiveFrontier(dag), nil
 }
@@ -36,7 +38,7 @@ func TestRun_SelfLoop(t *testing.T) {
 	cmd := NewRunCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Dispatching task") {
@@ -66,7 +68,7 @@ func TestRun_MaxTasks(t *testing.T) {
 
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Reached max-tasks limit (2)") {
@@ -84,7 +86,7 @@ func TestRun_FailureHalts(t *testing.T) {
 	cmd := NewRunCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Run complete") {

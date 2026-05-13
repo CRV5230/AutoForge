@@ -9,13 +9,13 @@ import (
 
 // JSONSchema represents a generated JSON Schema for machine consumption.
 type JSONSchema struct {
-	Schema      string               `json:"$schema"`
-	Title       string               `json:"title"`
-	Type        string               `json:"type"`
-	Description string               `json:"description"`
-	Properties  map[string]Property  `json:"properties"`
-	Required    []string             `json:"required"`
-	Definitions map[string]Property  `json:"definitions,omitempty"`
+	Schema      string              `json:"$schema"`
+	Title       string              `json:"title"`
+	Type        string              `json:"type"`
+	Description string              `json:"description"`
+	Properties  map[string]Property `json:"properties"`
+	Required    []string            `json:"required"`
+	Definitions map[string]Property `json:"definitions,omitempty"`
 }
 
 // Property describes a single field in the JSON Schema.

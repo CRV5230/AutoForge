@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/autoforge/autoforge/internal/cli"
 	"github.com/autoforge/autoforge/internal/confirm"
@@ -19,12 +20,18 @@ import (
 )
 
 // Version is set via ldflags at build time.
-var Version = "0.1.0-dev"
+var Version = "0.1.0-alpha"
 
 func main() {
-	// 1. Load configuration.
+	// Resolve project directory (default to current working directory).
 	projectDir := ".autoforge"
-	eventLogPath := projectDir + "/event.log"
+	if _, err := os.Stat(projectDir); err != nil {
+		cwd, err := os.Getwd()
+		if err == nil {
+			projectDir = filepath.Join(cwd, ".autoforge")
+		}
+	}
+	eventLogPath := filepath.Join(projectDir, "event.log")
 
 	// 2. Initialize event log (first — everything depends on it).
 	var eventLog core.EventLogger
@@ -60,6 +67,7 @@ func main() {
 
 	// 5. Wire engines to CLI or MCP server based on mode.
 	rt := &cli.Runtime{
+		ProjectDir:     projectDir,
 		Machine:        machine,
 		EventLog:       eventLog,
 		SpecEngine:     specEngine,

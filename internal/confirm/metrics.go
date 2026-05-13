@@ -4,8 +4,8 @@ package confirm
 // confirmation surface. It counts regret and surprise events to compute
 // quality rates. MVP: both rates return 0 until calibration data is collected.
 type CalibratedConfirmationQuality struct {
-	regretCount   int
-	surpriseCount int
+	regretCount    int
+	surpriseCount  int
 	totalDecisions int
 }
 

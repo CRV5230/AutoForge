@@ -33,10 +33,10 @@ type JSONRPCRequest struct {
 
 // JSONRPCResponse represents a JSON-RPC 2.0 response.
 type JSONRPCResponse struct {
-	JSONRPC string         `json:"jsonrpc"`
-	ID      any            `json:"id"`
-	Result  any            `json:"result,omitempty"`
-	Error   *JSONRPCError  `json:"error,omitempty"`
+	JSONRPC string        `json:"jsonrpc"`
+	ID      any           `json:"id"`
+	Result  any           `json:"result,omitempty"`
+	Error   *JSONRPCError `json:"error,omitempty"`
 }
 
 // JSONRPCError represents a JSON-RPC 2.0 error object.
@@ -48,12 +48,14 @@ type JSONRPCError struct {
 // MCPServer is the MCP JSON-RPC server. It owns protocol parsing only;
 // business tool dispatch is delegated to the ToolDispatcher interface.
 type MCPServer struct {
-	Addr       string
-	dispatcher ToolDispatcher
-	ln         net.Listener
-	wg         sync.WaitGroup
-	ctx        context.Context
-	cancel     context.CancelFunc
+	Addr         string
+	dispatcher   ToolDispatcher
+	dispatcherMu sync.RWMutex
+	ln           net.Listener
+	lnMu         sync.RWMutex
+	wg           sync.WaitGroup
+	ctx          context.Context
+	cancel       context.CancelFunc
 }
 
 // NewMCPServer creates a new MCPServer with the given ToolDispatcher.
@@ -69,7 +71,9 @@ func NewMCPServer(addr string, dispatcher ToolDispatcher) *MCPServer {
 
 // SetDispatcher sets the tool dispatcher.
 func (s *MCPServer) SetDispatcher(d ToolDispatcher) {
+	s.dispatcherMu.Lock()
 	s.dispatcher = d
+	s.dispatcherMu.Unlock()
 }
 
 // Start begins listening and serving HTTP. Blocks until Stop() is called.
@@ -78,7 +82,9 @@ func (s *MCPServer) Start() error {
 	if err != nil {
 		return fmt.Errorf("mcp: listen: %w", err)
 	}
+	s.lnMu.Lock()
 	s.ln = ln
+	s.lnMu.Unlock()
 	mux := http.NewServeMux()
 	mux.Handle("/jsonrpc", s)
 	return http.Serve(ln, mux)
@@ -87,11 +93,14 @@ func (s *MCPServer) Start() error {
 // Stop performs graceful shutdown: closes the listener to stop new connections,
 // cancels the context, and waits for in-flight requests to drain.
 func (s *MCPServer) Stop() error {
-	if s.ln == nil {
+	s.lnMu.RLock()
+	ln := s.ln
+	s.lnMu.RUnlock()
+	if ln == nil {
 		return nil
 	}
 	// Close listener first — unblocks http.Serve, stops new connections.
-	if err := s.ln.Close(); err != nil {
+	if err := ln.Close(); err != nil {
 		return err
 	}
 	// Signal in-flight handlers to wrap up.
@@ -117,7 +126,11 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.dispatcher == nil {
+	s.dispatcherMu.RLock()
+	dispatcher := s.dispatcher
+	s.dispatcherMu.RUnlock()
+
+	if dispatcher == nil {
 		writeError(w, req.ID, -32603, "No dispatcher configured")
 		return
 	}
@@ -126,7 +139,7 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	switch req.Method {
 	case "tools/list":
-		tools, err := s.dispatcher.ListTools(ctx)
+		tools, err := dispatcher.ListTools(ctx)
 		if err != nil {
 			writeError(w, req.ID, -32603, fmt.Sprintf("List tools failed: %v", err))
 			return
@@ -146,7 +159,7 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, req.ID, -32602, "Missing tool name in params")
 			return
 		}
-		result, err := s.dispatcher.Dispatch(ctx, callParams.Name, callParams.Arguments)
+		result, err := dispatcher.Dispatch(ctx, callParams.Name, callParams.Arguments)
 		if err != nil {
 			writeError(w, req.ID, -32603, fmt.Sprintf("Tool error: %v", err))
 			return
@@ -160,6 +173,8 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Port returns the actual listening port, or 0 if not started.
 func (s *MCPServer) Port() int {
+	s.lnMu.RLock()
+	defer s.lnMu.RUnlock()
 	if s.ln == nil {
 		return 0
 	}

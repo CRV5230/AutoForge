@@ -14,11 +14,11 @@ import (
 type RetentionTier int
 
 const (
-	TierAuditLog    RetentionTier = 1 // Permanent audit ledger (never pruned)
-	TierHotState    RetentionTier = 2 // Hot working state (current state files, kept)
-	TierWarmSnap    RetentionTier = 3 // Warm compressed (older state snapshots)
-	TierPrunable    RetentionTier = 4 // Prunable advisory (logs, metrics, temp data)
-	TierNeverStore  RetentionTier = 5 // Never-store secrets filter
+	TierAuditLog   RetentionTier = 1 // Permanent audit ledger (never pruned)
+	TierHotState   RetentionTier = 2 // Hot working state (current state files, kept)
+	TierWarmSnap   RetentionTier = 3 // Warm compressed (older state snapshots)
+	TierPrunable   RetentionTier = 4 // Prunable advisory (logs, metrics, temp data)
+	TierNeverStore RetentionTier = 5 // Never-store secrets filter
 )
 
 func (t RetentionTier) String() string {
@@ -58,8 +58,8 @@ type RetentionPolicy struct {
 func DefaultRetentionPolicy() RetentionPolicy {
 	return RetentionPolicy{
 		Tier1Audit: TierConfig{
-			MaxFiles:  0,           // unlimited
-			MaxAge:    0,           // never expire
+			MaxFiles:  0, // unlimited
+			MaxAge:    0, // never expire
 			Extension: ".jsonl",
 		},
 		Tier2Hot: TierConfig{

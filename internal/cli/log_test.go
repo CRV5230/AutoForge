@@ -18,7 +18,7 @@ func TestLogCmd_NoLog(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(orig)
 
-	cmd := NewLogCmd()
+	cmd := NewLogCmd(&Runtime{ProjectDir: dir})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -50,7 +50,7 @@ func TestLogCmd_WithEntries(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(strings.Join(lines, "\n")+"\n"), 0644)
 
-	cmd := NewLogCmd()
+	cmd := NewLogCmd(&Runtime{ProjectDir: dir})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -73,7 +73,7 @@ func TestLogCmd_EmptyLog(t *testing.T) {
 	os.MkdirAll(".autoforge", 0755)
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(""), 0644)
 
-	cmd := NewLogCmd()
+	cmd := NewLogCmd(&Runtime{ProjectDir: dir})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -93,7 +93,7 @@ func TestLogCmd_InvalidJSON(t *testing.T) {
 	os.MkdirAll(".autoforge", 0755)
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte("{invalid}\n"), 0644)
 
-	cmd := NewLogCmd()
+	cmd := NewLogCmd(&Runtime{ProjectDir: dir})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -125,7 +125,7 @@ func TestLogCmd_ManyEntries(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(strings.Join(lines, "\n")+"\n"), 0644)
 
-	cmd := NewLogCmd()
+	cmd := NewLogCmd(&Runtime{ProjectDir: dir})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)

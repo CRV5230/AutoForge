@@ -15,9 +15,9 @@ import (
 
 // EventLog implements core.EventLogger using a JSONL file with SHA-256 hash chain.
 type EventLog struct {
-	filePath    string
-	file        *os.File
-	mu          sync.RWMutex
+	filePath     string
+	file         *os.File
+	mu           sync.RWMutex
 	lastChecksum string
 }
 

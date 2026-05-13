@@ -70,6 +70,9 @@ func (m *Machine) Transition(to types.State, trigger string) error {
 
 // logTransition creates and appends a state transition event log entry.
 func (m *Machine) logTransition(from, to types.State, trigger string) error {
+	if m.eventLog == nil {
+		return nil
+	}
 	id, err := generateEventID()
 	if err != nil {
 		return fmt.Errorf("generate event id: %w", err)
@@ -307,36 +310,65 @@ func (m *Machine) handleTaskFailure(taskID string, evidence json.RawMessage, res
 	result.FailureClass = &fi.Class
 	result.RecoveryStrategy = &rs
 
+	// Map FailureClass to transition trigger (from states.go:23-31)
+	triggerMap := map[types.FailureClass]string{
+		types.FailureTransient:            "class_1_2",
+		types.FailureDeterministic:        "class_2",
+		types.FailureTaskDefinition:       "class_3",
+		types.FailurePlanStructural:       "class_4_5",
+		types.FailureSpecContradiction:    "class_6",
+		types.FailureVerificationGap:      "class_2",
+		types.FailureMemoryCorruption:     "class_7_8",
+		types.FailureHighRiskIrreversible: "class_7_8",
+	}
+
+	trigger, ok := triggerMap[fi.Class]
+	if !ok {
+		trigger = "class_1_2"
+	}
+
+	var targetState types.State
 	switch fi.Class {
 	case types.FailureTransient:
-		m.state = types.StateRETRYING
+		targetState = types.StateRETRYING
 		result.NextAction = types.ActionRETRY_TASK
 	case types.FailureDeterministic:
-		m.state = types.StateFIX_TASK_CREATED
+		targetState = types.StateFIX_TASK_CREATED
 		result.NextAction = types.ActionCREATE_FIX_TASK
 	case types.FailureTaskDefinition:
-		m.state = types.StateBLOCKED
+		targetState = types.StateBLOCKED
 		result.NextAction = types.ActionBLOCKED
 	case types.FailurePlanStructural:
-		m.state = types.StateREPLAN_REQUIRED
+		targetState = types.StateREPLAN_REQUIRED
 		result.NextAction = types.ActionREPLAN_REQUIRED
 	case types.FailureSpecContradiction:
-		m.state = types.StateSPEC_REVISION_REQUIRED
+		targetState = types.StateSPEC_REVISION_REQUIRED
 		result.NextAction = types.ActionSPEC_REVISION_REQUIRED
 	case types.FailureVerificationGap:
-		m.state = types.StateFIX_TASK_CREATED
+		targetState = types.StateFIX_TASK_CREATED
 		result.NextAction = types.ActionCREATE_FIX_TASK
 	case types.FailureMemoryCorruption:
-		m.state = types.StateHUMAN_REQUIRED
+		targetState = types.StateHUMAN_REQUIRED
 		result.NextAction = types.ActionMEMORY_CORRUPTED
 	case types.FailureHighRiskIrreversible:
-		m.state = types.StateHUMAN_REQUIRED
+		targetState = types.StateHUMAN_REQUIRED
 		result.NextAction = types.ActionHUMAN_REQUIRED
 	default:
-		m.state = types.StateRETRYING
+		targetState = types.StateRETRYING
 		result.NextAction = types.ActionRETRY_TASK
 	}
 
+	// Log two valid transitions (2-step model):
+	// 1. RUNNING -> FAILED_CLASSIFIED
+	if err := m.logTransition(types.StateRUNNING, types.StateFAILED_CLASSIFIED, "task_failed"); err != nil {
+		return nil, fmt.Errorf("log failure entry transition: %w", err)
+	}
+	// 2. FAILED_CLASSIFIED -> target_state
+	if err := m.logTransition(types.StateFAILED_CLASSIFIED, targetState, trigger); err != nil {
+		return nil, fmt.Errorf("log failure routing transition: %w", err)
+	}
+
+	m.state = targetState
 	result.NewState = m.state
 	return result, nil
 }
@@ -351,7 +383,7 @@ func (m *Machine) logTaskEvent(et types.EventType, taskID string, evidence json.
 	}
 	payload, err := json.Marshal(map[string]any{
 		"task_id":  taskID,
-		"evidence": string(evidence),
+		"evidence": redactSecrets(string(evidence)),
 	})
 	if err != nil {
 		return fmt.Errorf("marshal payload: %w", err)

@@ -12,11 +12,11 @@ import (
 
 // DriftReport holds the results of multi-dimensional consistency checks.
 type DriftReport struct {
-	SpecPlanDrift    []DriftEntry `json:"spec_plan_drift"`
-	PlanTaskDrift    []DriftEntry `json:"plan_task_drift"`
-	TaskMemoryDrift  []DriftEntry `json:"task_memory_drift"`
-	TotalDrifts      int          `json:"total_drifts"`
-	HasHighSeverity  bool         `json:"has_high_severity"`
+	SpecPlanDrift   []DriftEntry `json:"spec_plan_drift"`
+	PlanTaskDrift   []DriftEntry `json:"plan_task_drift"`
+	TaskMemoryDrift []DriftEntry `json:"task_memory_drift"`
+	TotalDrifts     int          `json:"total_drifts"`
+	HasHighSeverity bool         `json:"has_high_severity"`
 }
 
 // DriftEntry represents a single detected inconsistency.

@@ -133,8 +133,8 @@ func (h *Handler) handleTaskComplete(raw json.RawMessage) (any, error) {
 	}
 
 	response := map[string]any{
-		"task_id":    p.TaskID,
-		"new_state":  result.NewState.String(),
+		"task_id":     p.TaskID,
+		"new_state":   result.NewState.String(),
 		"next_action": string(result.NextAction),
 	}
 	if result.NextTask != nil {
@@ -210,11 +210,11 @@ func (h *Handler) handleVerifyRun(raw json.RawMessage) (any, error) {
 
 // specSubmitParams holds the parameters for autoforge.spec.submit.
 type specSubmitParams struct {
-	Goal               string           `json:"goal"`
-	Modules            []moduleParam    `json:"modules"`
-	AcceptanceCriteria []string         `json:"acceptance_criteria"`
-	Risks              []string         `json:"risks"`
-	Assumptions        []string         `json:"assumptions"`
+	Goal               string        `json:"goal"`
+	Modules            []moduleParam `json:"modules"`
+	AcceptanceCriteria []string      `json:"acceptance_criteria"`
+	Risks              []string      `json:"risks"`
+	Assumptions        []string      `json:"assumptions"`
 }
 
 type moduleParam struct {
@@ -247,15 +247,15 @@ func (h *Handler) handleSpecSubmit(raw json.RawMessage) (any, error) {
 	}
 
 	packet := &core.SpecHandoffPacket{
-		Goal:              p.Goal,
-		Modules:           modules,
+		Goal:               p.Goal,
+		Modules:            modules,
 		AcceptanceCriteria: p.AcceptanceCriteria,
-		Risks:             p.Risks,
-		Assumptions:       p.Assumptions,
+		Risks:              p.Risks,
+		Assumptions:        p.Assumptions,
 	}
 
-	_ = h.SpecEngine     // Future: delegate to injected spec engine
-	_ = h.PlanEngine     // Future: trigger plan generation
+	_ = h.SpecEngine // Future: delegate to injected spec engine
+	_ = h.PlanEngine // Future: trigger plan generation
 
 	return map[string]any{
 		"status":              "received",
@@ -339,11 +339,11 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 	}
 
 	response := map[string]any{
-		"card_id":   p.CardID,
-		"decision":  p.Decision,
+		"card_id":    p.CardID,
+		"decision":   p.Decision,
 		"resolution": resolution.String(),
 		"new_state":  h.Machine.CurrentState().String(),
-		"message":   fmt.Sprintf("Decision card %q resolved as %s", p.CardID, p.Decision),
+		"message":    fmt.Sprintf("Decision card %q resolved as %s", p.CardID, p.Decision),
 	}
 
 	if p.Feedback != "" {

@@ -97,19 +97,31 @@ func AggregateResults(blocks []types.HardBlock, flags []types.AdvisoryFlag) *typ
 }
 
 // resultFromBlocks computes the overall GateResult from a slice of hard blocks.
+// Uses the Enforcement field to determine severity:
+//   - "hard" → GateFAILED
+//   - "advisory", "skip_if_missing" → GateNOTVERIFIED (never demotes VERIFIED)
+//   - "" (legacy) → fallback to evidence-text heuristic
 func resultFromBlocks(blocks []types.HardBlock) types.GateResult {
 	result := types.GateVERIFIED
 	for _, c := range blocks {
 		if !c.Passed {
-			if c.Evidence == "NOT_VERIFIED" || strings.HasPrefix(c.Evidence, "NOT_VERIFIED") {
+			switch c.Enforcement {
+			case "hard":
+				return types.GateFAILED
+			case "advisory", "skip_if_missing":
 				if result == types.GateVERIFIED {
 					result = types.GateNOTVERIFIED
 				}
-			} else {
-				return types.GateFAILED
+			default: // "" legacy — fallback to evidence-text heuristic
+				if strings.HasPrefix(c.Evidence, "NOT_VERIFIED") {
+					if result == types.GateVERIFIED {
+						result = types.GateNOTVERIFIED
+					}
+				} else {
+					return types.GateFAILED
+				}
 			}
 		}
 	}
 	return result
 }
-

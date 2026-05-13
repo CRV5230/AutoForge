@@ -19,9 +19,9 @@ func (s *testSpecEngine) ReadinessGate(sp *core.SpecHandoffPacket) *types.GateRe
 	return &types.GateReport{}
 }
 func (s *testSpecEngine) HandoffPacket() (*core.SpecHandoffPacket, error) { return s.handoff, nil }
-func (s *testSpecEngine) Ask(q, a string) bool                             { return false }
-func (s *testSpecEngine) RoundCount() int                                  { return 0 }
-func (s *testSpecEngine) Convergence() bool                                { return false }
+func (s *testSpecEngine) Ask(q, a string) bool                            { return false }
+func (s *testSpecEngine) RoundCount() int                                 { return 0 }
+func (s *testSpecEngine) Convergence() bool                               { return false }
 
 // testPlanEngine implements core.PlanEngine for plan CLI tests.
 type testPlanEngine struct {
@@ -35,7 +35,9 @@ func (p *testPlanEngine) BuildDAG(sp *core.SpecHandoffPacket) (*types.TaskDAG, e
 	}
 	return nil, nil
 }
-func (p *testPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport { return &types.GateReport{} }
+func (p *testPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
 func (p *testPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
 	return nil, nil
 }
@@ -48,7 +50,7 @@ func TestPlanCmd_NoHandoff(t *testing.T) {
 	cmd := NewPlanCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "No spec handoff available") {
@@ -76,7 +78,7 @@ func TestPlanCmd_BuildsDAG(t *testing.T) {
 	cmd := NewPlanCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Plan built") {
@@ -101,7 +103,7 @@ func TestPlanCmd_BuildFails(t *testing.T) {
 	cmd := NewPlanCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "No DAG produced") && !strings.Contains(out, "Plan build failed") {

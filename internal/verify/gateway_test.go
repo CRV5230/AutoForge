@@ -465,8 +465,11 @@ func TestCheck10_HumanDecisionAudit_Pending(t *testing.T) {
 		t.Fatal(err)
 	}
 	hb := CheckHumanDecisionRequired(dir)
-	if !hb.Passed {
-		t.Fatalf("expected PASSED (ADVISORY) for pending cards, got: %s", hb.Evidence)
+	if hb.Passed {
+		t.Fatalf("expected FAILED for pending cards, got: %s", hb.Evidence)
+	}
+	if hb.Enforcement != "hard" {
+		t.Errorf("expected Enforcement=hard, got: %s", hb.Enforcement)
 	}
 	if !stringsPrefix(hb.Evidence, "ADVISORY") {
 		t.Errorf("expected ADVISORY prefix, got: %s", hb.Evidence)
@@ -677,8 +680,7 @@ func TestFlagOptimizationOpportunity(t *testing.T) {
 func TestAggregateResults_AllPassed(t *testing.T) {
 	blocks := []types.HardBlock{
 		{Name: "c1", Passed: true, Evidence: "VERIFIED"},
-		{Name: "c2", Passed: true, Evidence: "VERIFIED"},
-	}
+		{Name: "c2", Passed: true, Evidence: "VERIFIED", Enforcement: ""}}
 	report := AggregateResults(blocks, nil)
 	if report.Result != types.GateVERIFIED {
 		t.Errorf("expected VERIFIED, got %v", report.Result)
@@ -688,8 +690,7 @@ func TestAggregateResults_AllPassed(t *testing.T) {
 func TestAggregateResults_WithFailure(t *testing.T) {
 	blocks := []types.HardBlock{
 		{Name: "c1", Passed: true, Evidence: "VERIFIED"},
-		{Name: "c2", Passed: false, Evidence: "FAILED (something wrong)"},
-	}
+		{Name: "c2", Passed: false, Evidence: "FAILED (something wrong)", Enforcement: ""}}
 	report := AggregateResults(blocks, nil)
 	if report.Result != types.GateFAILED {
 		t.Errorf("expected FAILED, got %v", report.Result)
@@ -699,8 +700,7 @@ func TestAggregateResults_WithFailure(t *testing.T) {
 func TestAggregateResults_NotVerified(t *testing.T) {
 	blocks := []types.HardBlock{
 		{Name: "c1", Passed: true, Evidence: "VERIFIED"},
-		{Name: "c2", Passed: false, Evidence: "NOT_VERIFIED (no data)"},
-	}
+		{Name: "c2", Passed: false, Evidence: "NOT_VERIFIED (no data)", Enforcement: ""}}
 	report := AggregateResults(blocks, nil)
 	if report.Result != types.GateNOTVERIFIED {
 		t.Errorf("expected NOT_VERIFIED, got %v", report.Result)
@@ -709,8 +709,7 @@ func TestAggregateResults_NotVerified(t *testing.T) {
 
 func TestAggregateResults_WithAdvisories(t *testing.T) {
 	blocks := []types.HardBlock{
-		{Name: "c1", Passed: true, Evidence: "VERIFIED"},
-	}
+		{Name: "c1", Passed: true, Evidence: "VERIFIED", Enforcement: ""}}
 	flags := []types.AdvisoryFlag{
 		{Name: "Style Violation", Severity: "low", Description: "some issue"},
 	}
@@ -725,8 +724,7 @@ func TestAggregateResults_WithAdvisories(t *testing.T) {
 
 func TestAggregateResults_DriftDetected(t *testing.T) {
 	blocks := []types.HardBlock{
-		{Name: "c1", Passed: true, Evidence: "VERIFIED"},
-	}
+		{Name: "c1", Passed: true, Evidence: "VERIFIED", Enforcement: ""}}
 	flags := []types.AdvisoryFlag{
 		{Name: "Architecture Drift", Severity: "medium", Description: "unexpected dir"},
 	}

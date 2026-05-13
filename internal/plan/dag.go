@@ -25,9 +25,10 @@ func NewDAGBuilder() *DAGBuilder {
 
 // BuildDAG constructs a task DAG from a spec handoff packet using the
 // Workstream/TaskCandidate pipeline:
-//   Modules → workstreams, acceptance criteria → task candidates,
-//   interfaces → cross-module dependencies, risks → spike/gated tasks,
-//   merge similar candidates, split compound intents, validate structure.
+//
+//	Modules → workstreams, acceptance criteria → task candidates,
+//	interfaces → cross-module dependencies, risks → spike/gated tasks,
+//	merge similar candidates, split compound intents, validate structure.
 func (b *DAGBuilder) BuildDAG(handoff *core.SpecHandoffPacket) (*types.TaskDAG, error) {
 	if handoff == nil || len(handoff.Modules) == 0 {
 		return nil, fmt.Errorf("spec handoff has no modules")
@@ -152,7 +153,7 @@ func (b *DAGBuilder) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
 	if err != nil {
 		return &types.GateReport{
 			Result:     types.GateFAILED,
-			HardBlocks: []types.HardBlock{{Name: "DAG Constraints", Passed: false, Evidence: fmt.Sprintf("FAILED (%v)", err)}},
+			HardBlocks: []types.HardBlock{{Name: "DAG Constraints", Passed: false, Evidence: fmt.Sprintf("FAILED (%v)", err), Enforcement: "hard"}},
 		}
 	}
 
@@ -163,18 +164,20 @@ func (b *DAGBuilder) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
 	depth := CalculateDepth(dag)
 	withinDepth := depth <= MaxDAGDepth
 	checks = append(checks, types.HardBlock{
-		Name:     "DAG Depth",
-		Passed:   withinDepth,
-		Evidence: fmt.Sprintf("Depth %d (max %d)", depth, MaxDAGDepth),
+		Name:        "DAG Depth",
+		Passed:      withinDepth,
+		Evidence:    fmt.Sprintf("Depth %d (max %d)", depth, MaxDAGDepth),
+		Enforcement: "hard",
 	})
 
 	// Critical path check
 	_, cpLen := CriticalPath(dag)
 	withinCP := cpLen <= MaxCriticalPath
 	checks = append(checks, types.HardBlock{
-		Name:     "Critical Path",
-		Passed:   withinCP,
-		Evidence: fmt.Sprintf("Critical path %d (max %d)", cpLen, MaxCriticalPath),
+		Name:        "Critical Path",
+		Passed:      withinCP,
+		Evidence:    fmt.Sprintf("Critical path %d (max %d)", cpLen, MaxCriticalPath),
+		Enforcement: "hard",
 	})
 
 	// Overall result
@@ -403,8 +406,8 @@ func splitCandidates(candidates []TaskCandidate) []TaskCandidate {
 func candidatesToTasks(workstreams map[string]*Workstream) ([]types.Task, map[string][]string) {
 	// Flatten candidates, ordering high-risk first
 	type indexedCandidate struct {
-		cand     TaskCandidate
-		modName  string
+		cand    TaskCandidate
+		modName string
 	}
 	var flat []indexedCandidate
 	for name, ws := range workstreams {

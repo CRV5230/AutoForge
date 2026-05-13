@@ -132,7 +132,7 @@ func TestMCP_ServerStartsAndServesJSONRPC(t *testing.T) {
 	addr := ln.Addr().String()
 	ln.Close()
 
-handler := mcp.NewHandler(nil, nil, nil, nil, nil, nil)
+	handler := mcp.NewHandler(nil, nil, nil, nil, nil, nil)
 	server := mcp.NewMCPServer(addr, handler)
 
 	// Start the server in the background.

@@ -20,11 +20,11 @@ func TestMemoryCmd_NoLog(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(orig)
 
-	cmd := NewMemoryCmd()
+	cmd := NewMemoryCmd(&Runtime{ProjectDir: dir})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED") {
@@ -41,11 +41,11 @@ func TestMemoryCmd_EmptyLog(t *testing.T) {
 	os.MkdirAll(".autoforge", 0755)
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte{}, 0644)
 
-	cmd := NewMemoryCmd()
+	cmd := NewMemoryCmd(&Runtime{ProjectDir: dir})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED") {
@@ -86,11 +86,11 @@ func TestMemoryCmd_ValidChain(t *testing.T) {
 
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(string(d1w)+"\n"+string(d2w)+"\n"), 0644)
 
-	cmd := NewMemoryCmd()
+	cmd := NewMemoryCmd(&Runtime{ProjectDir: dir})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "OK") {
@@ -113,11 +113,11 @@ func TestMemoryCmd_TamperedChain(t *testing.T) {
 	d2w, _ := json.Marshal(entry2)
 	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(string(d1w)+"\n"+string(d2w)+"\n"), 0644)
 
-	cmd := NewMemoryCmd()
+	cmd := NewMemoryCmd(&Runtime{ProjectDir: dir})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED") {

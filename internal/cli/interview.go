@@ -2,6 +2,10 @@ package cli
 
 import (
 	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/autoforge/autoforge/internal/core"
@@ -12,6 +16,8 @@ import (
 func NewInterviewCmd(rt *Runtime) *cobra.Command {
 	var nonInteractive bool
 
+	specPath := filepath.Join(rt.ProjectDir, ".autoforge", "spec.json")
+
 	cmd := &cobra.Command{
 		Use:   "interview",
 		Short: "Run the spec interview engine",
@@ -19,25 +25,44 @@ func NewInterviewCmd(rt *Runtime) *cobra.Command {
 
 In non-interactive mode (--non-interactive), reads canned answers from stdin
 to support testing and automation. Each answer should be on its own line.`,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if nonInteractive {
-				runNonInteractive(cmd, rt.SpecEngine)
-				return
+				if err := runNonInteractive(cmd, rt.SpecEngine); err != nil {
+					return err
+				}
+			} else {
+				// Interactive mode: launch the interview engine.
+				cmd.Println("Interview engine started (convergence-budgeted, max 20 questions)")
+				cmd.Printf("  Rounds: %d\n", rt.SpecEngine.RoundCount())
+				cmd.Println("  Ready to hand off to Plan Engine: use 'autoforge plan' when ready")
+
+				packet, err := rt.SpecEngine.RunInterview()
+				if err != nil {
+					cmd.PrintErrf("Interview failed: %v\n", err)
+					return fmt.Errorf("interview failed: %w", err)
+				}
+				if packet != nil {
+					cmd.Printf("Interview complete: goal=%q, modules=%d\n", packet.Goal, len(packet.Modules))
+				}
 			}
 
-			// Interactive mode: launch the interview engine.
-			cmd.Println("Interview engine started (convergence-budgeted, max 20 questions)")
-			cmd.Printf("  Rounds: %d\n", rt.SpecEngine.RoundCount())
-			cmd.Println("  Ready to hand off to Plan Engine: use 'autoforge plan' when ready")
-
-			packet, err := rt.SpecEngine.RunInterview()
+			// Persist spec snapshot after interview.
+			handoff, err := rt.SpecEngine.HandoffPacket()
+			if err != nil || handoff == nil {
+				return nil // nothing to persist
+			}
+			if err := os.MkdirAll(filepath.Dir(specPath), 0755); err != nil {
+				return fmt.Errorf("create .autoforge dir: %w", err)
+			}
+			data, err := json.MarshalIndent(handoff, "", "  ")
 			if err != nil {
-				cmd.PrintErrf("Interview failed: %v\n", err)
-				return
+				return fmt.Errorf("marshal spec: %w", err)
 			}
-			if packet != nil {
-				cmd.Printf("Interview complete: goal=%q, modules=%d\n", packet.Goal, len(packet.Modules))
+			if err := os.WriteFile(specPath, data, 0644); err != nil {
+				return fmt.Errorf("write spec.json: %w", err)
 			}
+			cmd.Printf("Spec persisted to %s\n", specPath)
+			return nil
 		},
 	}
 
@@ -46,7 +71,7 @@ to support testing and automation. Each answer should be on its own line.`,
 }
 
 // runNonInteractive reads canned answers from stdin and feeds them to the engine.
-func runNonInteractive(cmd *cobra.Command, engine core.SpecEngine) {
+func runNonInteractive(cmd *cobra.Command, engine core.SpecEngine) error {
 	scanner := bufio.NewScanner(cmd.InOrStdin())
 	var answers []string
 	for scanner.Scan() {
@@ -58,12 +83,12 @@ func runNonInteractive(cmd *cobra.Command, engine core.SpecEngine) {
 	}
 	if err := scanner.Err(); err != nil {
 		cmd.PrintErrf("Error reading stdin: %v\n", err)
-		return
+		return fmt.Errorf("error reading stdin: %w", err)
 	}
 
 	if len(answers) == 0 {
 		cmd.PrintErrln("No input provided on stdin")
-		return
+		return fmt.Errorf("no input provided on stdin")
 	}
 
 	// Feed answers to the engine (one per round).
@@ -75,4 +100,5 @@ func runNonInteractive(cmd *cobra.Command, engine core.SpecEngine) {
 	if engine.Convergence() {
 		cmd.Println("Interview converged")
 	}
+	return nil
 }

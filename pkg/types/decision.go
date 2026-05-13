@@ -6,7 +6,7 @@ import "time"
 type DecisionCardStatus int
 
 const (
-	CardCREATED   DecisionCardStatus = iota
+	CardCREATED DecisionCardStatus = iota
 	CardPRESENTED
 	CardPENDING
 	CardEXPIRED

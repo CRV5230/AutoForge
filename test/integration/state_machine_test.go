@@ -18,7 +18,7 @@ func (l *inMemLogger) Append(entry types.EventLogEntry) error {
 	return nil
 }
 func (l *inMemLogger) Replay(fromEventID string) ([]types.EventLogEntry, error) { return nil, nil }
-func (l *inMemLogger) Validate() error                                            { return nil }
+func (l *inMemLogger) Validate() error                                          { return nil }
 
 // TestStateMachine_AllValidTransitions exercises every defined valid transition.
 func TestStateMachine_AllValidTransitions(t *testing.T) {
@@ -46,24 +46,56 @@ func TestStateMachine_AllValidTransitions(t *testing.T) {
 		{"FAILED -> HUMAN_REQUIRED (class_7_8)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed") }, types.StateHUMAN_REQUIRED, "class_7_8"},
 
 		// RETRYING transitions
-		{"RETRYING -> RUNNING (retry_success)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateRETRYING, "class_1_2") }, types.StateRUNNING, "retry_success"},
-		{"RETRYING -> BLOCKED (retry_exhausted)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateRETRYING, "class_1_2") }, types.StateBLOCKED, "retry_exhausted"},
+		{"RETRYING -> RUNNING (retry_success)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateRETRYING, "class_1_2")
+		}, types.StateRUNNING, "retry_success"},
+		{"RETRYING -> BLOCKED (retry_exhausted)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateRETRYING, "class_1_2")
+		}, types.StateBLOCKED, "retry_exhausted"},
 
 		// FIX_TASK_CREATED
-		{"FIX_TASK -> RUNNING (fix_complete)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateFIX_TASK_CREATED, "class_2") }, types.StateRUNNING, "fix_complete"},
+		{"FIX_TASK -> RUNNING (fix_complete)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateFIX_TASK_CREATED, "class_2")
+		}, types.StateRUNNING, "fix_complete"},
 
 		// REPLAN_REQUIRED
-		{"REPLAN -> HUMAN (replan_ready)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateREPLAN_REQUIRED, "class_4_5") }, types.StateHUMAN_REQUIRED, "replan_ready"},
+		{"REPLAN -> HUMAN (replan_ready)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateREPLAN_REQUIRED, "class_4_5")
+		}, types.StateHUMAN_REQUIRED, "replan_ready"},
 
 		// SPEC_REVISION_REQUIRED
-		{"SPEC_REVISE -> HUMAN (spec_revise_ready)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateSPEC_REVISION_REQUIRED, "class_6") }, types.StateHUMAN_REQUIRED, "spec_revise_ready"},
+		{"SPEC_REVISE -> HUMAN (spec_revise_ready)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateSPEC_REVISION_REQUIRED, "class_6")
+		}, types.StateHUMAN_REQUIRED, "spec_revise_ready"},
 
 		// HUMAN_REQUIRED
-		{"HUMAN -> RUNNING (human_approved)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateHUMAN_REQUIRED, "class_7_8") }, types.StateRUNNING, "human_approved"},
-		{"HUMAN -> BLOCKED (human_blocked)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateHUMAN_REQUIRED, "class_7_8") }, types.StateBLOCKED, "human_blocked"},
+		{"HUMAN -> RUNNING (human_approved)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateHUMAN_REQUIRED, "class_7_8")
+		}, types.StateRUNNING, "human_approved"},
+		{"HUMAN -> BLOCKED (human_blocked)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateHUMAN_REQUIRED, "class_7_8")
+		}, types.StateBLOCKED, "human_blocked"},
 
 		// BLOCKED
-		{"BLOCKED -> RUNNING (unblocked)", func(m *core.Machine) { m.Start(); m.Transition(types.StateFAILED_CLASSIFIED, "task_failed"); m.Transition(types.StateBLOCKED, "class_3") }, types.StateRUNNING, "unblocked"},
+		{"BLOCKED -> RUNNING (unblocked)", func(m *core.Machine) {
+			m.Start()
+			m.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+			m.Transition(types.StateBLOCKED, "class_3")
+		}, types.StateRUNNING, "unblocked"},
 
 		// RECOVERED
 		{"RECOVERED -> IDLE (session_start)", func(m *core.Machine) { m.Start(); m.Stop() }, types.StateIDLE, "session_start"},
@@ -128,11 +160,11 @@ func TestStateMachine_TransitionLogsPayload(t *testing.T) {
 	logger := &inMemLogger{}
 	m := core.NewMachine(logger)
 
-	m.Start() // IDLE -> RUNNING
+	m.Start()                                                 // IDLE -> RUNNING
 	m.Transition(types.StateFAILED_CLASSIFIED, "task_failed") // RUNNING -> FAILED
-	m.Transition(types.StateRETRYING, "class_1_2")             // FAILED -> RETRYING
-	m.Transition(types.StateRUNNING, "retry_success")           // RETRYING -> RUNNING
-	m.Stop()                                                    // RUNNING -> RECOVERED
+	m.Transition(types.StateRETRYING, "class_1_2")            // FAILED -> RETRYING
+	m.Transition(types.StateRUNNING, "retry_success")         // RETRYING -> RUNNING
+	m.Stop()                                                  // RUNNING -> RECOVERED
 
 	if len(logger.entries) != 5 {
 		t.Fatalf("expected 5 event entries, got %d", len(logger.entries))

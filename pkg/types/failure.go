@@ -4,14 +4,14 @@ package types
 type FailureClass int
 
 const (
-	FailureTransient       FailureClass = iota + 1 // Class 1: timeout, network, rate limit
-	FailureDeterministic                            // Class 2: build fail, test fail, lint error
-	FailureTaskDefinition                           // Class 3: vague task, missing context
-	FailurePlanStructural                            // Class 4: wrong DAG dep, interface mismatch
-	FailureSpecContradiction                         // Class 5: contradictory criteria, missing boundary
-	FailureVerificationGap                           // Class 6: code exists but evidence missing
-	FailureMemoryCorruption                          // Class 7: event log can't replay, corruption
-	FailureHighRiskIrreversible                      // Class 8: db migration, file deletion, security change
+	FailureTransient            FailureClass = iota + 1 // Class 1: timeout, network, rate limit
+	FailureDeterministic                                // Class 2: build fail, test fail, lint error
+	FailureTaskDefinition                               // Class 3: vague task, missing context
+	FailurePlanStructural                               // Class 4: wrong DAG dep, interface mismatch
+	FailureSpecContradiction                            // Class 5: contradictory criteria, missing boundary
+	FailureVerificationGap                              // Class 6: code exists but evidence missing
+	FailureMemoryCorruption                             // Class 7: event log can't replay, corruption
+	FailureHighRiskIrreversible                         // Class 8: db migration, file deletion, security change
 )
 
 func (f FailureClass) String() string {
@@ -39,10 +39,10 @@ func (f FailureClass) String() string {
 
 // RecoveryStrategy defines the action to take for a given failure class.
 type RecoveryStrategy struct {
-	ClassName      string `json:"class_name"`
-	MaxRetries     int    `json:"max_retries"`
-	RequiresHuman  bool   `json:"requires_human"`
-	AutoRecover    bool   `json:"auto_recover"`
-	Action         string `json:"action"` // "retry", "fix_task", "block", "replan", "spec_revise", "stop"
-	TargetState    string `json:"target_state"`
+	ClassName     string `json:"class_name"`
+	MaxRetries    int    `json:"max_retries"`
+	RequiresHuman bool   `json:"requires_human"`
+	AutoRecover   bool   `json:"auto_recover"`
+	Action        string `json:"action"` // "retry", "fix_task", "block", "replan", "spec_revise", "stop"
+	TargetState   string `json:"target_state"`
 }

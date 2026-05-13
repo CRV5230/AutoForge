@@ -18,7 +18,7 @@ func (l *testEventLogger) Append(entry types.EventLogEntry) error {
 	return nil
 }
 func (l *testEventLogger) Replay(fromEventID string) ([]types.EventLogEntry, error) { return nil, nil }
-func (l *testEventLogger) Validate() error { return nil }
+func (l *testEventLogger) Validate() error                                          { return nil }
 
 type mockEventLogger struct{}
 
@@ -809,5 +809,123 @@ func TestNilEventLoggerDoesNotCrash(t *testing.T) {
 	}
 	if m.CurrentState() != types.StateRECOVERED {
 		t.Errorf("expected RECOVERED, got %s", m.CurrentState())
+	}
+}
+
+// --- Fix #3 Acceptance Tests (Two-Step Failure Transition + Replay) ---
+
+func TestHandleTaskFailure_LogsTwoStateTransitions(t *testing.T) {
+	logger := &testEventLogger{}
+	m := NewMachine(logger)
+	m.Start()
+
+	_, err := m.CompleteTaskAndAdvance("T1",
+		json.RawMessage(`{"status":"failed","error":"connection refused"}`), nil)
+	if err != nil {
+		t.Fatalf("CompleteTaskAndAdvance failed: %v", err)
+	}
+
+	// Count EventStateTransition entries — should be at least 2 (RUNNING->FAILED_CLASSIFIED and FAILED_CLASSIFIED->RETRYING)
+	// plus the initial Start() transition (IDLE->RUNNING)
+	transitionCount := 0
+	for _, e := range logger.entries {
+		if e.EventType == types.EventStateTransition {
+			transitionCount++
+		}
+	}
+	if transitionCount < 3 {
+		t.Errorf("expected at least 3 state transitions (1 from Start + 2 from failure), got %d", transitionCount)
+	}
+}
+
+func TestReplay_FailureStateReconstructed(t *testing.T) {
+	// Build a failure path via event log entries and replay it.
+	startPayload, _ := json.Marshal(map[string]string{"from": "IDLE", "to": "RUNNING", "trigger": "start"})
+	failEntryPayload, _ := json.Marshal(map[string]string{"from": "RUNNING", "to": "FAILED_CLASSIFIED", "trigger": "task_failed"})
+	routePayload, _ := json.Marshal(map[string]string{"from": "FAILED_CLASSIFIED", "to": "HUMAN_REQUIRED", "trigger": "class_7_8"})
+
+	events := []types.EventLogEntry{
+		{EventID: "e1", EventType: types.EventStateTransition, Payload: startPayload},
+		{EventID: "e2", EventType: types.EventTaskFailed, Payload: json.RawMessage(`{"task_id":"T1","evidence":"corruption detected"}`)},
+		{EventID: "e3", EventType: types.EventFailureClassified, Payload: json.RawMessage(`{"class":"MEMORY_CORRUPTION"}`)},
+		{EventID: "e4", EventType: types.EventStateTransition, Payload: failEntryPayload},
+		{EventID: "e5", EventType: types.EventStateTransition, Payload: routePayload},
+	}
+
+	m := NewMachine(nil)
+	if err := m.Replay(events); err != nil {
+		t.Fatalf("Replay failed: %v", err)
+	}
+	if m.CurrentState() != types.StateHUMAN_REQUIRED {
+		t.Errorf("expected HUMAN_REQUIRED, got %s", m.CurrentState())
+	}
+}
+
+func TestReplayFullCycle_FaultInjection(t *testing.T) {
+	// Simulate a full cycle with a failure injected mid-stream.
+	startPayload, _ := json.Marshal(map[string]string{"from": "IDLE", "to": "RUNNING", "trigger": "start"})
+	failEntryPayload, _ := json.Marshal(map[string]string{"from": "RUNNING", "to": "FAILED_CLASSIFIED", "trigger": "task_failed"})
+	retryPayload, _ := json.Marshal(map[string]string{"from": "FAILED_CLASSIFIED", "to": "RETRYING", "trigger": "class_1_2"})
+	recoverPayload, _ := json.Marshal(map[string]string{"from": "RETRYING", "to": "RUNNING", "trigger": "retry_success"})
+	donePayload, _ := json.Marshal(map[string]string{"from": "RUNNING", "to": "RECOVERED", "trigger": "all_done"})
+
+	events := []types.EventLogEntry{
+		{EventID: "e1", EventType: types.EventStateTransition, Payload: startPayload},
+		{EventID: "e2", EventType: types.EventStateTransition, Payload: failEntryPayload},
+		{EventID: "e3", EventType: types.EventStateTransition, Payload: retryPayload},
+		{EventID: "e4", EventType: types.EventStateTransition, Payload: recoverPayload},
+		{EventID: "e5", EventType: types.EventStateTransition, Payload: donePayload},
+	}
+
+	m := NewMachine(nil)
+	if err := m.Replay(events); err != nil {
+		t.Fatalf("Replay failed: %v", err)
+	}
+	if m.CurrentState() != types.StateRECOVERED {
+		t.Errorf("expected RECOVERED, got %s", m.CurrentState())
+	}
+}
+
+func TestHandleTaskFailure_InvalidClass_DefaultsToClass1_2(t *testing.T) {
+	// All failure classes mapped in triggerMap fall through to a valid trigger.
+	// If somehow an unknown class slips through, trigger defaults to "class_1_2".
+	logger := &testEventLogger{}
+	m := NewMachine(logger)
+	m.Start()
+
+	_, err := m.CompleteTaskAndAdvance("T1",
+		json.RawMessage(`{"status":"failed","error":"unknown error pattern"}`), nil)
+	if err != nil {
+		t.Fatalf("CompleteTaskAndAdvance failed: %v", err)
+	}
+
+	// Unknown errors classify as FailureTransient (class_1_2) as per the default case in ClassifyFailure.
+	if m.CurrentState() != types.StateRETRYING {
+		t.Errorf("expected RETRYING, got %s", m.CurrentState())
+	}
+
+	// Verify both EventStateTransition entries exist with correct triggers.
+	hasTaskFailed := false
+	hasClass1_2 := false
+	for _, e := range logger.entries {
+		if e.EventType != types.EventStateTransition {
+			continue
+		}
+		var p struct {
+			Trigger string `json:"trigger"`
+		}
+		json.Unmarshal(e.Payload, &p)
+		if p.Trigger == "task_failed" {
+			hasTaskFailed = true
+		}
+		if p.Trigger == "class_1_2" {
+			hasClass1_2 = true
+		}
+	}
+	if !hasTaskFailed {
+		t.Error("expected 'task_failed' trigger in state transition events")
+	}
+	if !hasClass1_2 {
+		t.Error("expected 'class_1_2' trigger in state transition events")
 	}
 }

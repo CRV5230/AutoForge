@@ -6,14 +6,18 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/autoforge/autoforge/pkg/types"
 	"github.com/spf13/cobra"
 )
 
 // NewMemoryCmd creates the "autoforge memory" cobra command with its "check" subcommand.
-func NewMemoryCmd() *cobra.Command {
+func NewMemoryCmd(rt *Runtime) *cobra.Command {
+	eventLogPath := filepath.Join(rt.ProjectDir, ".autoforge", "event.log")
+
 	cmd := &cobra.Command{
 		Use:   "memory",
 		Short: "Event log and state memory commands",
@@ -22,27 +26,29 @@ func NewMemoryCmd() *cobra.Command {
 	cmd.AddCommand(&cobra.Command{
 		Use:   "check",
 		Short: "Verify event log integrity",
-		Long:  "Read .autoforge/event.log, validate the SHA-256 hash chain, and report integrity status.",
-		Run:   runMemoryCheck,
+		Long:  "Read " + eventLogPath + ", validate the SHA-256 hash chain, and report integrity status.",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runMemoryCheck(cmd, eventLogPath)
+		},
 	})
 
 	return cmd
 }
 
-func runMemoryCheck(cmd *cobra.Command, args []string) {
-	data, err := os.ReadFile(".autoforge/event.log")
+func runMemoryCheck(cmd *cobra.Command, path string) error {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			cmd.Println("NOT VERIFIED: no event log found")
-			return
+			return fmt.Errorf("not verified: no event log found")
 		}
 		cmd.Println("NOT VERIFIED:", err)
-		return
+		return fmt.Errorf("not verified: %w", err)
 	}
 
 	if len(bytes.TrimSpace(data)) == 0 {
 		cmd.Println("NOT VERIFIED: event log is empty")
-		return
+		return fmt.Errorf("not verified: event log is empty")
 	}
 
 	var entries []types.EventLogEntry
@@ -56,30 +62,31 @@ func runMemoryCheck(cmd *cobra.Command, args []string) {
 		var entry types.EventLogEntry
 		if err := json.Unmarshal(line, &entry); err != nil {
 			cmd.Printf("NOT VERIFIED: invalid JSON at entry %d: %v\n", len(entries), err)
-			return
+			return fmt.Errorf("not verified: invalid JSON at entry %d: %w", len(entries), err)
 		}
 		entries = append(entries, entry)
 	}
 	if err := scanner.Err(); err != nil {
 		cmd.Println("NOT VERIFIED: read error:", err)
-		return
+		return fmt.Errorf("not verified: read error: %w", err)
 	}
 
 	if len(entries) == 0 {
 		cmd.Println("NOT VERIFIED: no entries found in event log")
-		return
+		return fmt.Errorf("not verified: no entries found in event log")
 	}
 
 	for i, e := range entries {
 		if i == 0 {
 			if e.PrevHash != "" {
 				cmd.Printf("NOT VERIFIED: entry %d: expected empty PrevHash, got %q\n", i, e.PrevHash)
-				return
+				return fmt.Errorf("not verified: entry %d: expected empty PrevHash, got %q", i, e.PrevHash)
 			}
 		} else if e.PrevHash != entries[i-1].Checksum {
 			cmd.Printf("NOT VERIFIED: entry %d: PrevHash mismatch: got %q, expected %q\n",
 				i, e.PrevHash, entries[i-1].Checksum)
-			return
+			return fmt.Errorf("not verified: entry %d: PrevHash mismatch: got %q, expected %q",
+				i, e.PrevHash, entries[i-1].Checksum)
 		}
 
 		saved := e.Checksum
@@ -87,14 +94,15 @@ func runMemoryCheck(cmd *cobra.Command, args []string) {
 		j, err := json.Marshal(e)
 		if err != nil {
 			cmd.Printf("NOT VERIFIED: entry %d: marshal error: %v\n", i, err)
-			return
+			return fmt.Errorf("not verified: entry %d: marshal error: %w", i, err)
 		}
 		h := sha256.Sum256(j)
 		if saved != hex.EncodeToString(h[:]) {
 			cmd.Printf("NOT VERIFIED: entry %d: Checksum mismatch\n", i)
-			return
+			return fmt.Errorf("not verified: entry %d: Checksum mismatch", i)
 		}
 	}
 
 	cmd.Printf("OK: event log hash chain verified (%d entries)\n", len(entries))
+	return nil
 }

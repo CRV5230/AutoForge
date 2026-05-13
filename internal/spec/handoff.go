@@ -34,12 +34,12 @@ func AssembleHandoff(goal string, modules []core.ModuleSpec, criteria, risks, as
 	}
 
 	return &core.SpecHandoffPacket{
-		Goal:              goal,
-		Modules:           mods,
+		Goal:               goal,
+		Modules:            mods,
 		AcceptanceCriteria: ac,
-		Risks:             rs,
-		Assumptions:       as,
-		Unresolved:        ur,
+		Risks:              rs,
+		Assumptions:        as,
+		Unresolved:         ur,
 	}
 }
 

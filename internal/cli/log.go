@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/autoforge/autoforge/pkg/types"
@@ -12,12 +13,14 @@ import (
 )
 
 // NewLogCmd creates the "autoforge log" cobra command.
-func NewLogCmd() *cobra.Command {
+func NewLogCmd(rt *Runtime) *cobra.Command {
+	eventLogPath := filepath.Join(rt.ProjectDir, ".autoforge", "event.log")
+
 	return &cobra.Command{
 		Use:   "log",
 		Short: "Display recent event log entries",
 		Run: func(cmd *cobra.Command, args []string) {
-			data, err := os.ReadFile(".autoforge/event.log")
+			data, err := os.ReadFile(eventLogPath)
 			if err != nil {
 				if os.IsNotExist(err) {
 					cmd.Println("No event log found")

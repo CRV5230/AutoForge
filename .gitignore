@@ -2,6 +2,7 @@
 
 # Build output
 /autoforge
+cmd/autoforge/autoforge
 
 # Runtime state (generated)
 .autoforge/

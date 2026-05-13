@@ -13,8 +13,7 @@ func TestRenderCard_5LineFormat(t *testing.T) {
 		Result: types.GateVERIFIED,
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
-			{Name: "test", Passed: true},
-		},
+			{Name: "test", Passed: true, Enforcement: ""}},
 	}
 	card := RenderCard(report, types.StateRUNNING)
 
@@ -46,8 +45,7 @@ func TestRenderCard_Verified(t *testing.T) {
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
 			{Name: "test", Passed: true},
-			{Name: "build", Passed: true},
-		},
+			{Name: "build", Passed: true, Enforcement: ""}},
 	}
 	card := RenderCard(report, types.StateRUNNING)
 
@@ -75,8 +73,7 @@ func TestRenderCard_Failed(t *testing.T) {
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
 			{Name: "test", Passed: false, Evidence: "test:23: undefined x"},
-			{Name: "build", Passed: false, Evidence: "build timeout"},
-		},
+			{Name: "build", Passed: false, Evidence: "build timeout", Enforcement: ""}},
 	}
 	card := RenderCard(report, types.StateRUNNING)
 
@@ -101,8 +98,7 @@ func TestRenderCard_RequiresHuman(t *testing.T) {
 	report := types.GateReport{
 		Result: types.GateREQUIRESHUMAN,
 		HardBlocks: []types.HardBlock{
-			{Name: "lint", Passed: true},
-		},
+			{Name: "lint", Passed: true, Enforcement: ""}},
 		AdvisoryFlags: []types.AdvisoryFlag{
 			{Name: "api-change", Severity: "high", Description: "Breaking API change detected"},
 		},
@@ -125,8 +121,7 @@ func TestRenderCard_AdvisoryHasYellowItems(t *testing.T) {
 		Result: types.GateADVISORY,
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
-			{Name: "test", Passed: true},
-		},
+			{Name: "test", Passed: true, Enforcement: ""}},
 		AdvisoryFlags: []types.AdvisoryFlag{
 			{Name: "deprecation", Severity: "medium", Description: "Uses deprecated API"},
 			{Name: "perf", Severity: "high", Description: "O(n^2) loop in hot path"},
@@ -159,8 +154,7 @@ func TestRenderCard_DriftDetected(t *testing.T) {
 		Result:        types.GateADVISORY,
 		DriftDetected: true,
 		HardBlocks: []types.HardBlock{
-			{Name: "lint", Passed: true},
-		},
+			{Name: "lint", Passed: true, Enforcement: ""}},
 	}
 	card := RenderCard(report, types.StateIDLE)
 
@@ -191,8 +185,7 @@ func TestSurfaceRenderCard(t *testing.T) {
 	report := &types.GateReport{
 		Result: types.GateVERIFIED,
 		HardBlocks: []types.HardBlock{
-			{Name: "build", Passed: true, Evidence: "ok"},
-		},
+			{Name: "build", Passed: true, Evidence: "ok", Enforcement: ""}},
 	}
 	card := s.RenderCard(report, types.StateRUNNING)
 	if card == nil {
@@ -208,8 +201,7 @@ func TestDecisionCard_Lifecycle(t *testing.T) {
 	report := &types.GateReport{
 		Result: types.GateVERIFIED,
 		HardBlocks: []types.HardBlock{
-			{Name: "build", Passed: true},
-		},
+			{Name: "build", Passed: true, Enforcement: ""}},
 	}
 
 	// CREATED
@@ -257,8 +249,7 @@ func TestDecisionCard_TimeoutExpiry(t *testing.T) {
 	report := &types.GateReport{
 		Result: types.GateREQUIRESHUMAN,
 		HardBlocks: []types.HardBlock{
-			{Name: "check", Passed: false},
-		},
+			{Name: "check", Passed: false, Enforcement: ""}},
 	}
 
 	card := s.RenderCard(report, types.StateRUNNING)
@@ -289,8 +280,7 @@ func TestDecisionCard_SingleCardEnforced(t *testing.T) {
 	report := &types.GateReport{
 		Result: types.GateREQUIRESHUMAN,
 		HardBlocks: []types.HardBlock{
-			{Name: "check", Passed: false},
-		},
+			{Name: "check", Passed: false, Enforcement: ""}},
 	}
 
 	card1 := s.RenderCard(report, types.StateRUNNING)

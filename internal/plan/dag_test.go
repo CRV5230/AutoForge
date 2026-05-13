@@ -244,9 +244,9 @@ func TestBuildDAG_VagueSpec(t *testing.T) {
 		// One vague risk (→ spike), one generic risk (→ human-decision),
 		// one high-risk keyword (→ gated)
 		Risks: []string{
-			"uncertain performance impact",       // vague → spike
-			"user acceptance unclear",            // vague → spike
-			"team bandwidth availability",        // generic → human-decision
+			"uncertain performance impact", // vague → spike
+			"user acceptance unclear",      // vague → spike
+			"team bandwidth availability",  // generic → human-decision
 		},
 		Unresolved: []string{"What database to use"},
 	}

@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/autoforge/autoforge/internal/core"
@@ -14,26 +16,43 @@ import (
 // NewRunCmd creates the "autoforge run" cobra command.
 func NewRunCmd(rt *Runtime) *cobra.Command {
 	var maxTasks int
+	planPath := filepath.Join(rt.ProjectDir, ".autoforge", "plan.json")
+	evidenceDir := filepath.Join(rt.ProjectDir, ".autoforge", "evidence")
 
 	cmd := &cobra.Command{
 		Use:   "run",
 		Short: "Run the state machine execution loop",
-		Long: `Start the state machine and drive a bounded execution loop that dispatches
+		Long: `ALPHA NOTICE: This is an alpha-quality release (0.1.0-alpha). Task execution is
+simulated with synthetic evidence. Do not run against production repositories.
+Full Codex integration is planned for the beta release.
+
+Start the state machine and drive a bounded execution loop that dispatches
 tasks from the active frontier until N tasks complete or a phase boundary is reached.
 
 In Alpha, task execution is simulated: each task is immediately completed with
 synthetic success evidence. Beta will integrate with real Codex execution.`,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := rt.Machine.Start(); err != nil {
-				cmd.PrintErrf("Start failed: %v\n", err)
-				return
+				return fmt.Errorf("start failed: %w", err)
 			}
 
 			// Build or load the DAG.
 			dag, err := rt.PlanEngine.BuildDAG(nil)
 			if err != nil || dag == nil || len(dag.Tasks) == 0 {
-				// Use a built-in demo DAG for the self-loop.
-				dag = buildDemoDAG()
+				// Fallback: try to load plan from file.
+				data, readErr := os.ReadFile(planPath)
+				if readErr == nil {
+					dag = &types.TaskDAG{}
+					if json.Unmarshal(data, dag) != nil {
+						dag = buildDemoDAG()
+					}
+				} else {
+					dag = buildDemoDAG()
+				}
+			}
+
+			if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+				return fmt.Errorf("create evidence dir: %w", err)
 			}
 
 			completed := 0
@@ -65,23 +84,32 @@ synthetic success evidence. Beta will integrate with real Codex execution.`,
 				evidence := json.RawMessage(fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID))
 				result, err := rt.Machine.CompleteTaskAndAdvance(task.ID, evidence, dag)
 				if err != nil {
-					cmd.PrintErrf("Task %s failed: %v\n", task.ID, err)
-					return
+					return fmt.Errorf("task %s failed: %w", task.ID, err)
 				}
+
+				// Persist evidence.
+				evidenceFile := filepath.Join(evidenceDir, task.ID+".json")
+				evData, _ := json.MarshalIndent(map[string]any{
+					"task_id":  task.ID,
+					"status":   "ok",
+					"evidence": string(evidence),
+					"result":   result,
+				}, "", "  ")
+				os.WriteFile(evidenceFile, evData, 0644)
 
 				cmd.Printf("  → %s, next: %s\n", task.ID, string(result.NextAction))
 				if result.NextTask != nil {
 					cmd.Printf("  → next task: %s\n", result.NextTask.ID)
 				}
 				if result.FailureClass != nil {
-					cmd.PrintErrf("  → FAILURE: %s\n", result.FailureClass)
-					return
+					return fmt.Errorf("task %s FAILURE: %s", task.ID, result.FailureClass)
 				}
 
 				completed++
 			}
 
 			cmd.Printf("Run complete: %d task(s) executed, machine state: %s\n", completed, rt.Machine.CurrentState())
+			return nil
 		},
 	}
 

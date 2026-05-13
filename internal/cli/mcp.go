@@ -21,7 +21,7 @@ func NewMCPCmd(rt *Runtime) *cobra.Command {
 can connect to for task dispatch, verification, and decision flow.
 
 The server listens on localhost. Use --port 0 for a random port.`,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			addr := fmt.Sprintf("127.0.0.1:%d", port)
 
 			handler := mcp.NewHandler(rt.Machine, rt.EventLog, rt.SpecEngine, rt.PlanEngine, rt.VerifyGateway, rt.ConfirmSurface)
@@ -39,8 +39,7 @@ The server listens on localhost. Use --port 0 for a random port.`,
 			for server.Port() == 0 {
 				select {
 				case err := <-errCh:
-					cmd.PrintErrf("Server failed to start: %v\n", err)
-					return
+					return fmt.Errorf("server failed to start: %w", err)
 				default:
 				}
 			}
@@ -56,15 +55,14 @@ The server listens on localhost. Use --port 0 for a random port.`,
 			case sig := <-sigCh:
 				cmd.Printf("Received %s, shutting down gracefully...\n", sig)
 			case err := <-errCh:
-				cmd.PrintErrf("Server error: %v\n", err)
-				return
+				return fmt.Errorf("server error: %w", err)
 			}
 
 			if err := server.Stop(); err != nil {
-				cmd.PrintErrf("Shutdown error: %v\n", err)
-				return
+				return fmt.Errorf("shutdown error: %w", err)
 			}
 			cmd.Println("MCP server stopped")
+			return nil
 		},
 	}
 

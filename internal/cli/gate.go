@@ -14,11 +14,10 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 		Use:   "gate",
 		Short: "Evaluate and display a gate summary",
 		Long:  "Run gate checks and display a 5-line DecisionCard summary for the current state.",
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			dir, err := os.Getwd()
 			if err != nil {
-				cmd.Printf("Error getting working directory: %v\n", err)
-				return
+				return err
 			}
 			g := &verify.Gateway{RootDir: dir}
 			report := g.RunChecks(nil, nil)
@@ -28,6 +27,7 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 			cmd.Println(card.NeedsReview)
 			cmd.Println(card.Risk)
 			cmd.Println(card.Decision)
+			return nil
 		},
 	}
 }

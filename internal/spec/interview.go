@@ -12,7 +12,7 @@ import (
 type EntityType int
 
 const (
-	EntityCore       EntityType = iota
+	EntityCore EntityType = iota
 	EntitySupporting
 	EntityExternal
 )
@@ -70,13 +70,13 @@ type Entity struct {
 
 // ExtractionResult represents entities and spec fields extracted from a single answer.
 type ExtractionResult struct {
-	Goal               string
-	ModuleCandidates   []core.ModuleSpec
+	Goal                string
+	ModuleCandidates    []core.ModuleSpec
 	InterfaceCandidates []string
-	Risks              []string
-	Assumptions        []string
-	Criteria           []string
-	Unresolved         []string
+	Risks               []string
+	Assumptions         []string
+	Criteria            []string
+	Unresolved          []string
 }
 
 // QA records a single question-and-answer exchange.
@@ -87,20 +87,20 @@ type QA struct {
 
 // InterviewEngine manages the deep interview process for spec generation.
 type InterviewEngine struct {
-	roundCount       int
-	entities         []Entity
-	convergence      bool
-	previousEntities []Entity
-	previousGoal     string
-	previousModules  int
-	qaLog            []QA
-	goal             string
-	modules          []core.ModuleSpec
+	roundCount         int
+	entities           []Entity
+	convergence        bool
+	previousEntities   []Entity
+	previousGoal       string
+	previousModules    int
+	qaLog              []QA
+	goal               string
+	modules            []core.ModuleSpec
 	acceptanceCriteria []string
-	risks            []string
-	assumptions      []string
-	unresolved       []string
-	lastExtraction   ExtractionResult
+	risks              []string
+	assumptions        []string
+	unresolved         []string
+	lastExtraction     ExtractionResult
 }
 
 // sectionHeaderRe matches section headers like "Goal:", "Modules:", "Acceptance Criteria:", etc.
@@ -128,6 +128,12 @@ func (ie *InterviewEngine) Ask(question, answer string) bool {
 
 	// Extract entities from the answer (simple heuristic extraction).
 	ie.extractEntities(answer)
+
+	// Non-interactive fallback: when question is empty (canned answers via stdin),
+	// and no sections were parsed, apply heuristics for unstructured answers.
+	if question == "" {
+		ie.handleNonInteractiveAnswer(answer)
+	}
 
 	// Update spec fields based on answer content.
 	ie.updateSpec(answer)
@@ -157,12 +163,12 @@ func (ie *InterviewEngine) ReadinessGate(spec *core.SpecHandoffPacket) *types.Ga
 // HandoffPacket assembles the current interview state into a SpecHandoffPacket.
 func (ie *InterviewEngine) HandoffPacket() (*core.SpecHandoffPacket, error) {
 	return &core.SpecHandoffPacket{
-		Goal:              ie.goal,
-		Modules:           ie.modules,
+		Goal:               ie.goal,
+		Modules:            ie.modules,
 		AcceptanceCriteria: ie.acceptanceCriteria,
-		Risks:             ie.risks,
-		Assumptions:       ie.assumptions,
-		Unresolved:        ie.unresolved,
+		Risks:              ie.risks,
+		Assumptions:        ie.assumptions,
+		Unresolved:         ie.unresolved,
 	}, nil
 }
 
@@ -196,6 +202,55 @@ func (ie *InterviewEngine) addEntity(e Entity) {
 	if !ie.hasEntity(e.Name) {
 		ie.entities = append(ie.entities, e)
 	}
+}
+
+// metaAnswers are words that indicate end-of-input or boolean confirmations
+// rather than spec content, when encountered in non-interactive mode.
+var metaAnswers = map[string]bool{
+	"done": true, "exit": true, "quit": true,
+	"yes": true, "no": true, "y": true, "n": true,
+}
+
+// handleNonInteractiveAnswer applies heuristics when canned answers arrive without
+// section headers (which is the norm for non-interactive stdin input). Without this,
+// the section-based extractEntities parser places everything into Unresolved.
+func (ie *InterviewEngine) handleNonInteractiveAnswer(answer string) {
+	trimmed := strings.TrimSpace(answer)
+	if trimmed == "" {
+		return
+	}
+	if metaAnswers[strings.ToLower(trimmed)] {
+		return
+	}
+	// Numeric answers like "2" or "3" are typically module counts; skip them.
+	if len(trimmed) <= 2 && isNumeric(trimmed) {
+		return
+	}
+	// If we still don't have a goal, use the first substantive answer.
+	if ie.goal == "" {
+		ie.goal = trimmed
+		ie.modules = append(ie.modules, core.ModuleSpec{
+			Name:    "main",
+			Purpose: trimmed,
+		})
+		return
+	}
+	// Subsequent substantive answers become additional modules.
+	if len(ie.modules) == 0 {
+		ie.modules = append(ie.modules, core.ModuleSpec{
+			Name:    "main",
+			Purpose: ie.goal,
+		})
+	}
+}
+
+func isNumeric(s string) bool {
+	for _, ch := range s {
+		if ch < '0' || ch > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 // HasBlockingAmbiguity returns true if the soft cap has been reached

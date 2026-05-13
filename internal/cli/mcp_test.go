@@ -12,12 +12,14 @@ import (
 // mcpSpecEngine implements core.SpecEngine for MCP CLI tests.
 type mcpSpecEngine struct{}
 
-func (s *mcpSpecEngine) RunInterview() (*core.SpecHandoffPacket, error)      { return nil, nil }
-func (s *mcpSpecEngine) ReadinessGate(sp *core.SpecHandoffPacket) *types.GateReport { return &types.GateReport{} }
-func (s *mcpSpecEngine) HandoffPacket() (*core.SpecHandoffPacket, error)     { return nil, nil }
-func (s *mcpSpecEngine) Ask(q, a string) bool                                { return false }
-func (s *mcpSpecEngine) RoundCount() int                                     { return 0 }
-func (s *mcpSpecEngine) Convergence() bool                                   { return false }
+func (s *mcpSpecEngine) RunInterview() (*core.SpecHandoffPacket, error) { return nil, nil }
+func (s *mcpSpecEngine) ReadinessGate(sp *core.SpecHandoffPacket) *types.GateReport {
+	return &types.GateReport{}
+}
+func (s *mcpSpecEngine) HandoffPacket() (*core.SpecHandoffPacket, error) { return nil, nil }
+func (s *mcpSpecEngine) Ask(q, a string) bool                            { return false }
+func (s *mcpSpecEngine) RoundCount() int                                 { return 0 }
+func (s *mcpSpecEngine) Convergence() bool                               { return false }
 
 // mcpPlanEngine implements core.PlanEngine for MCP CLI tests.
 type mcpPlanEngine struct{}
@@ -31,7 +33,9 @@ func (s *mcpPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error)
 // mcpVerifyGateway implements core.VerificationGateway for MCP CLI tests.
 type mcpVerifyGateway struct{}
 
-func (s *mcpVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport { return &types.GateReport{} }
+func (s *mcpVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
 
 // mcpConfirmSurface implements core.ConfirmationSurface for MCP CLI tests.
 type mcpConfirmSurface struct{}
@@ -49,8 +53,10 @@ func (l *stubEventLog) Append(entry types.EventLogEntry) error {
 	l.entries = append(l.entries, entry)
 	return nil
 }
-func (l *stubEventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) { return l.entries, nil }
-func (l *stubEventLog) Validate() error                                           { return nil }
+func (l *stubEventLog) Replay(fromEventID string) ([]types.EventLogEntry, error) {
+	return l.entries, nil
+}
+func (l *stubEventLog) Validate() error { return nil }
 
 func TestMCPCLI_HelpShowsJSONRPC(t *testing.T) {
 	m := core.NewMachine(nil)

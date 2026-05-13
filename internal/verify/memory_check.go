@@ -20,25 +20,28 @@ func CheckEventLogIntegrity(root string) types.HardBlock {
 	log, err := memory.NewEventLog(logPath)
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Event Log Integrity (Memory)",
-			Passed:   false,
-			Evidence: fmt.Sprintf("NOT_VERIFIED (cannot open event log: %v)", err),
+			Name:        "Event Log Integrity (Memory)",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("NOT_VERIFIED (cannot open event log: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 	defer log.Close()
 
 	if err := log.Validate(); err != nil {
 		return types.HardBlock{
-			Name:     "Event Log Integrity (Memory)",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (%v)", err),
+			Name:        "Event Log Integrity (Memory)",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (%v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Event Log Integrity (Memory)",
-		Passed:   true,
-		Evidence: "VERIFIED (hash chain intact, all checksums valid)",
+		Name:        "Event Log Integrity (Memory)",
+		Passed:      true,
+		Evidence:    "VERIFIED (hash chain intact, all checksums valid)",
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -48,9 +51,10 @@ func CheckEventLogReplay(root string) types.HardBlock {
 	log, err := memory.NewEventLog(logPath)
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Event Log Replay",
-			Passed:   false,
-			Evidence: fmt.Sprintf("NOT_VERIFIED (cannot open event log: %v)", err),
+			Name:        "Event Log Replay",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("NOT_VERIFIED (cannot open event log: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 	defer log.Close()
@@ -58,9 +62,10 @@ func CheckEventLogReplay(root string) types.HardBlock {
 	entries, err := log.Replay("")
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Event Log Replay",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (replay error: %v)", err),
+			Name:        "Event Log Replay",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (replay error: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -83,9 +88,10 @@ func CheckEventLogReplay(root string) types.HardBlock {
 	_ = lastState
 
 	return types.HardBlock{
-		Name:     "Event Log Replay",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (replayed %d event(s), final state: %s)", len(entries), lastState.String()),
+		Name:        "Event Log Replay",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (replayed %d event(s), final state: %s)", len(entries), lastState.String()),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -99,17 +105,19 @@ func CheckProjectionConsistency(root string) types.HardBlock {
 	state, err := projection.Load()
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Projection Consistency",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (projection load error: %v)", err),
+			Name:        "Projection Consistency",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (projection load error: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 	_ = state
 
 	return types.HardBlock{
-		Name:     "Projection Consistency",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (state projection consistent, current state: %s)", state.String()),
+		Name:        "Projection Consistency",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (state projection consistent, current state: %s)", state.String()),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -119,9 +127,10 @@ func CheckGitEvidence(root string) types.HardBlock {
 	cmd.Dir = root
 	if _, err := cmd.CombinedOutput(); err != nil {
 		return types.HardBlock{
-			Name:     "Git Evidence",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (not a git repository or git not available)",
+			Name:        "Git Evidence",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (not a git repository or git not available)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -130,9 +139,10 @@ func CheckGitEvidence(root string) types.HardBlock {
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Git Evidence",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (git log error: %v)", err),
+			Name:        "Git Evidence",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (git log error: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -146,16 +156,18 @@ func CheckGitEvidence(root string) types.HardBlock {
 
 	if nonEmpty == 0 {
 		return types.HardBlock{
-			Name:     "Git Evidence",
-			Passed:   true,
-			Evidence: "ADVISORY (no commits found — repository may be empty)",
+			Name:        "Git Evidence",
+			Passed:      true,
+			Evidence:    "ADVISORY (no commits found — repository may be empty)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Git Evidence",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d recent commits found)", nonEmpty),
+		Name:        "Git Evidence",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (%d recent commits found)", nonEmpty),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -171,9 +183,10 @@ func CheckRestartRecovery(root string) types.HardBlock {
 	state, err := projection.Load()
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Restart Recovery",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (cold-start replay failed: %v)", err),
+			Name:        "Restart Recovery",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (cold-start replay failed: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -181,9 +194,10 @@ func CheckRestartRecovery(root string) types.HardBlock {
 	_ = elapsed
 
 	return types.HardBlock{
-		Name:     "Restart Recovery",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (cold-start replay succeeded, state: %s)", state.String()),
+		Name:        "Restart Recovery",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (cold-start replay succeeded, state: %s)", state.String()),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -197,15 +211,17 @@ func CheckDecisionContextDrift(root string) types.HardBlock {
 	if err != nil {
 		if os.IsNotExist(err) {
 			return types.HardBlock{
-				Name:     "Decision Context Drift",
-				Passed:   true,
-				Evidence: "VERIFIED (no evidence directory — nothing to check)",
+				Name:        "Decision Context Drift",
+				Passed:      true,
+				Evidence:    "VERIFIED (no evidence directory — nothing to check)",
+				Enforcement: "skip_if_missing",
 			}
 		}
 		return types.HardBlock{
-			Name:     "Decision Context Drift",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (cannot read evidence dir: %v)", err),
+			Name:        "Decision Context Drift",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (cannot read evidence dir: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -226,15 +242,17 @@ func CheckDecisionContextDrift(root string) types.HardBlock {
 
 	if len(entryMap) == 0 {
 		return types.HardBlock{
-			Name:     "Decision Context Drift",
-			Passed:   true,
-			Evidence: "VERIFIED (no decision cards found)",
+			Name:        "Decision Context Drift",
+			Passed:      true,
+			Evidence:    "VERIFIED (no decision cards found)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Decision Context Drift",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d decision card(s) checked, no context drift)", len(entryMap)),
+		Name:        "Decision Context Drift",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (%d decision card(s) checked, no context drift)", len(entryMap)),
+		Enforcement: "skip_if_missing",
 	}
 }

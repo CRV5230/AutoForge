@@ -29,7 +29,7 @@ func TestBuildLandscape(t *testing.T) {
 			"should serve web pages",
 			"should process API requests",
 		},
-		Risks:      []string{"Scaling concerns"},
+		Risks:       []string{"Scaling concerns"},
 		Assumptions: []string{"Users have browsers"},
 	}
 
@@ -58,21 +58,21 @@ func TestBuildLandscape(t *testing.T) {
 
 func TestSpecDelta(t *testing.T) {
 	old := &core.SpecHandoffPacket{
-		Goal:    "Build a small system",
-		Modules: []core.ModuleSpec{{Name: "mod-a", Purpose: "A", Inputs: []string{"a"}, Outputs: []string{"b"}}},
+		Goal:               "Build a small system",
+		Modules:            []core.ModuleSpec{{Name: "mod-a", Purpose: "A", Inputs: []string{"a"}, Outputs: []string{"b"}}},
 		AcceptanceCriteria: []string{"should work"},
-		Risks:             []string{"risk-a"},
-		Assumptions:       []string{"assume-a"},
-		Unresolved:        []string{"todo-x"},
+		Risks:              []string{"risk-a"},
+		Assumptions:        []string{"assume-a"},
+		Unresolved:         []string{"todo-x"},
 	}
 
 	new := &core.SpecHandoffPacket{
-		Goal:    "Build a LARGE system",
-		Modules: []core.ModuleSpec{{Name: "mod-a", Purpose: "A", Inputs: []string{"a"}, Outputs: []string{"b"}}, {Name: "mod-b", Purpose: "B", Inputs: []string{"c"}, Outputs: []string{"d"}}},
+		Goal:               "Build a LARGE system",
+		Modules:            []core.ModuleSpec{{Name: "mod-a", Purpose: "A", Inputs: []string{"a"}, Outputs: []string{"b"}}, {Name: "mod-b", Purpose: "B", Inputs: []string{"c"}, Outputs: []string{"d"}}},
 		AcceptanceCriteria: []string{"should work", "should also work"},
-		Risks:             []string{"risk-b"},
-		Assumptions:       []string{"assume-a"},
-		Unresolved:        nil,
+		Risks:              []string{"risk-b"},
+		Assumptions:        []string{"assume-a"},
+		Unresolved:         nil,
 	}
 
 	delta := DiffSpecs(old, new)

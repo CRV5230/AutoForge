@@ -44,26 +44,26 @@ func (s State) String() string {
 type NextAction string
 
 const (
-	ActionNONE               NextAction = "NONE"
-	ActionDISPATCH_TASK      NextAction = "DISPATCH_TASK"
-	ActionRUN_VERIFICATION   NextAction = "RUN_VERIFICATION"
-	ActionOPEN_DECISION       NextAction = "OPEN_DECISION"
-	ActionRETRY_TASK         NextAction = "RETRY_TASK"
-	ActionCREATE_FIX_TASK    NextAction = "CREATE_FIX_TASK"
-	ActionREPLAN_REQUIRED    NextAction = "REPLAN_REQUIRED"
+	ActionNONE                   NextAction = "NONE"
+	ActionDISPATCH_TASK          NextAction = "DISPATCH_TASK"
+	ActionRUN_VERIFICATION       NextAction = "RUN_VERIFICATION"
+	ActionOPEN_DECISION          NextAction = "OPEN_DECISION"
+	ActionRETRY_TASK             NextAction = "RETRY_TASK"
+	ActionCREATE_FIX_TASK        NextAction = "CREATE_FIX_TASK"
+	ActionREPLAN_REQUIRED        NextAction = "REPLAN_REQUIRED"
 	ActionSPEC_REVISION_REQUIRED NextAction = "SPEC_REVISION_REQUIRED"
-	ActionBLOCKED            NextAction = "BLOCKED"
-	ActionHUMAN_REQUIRED     NextAction = "HUMAN_REQUIRED"
-	ActionMEMORY_CORRUPTED   NextAction = "MEMORY_CORRUPTED"
+	ActionBLOCKED                NextAction = "BLOCKED"
+	ActionHUMAN_REQUIRED         NextAction = "HUMAN_REQUIRED"
+	ActionMEMORY_CORRUPTED       NextAction = "MEMORY_CORRUPTED"
 )
 
 // AdvanceResult is returned by CompleteTaskAndAdvance with the full transition outcome.
 type AdvanceResult struct {
-	NewState         State       `json:"new_state"`
-	NextAction       NextAction  `json:"next_action"`
-	NextTask         *Task       `json:"next_task,omitempty"`
-	GateReport       *GateReport `json:"gate_report,omitempty"`
-	DecisionCard     *DecisionCard `json:"decision_card,omitempty"`
-	FailureClass     *FailureClass `json:"failure_class,omitempty"`
+	NewState         State             `json:"new_state"`
+	NextAction       NextAction        `json:"next_action"`
+	NextTask         *Task             `json:"next_task,omitempty"`
+	GateReport       *GateReport       `json:"gate_report,omitempty"`
+	DecisionCard     *DecisionCard     `json:"decision_card,omitempty"`
+	FailureClass     *FailureClass     `json:"failure_class,omitempty"`
 	RecoveryStrategy *RecoveryStrategy `json:"recovery_strategy,omitempty"`
 }

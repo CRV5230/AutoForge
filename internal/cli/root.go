@@ -19,17 +19,19 @@ task decomposition, phase-gate verification, event-sourced memory,
 and low-burden human confirmation cards.`,
 	}
 
+	rootCmd.PersistentFlags().StringVar(&rt.ProjectDir, "dir", "", "project directory (default: current working directory)")
+
 	rootCmd.AddCommand(NewVersionCmd(rt.Version))
-	rootCmd.AddCommand(NewInitCmd())
+	rootCmd.AddCommand(NewInitCmd(rt))
 	rootCmd.AddCommand(NewStatusCmd(rt))
 	rootCmd.AddCommand(NewGateCmd(rt))
-	rootCmd.AddCommand(NewMemoryCmd())
+	rootCmd.AddCommand(NewMemoryCmd(rt))
 	rootCmd.AddCommand(NewInterviewCmd(rt))
 	rootCmd.AddCommand(NewPlanCmd(rt))
 	rootCmd.AddCommand(NewRunCmd(rt))
 	rootCmd.AddCommand(NewStopCmd(rt.Machine, rt.EventLog))
 	rootCmd.AddCommand(NewVerifyCmd(rt))
-	rootCmd.AddCommand(NewLogCmd())
+	rootCmd.AddCommand(NewLogCmd(rt))
 	rootCmd.AddCommand(NewMCPCmd(rt))
 
 	return rootCmd

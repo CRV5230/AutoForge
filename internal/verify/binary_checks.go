@@ -18,9 +18,10 @@ import (
 func CheckTestFailure(root string) types.HardBlock {
 	if isTestBinary() {
 		return types.HardBlock{
-			Name:     "Test Failure",
-			Passed:   true,
-			Evidence: "NOT_VERIFIED (skipped — cannot run go test from inside test binary)",
+			Name:        "Test Failure",
+			Passed:      true,
+			Evidence:    "NOT_VERIFIED (skipped — cannot run go test from inside test binary)",
+			Enforcement: "hard",
 		}
 	}
 	cmd := exec.Command("go", "test", "./...")
@@ -28,15 +29,17 @@ func CheckTestFailure(root string) types.HardBlock {
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Test Failure",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (%s)", strings.TrimSpace(string(output))),
+			Name:        "Test Failure",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (%s)", strings.TrimSpace(string(output))),
+			Enforcement: "hard",
 		}
 	}
 	return types.HardBlock{
-		Name:     "Test Failure",
-		Passed:   true,
-		Evidence: "VERIFIED (go test ./... succeeds)",
+		Name:        "Test Failure",
+		Passed:      true,
+		Evidence:    "VERIFIED (go test ./... succeeds)",
+		Enforcement: "hard",
 	}
 }
 
@@ -50,15 +53,17 @@ func CheckFileMissing(root string) types.HardBlock {
 	}
 	if len(missing) > 0 {
 		return types.HardBlock{
-			Name:     "File Missing",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (missing: %s)", strings.Join(missing, ", ")),
+			Name:        "File Missing",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (missing: %s)", strings.Join(missing, ", ")),
+			Enforcement: "hard",
 		}
 	}
 	return types.HardBlock{
-		Name:     "File Missing",
-		Passed:   true,
-		Evidence: "VERIFIED (all required files present)",
+		Name:        "File Missing",
+		Passed:      true,
+		Evidence:    "VERIFIED (all required files present)",
+		Enforcement: "hard",
 	}
 }
 
@@ -66,32 +71,36 @@ func CheckFileMissing(root string) types.HardBlock {
 func CheckDAGValid(dag *types.TaskDAG) types.HardBlock {
 	if dag == nil {
 		return types.HardBlock{
-			Name:     "DAG Valid",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (no DAG loaded)",
+			Name:        "DAG Valid",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (no DAG loaded)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 	if len(dag.Tasks) == 0 {
 		return types.HardBlock{
-			Name:     "DAG Valid",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (DAG is empty — no tasks to validate)",
+			Name:        "DAG Valid",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (DAG is empty — no tasks to validate)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 	taskIDs := make(map[string]bool)
 	for _, t := range dag.Tasks {
 		if t.ID == "" {
 			return types.HardBlock{
-				Name:     "DAG Valid",
-				Passed:   false,
-				Evidence: "FAILED (task with empty ID found)",
+				Name:        "DAG Valid",
+				Passed:      false,
+				Evidence:    "FAILED (task with empty ID found)",
+				Enforcement: "skip_if_missing",
 			}
 		}
 		if taskIDs[t.ID] {
 			return types.HardBlock{
-				Name:     "DAG Valid",
-				Passed:   false,
-				Evidence: fmt.Sprintf("FAILED (duplicate task ID: %s)", t.ID),
+				Name:        "DAG Valid",
+				Passed:      false,
+				Evidence:    fmt.Sprintf("FAILED (duplicate task ID: %s)", t.ID),
+				Enforcement: "skip_if_missing",
 			}
 		}
 		taskIDs[t.ID] = true
@@ -100,17 +109,19 @@ func CheckDAGValid(dag *types.TaskDAG) types.HardBlock {
 		for _, dep := range t.Dependencies {
 			if !taskIDs[dep] {
 				return types.HardBlock{
-					Name:     "DAG Valid",
-					Passed:   false,
-					Evidence: fmt.Sprintf("FAILED (task %s depends on unknown task %s)", t.ID, dep),
+					Name:        "DAG Valid",
+					Passed:      false,
+					Evidence:    fmt.Sprintf("FAILED (task %s depends on unknown task %s)", t.ID, dep),
+					Enforcement: "skip_if_missing",
 				}
 			}
 		}
 	}
 	return types.HardBlock{
-		Name:     "DAG Valid",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d tasks, all dependencies valid)", len(dag.Tasks)),
+		Name:        "DAG Valid",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (%d tasks, all dependencies valid)", len(dag.Tasks)),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -121,51 +132,57 @@ func CheckLogIntegrity(root string) types.HardBlock {
 	eventLogPath := filepath.Join(root, ".autoforge", "event.log")
 	if _, err := os.Stat(eventLogPath); os.IsNotExist(err) {
 		return types.HardBlock{
-			Name:     "Log Integrity",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (.autoforge/event.log does not exist)",
+			Name:        "Log Integrity",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (.autoforge/event.log does not exist)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	log, err := memory.NewEventLog(eventLogPath)
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Log Integrity",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (cannot open event log: %v)", err),
+			Name:        "Log Integrity",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (cannot open event log: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 	defer log.Close()
 
 	if err := log.Validate(); err != nil {
 		return types.HardBlock{
-			Name:     "Log Integrity",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (hash chain broken: %v)", err),
+			Name:        "Log Integrity",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (hash chain broken: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	entries, err := log.Replay("")
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Log Integrity",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (replay: %v)", err),
+			Name:        "Log Integrity",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (replay: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	if len(entries) == 0 {
 		return types.HardBlock{
-			Name:     "Log Integrity",
-			Passed:   true,
-			Evidence: "VERIFIED (empty event log)",
+			Name:        "Log Integrity",
+			Passed:      true,
+			Evidence:    "VERIFIED (empty event log)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Log Integrity",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d entries, hash chain intact)", len(entries)),
+		Name:        "Log Integrity",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (%d entries, hash chain intact)", len(entries)),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -174,36 +191,40 @@ func CheckStateReplay(root string) types.HardBlock {
 	eventLogPath := filepath.Join(root, ".autoforge", "event.log")
 	if _, err := os.Stat(eventLogPath); os.IsNotExist(err) {
 		return types.HardBlock{
-			Name:     "State Replay",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (no event log found — state replay unavailable)",
+			Name:        "State Replay",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (no event log found — state replay unavailable)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	log, err := memory.NewEventLog(eventLogPath)
 	if err != nil {
 		return types.HardBlock{
-			Name:     "State Replay",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (cannot open event log: %v)", err),
+			Name:        "State Replay",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (cannot open event log: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 	defer log.Close()
 
 	if err := log.Validate(); err != nil {
 		return types.HardBlock{
-			Name:     "State Replay",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (validation: %v)", err),
+			Name:        "State Replay",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (validation: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	entries, err := log.Replay("")
 	if err != nil {
 		return types.HardBlock{
-			Name:     "State Replay",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (replay: %v)", err),
+			Name:        "State Replay",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (replay: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -217,16 +238,18 @@ func CheckStateReplay(root string) types.HardBlock {
 
 	if !hasStateTransition {
 		return types.HardBlock{
-			Name:     "State Replay",
-			Passed:   true,
-			Evidence: "ADVISORY (no state transitions in log)",
+			Name:        "State Replay",
+			Passed:      true,
+			Evidence:    "ADVISORY (no state transitions in log)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "State Replay",
-		Passed:   true,
-		Evidence: "VERIFIED (state replay successful)",
+		Name:        "State Replay",
+		Passed:      true,
+		Evidence:    "VERIFIED (state replay successful)",
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -234,9 +257,10 @@ func CheckStateReplay(root string) types.HardBlock {
 func CheckCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {
 	if dag == nil || handoff == nil || len(handoff.AcceptanceCriteria) == 0 {
 		return types.HardBlock{
-			Name:     "Coverage",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (no handoff or DAG available)",
+			Name:        "Coverage",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (no handoff or DAG available)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
@@ -256,16 +280,18 @@ func CheckCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.Ha
 
 	if len(uncovered) > 0 {
 		return types.HardBlock{
-			Name:     "Coverage",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (%d uncovered criteria: %s)", len(uncovered), strings.Join(uncovered, ", ")),
+			Name:        "Coverage",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (%d uncovered criteria: %s)", len(uncovered), strings.Join(uncovered, ", ")),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Coverage",
-		Passed:   true,
-		Evidence: "VERIFIED (all acceptance criteria covered by tasks)",
+		Name:        "Coverage",
+		Passed:      true,
+		Evidence:    "VERIFIED (all acceptance criteria covered by tasks)",
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -280,30 +306,34 @@ func CheckEvidenceMissing(root string, evidenceDir string) types.HardBlock {
 	if err != nil {
 		if os.IsNotExist(err) {
 			return types.HardBlock{
-				Name:     "Evidence Missing",
-				Passed:   false,
-				Evidence: "NOT_VERIFIED (no task evidence found)",
+				Name:        "Evidence Missing",
+				Passed:      false,
+				Evidence:    "NOT_VERIFIED (no task evidence found)",
+				Enforcement: "skip_if_missing",
 			}
 		}
 		return types.HardBlock{
-			Name:     "Evidence Missing",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (cannot read evidence dir: %v)", err),
+			Name:        "Evidence Missing",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (cannot read evidence dir: %v)", err),
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	if len(entries) == 0 {
 		return types.HardBlock{
-			Name:     "Evidence Missing",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (no task evidence found)",
+			Name:        "Evidence Missing",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (no task evidence found)",
+			Enforcement: "skip_if_missing",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Evidence Missing",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d evidence file(s) found)", len(entries)),
+		Name:        "Evidence Missing",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (%d evidence file(s) found)", len(entries)),
+		Enforcement: "skip_if_missing",
 	}
 }
 
@@ -311,9 +341,10 @@ func CheckEvidenceMissing(root string, evidenceDir string) types.HardBlock {
 func CheckTraceability(dag *types.TaskDAG) types.HardBlock {
 	if dag == nil || len(dag.Tasks) == 0 {
 		return types.HardBlock{
-			Name:     "Traceability",
-			Passed:   false,
-			Evidence: "NOT_VERIFIED (no DAG loaded)",
+			Name:        "Traceability",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (no DAG loaded)",
+			Enforcement: "advisory",
 		}
 	}
 
@@ -326,16 +357,18 @@ func CheckTraceability(dag *types.TaskDAG) types.HardBlock {
 
 	if len(missing) > 0 {
 		return types.HardBlock{
-			Name:     "Traceability",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (%d tasks missing SpecRef: %s)", len(missing), strings.Join(missing, ", ")),
+			Name:        "Traceability",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (%d tasks missing SpecRef: %s)", len(missing), strings.Join(missing, ", ")),
+			Enforcement: "advisory",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Traceability",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (all %d tasks have SpecRef)", len(dag.Tasks)),
+		Name:        "Traceability",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (all %d tasks have SpecRef)", len(dag.Tasks)),
+		Enforcement: "advisory",
 	}
 }
 
@@ -344,9 +377,10 @@ func CheckTraceability(dag *types.TaskDAG) types.HardBlock {
 func CheckBuildFailure(root string) types.HardBlock {
 	if isTestBinary() {
 		return types.HardBlock{
-			Name:     "Build Failure",
-			Passed:   true,
-			Evidence: "NOT_VERIFIED (skipped — cannot run go build from inside test binary)",
+			Name:        "Build Failure",
+			Passed:      true,
+			Evidence:    "NOT_VERIFIED (skipped — cannot run go build from inside test binary)",
+			Enforcement: "hard",
 		}
 	}
 	cmd := exec.Command("go", "build", "-buildvcs=false", "./...")
@@ -354,16 +388,18 @@ func CheckBuildFailure(root string) types.HardBlock {
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return types.HardBlock{
-			Name:     "Build Failure",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (%s)", strings.TrimSpace(string(output))),
+			Name:        "Build Failure",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (%s)", strings.TrimSpace(string(output))),
+			Enforcement: "hard",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Build Failure",
-		Passed:   true,
-		Evidence: "VERIFIED (go build ./... succeeds)",
+		Name:        "Build Failure",
+		Passed:      true,
+		Evidence:    "VERIFIED (go build ./... succeeds)",
+		Enforcement: "hard",
 	}
 }
 
@@ -384,15 +420,17 @@ func CheckHumanDecisionRequired(root string) types.HardBlock {
 	if err != nil {
 		if os.IsNotExist(err) {
 			return types.HardBlock{
-				Name:     "Human Decision Required",
-				Passed:   false,
-				Evidence: "NOT_VERIFIED (no evidence directory found)",
+				Name:        "Human Decision Required",
+				Passed:      false,
+				Evidence:    "NOT_VERIFIED (no evidence directory found)",
+				Enforcement: "hard",
 			}
 		}
 		return types.HardBlock{
-			Name:     "Human Decision Required",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (cannot read evidence dir: %v)", err),
+			Name:        "Human Decision Required",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (cannot read evidence dir: %v)", err),
+			Enforcement: "hard",
 		}
 	}
 
@@ -421,23 +459,26 @@ func CheckHumanDecisionRequired(root string) types.HardBlock {
 
 	if totalCards == 0 {
 		return types.HardBlock{
-			Name:     "Human Decision Required",
-			Passed:   true,
-			Evidence: "VERIFIED (no decision cards found)",
+			Name:        "Human Decision Required",
+			Passed:      true,
+			Evidence:    "VERIFIED (no decision cards found)",
+			Enforcement: "hard",
 		}
 	}
 
 	if pendingCount > 0 {
 		return types.HardBlock{
-			Name:     "Human Decision Required",
-			Passed:   true,
-			Evidence: fmt.Sprintf("ADVISORY (%d decision card(s) in PENDING state)", pendingCount),
+			Name:        "Human Decision Required",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("ADVISORY (%d decision card(s) in PENDING state)", pendingCount),
+			Enforcement: "hard",
 		}
 	}
 
 	return types.HardBlock{
-		Name:     "Human Decision Required",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (all %d decision cards resolved)", totalCards),
+		Name:        "Human Decision Required",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (all %d decision cards resolved)", totalCards),
+		Enforcement: "hard",
 	}
 }

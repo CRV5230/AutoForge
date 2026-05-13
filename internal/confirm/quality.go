@@ -23,9 +23,9 @@ type QualityMetrics struct {
 // DecisionRecord is a single observed decision for quality tracking.
 type DecisionRecord struct {
 	CardID           string
-	Status           string        // "CREATED", "APPROVED", "REVISED", "BLOCKED"
-	RiskClass        string        // "low", "medium", "high"
-	Outcome          string        // "approved", "revised", "blocked"
+	Status           string // "CREATED", "APPROVED", "REVISED", "BLOCKED"
+	RiskClass        string // "low", "medium", "high"
+	Outcome          string // "approved", "revised", "blocked"
 	Latency          time.Duration
 	ExpandedEvidence bool
 	HadRegret        bool
@@ -74,7 +74,6 @@ func RecordDecisionOnResolve(s *Surface, cardID, outcome string, latency time.Du
 		Latency: latency,
 	})
 }
-
 
 // Compute computes all quality metrics from recorded decisions.
 func (qt *QualityTracker) Compute() QualityMetrics {

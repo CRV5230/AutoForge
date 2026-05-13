@@ -13,8 +13,7 @@ func TestRenderCardText_VerifiedGate(t *testing.T) {
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
 			{Name: "test", Passed: true},
-			{Name: "build", Passed: true},
-		},
+			{Name: "build", Passed: true, Enforcement: ""}},
 	}
 
 	text := RenderCardText(report, types.StateRUNNING)
@@ -79,8 +78,7 @@ func TestRenderCardText_FailedGate(t *testing.T) {
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
 			{Name: "test", Passed: false, Evidence: "test:23: undefined x"},
-			{Name: "build", Passed: false, Evidence: "build timeout"},
-		},
+			{Name: "build", Passed: false, Evidence: "build timeout", Enforcement: ""}},
 	}
 
 	text := RenderCardText(report, types.StateRUNNING)
@@ -114,8 +112,7 @@ func TestRenderCardText_AdvisoryWithYellowRed(t *testing.T) {
 		Result: types.GateADVISORY,
 		HardBlocks: []types.HardBlock{
 			{Name: "lint", Passed: true},
-			{Name: "test", Passed: true},
-		},
+			{Name: "test", Passed: true, Enforcement: ""}},
 		AdvisoryFlags: []types.AdvisoryFlag{
 			{Name: "deprecation", Severity: "medium", Description: "Uses deprecated API"},
 			{Name: "perf", Severity: "high", Description: "O(n^2) loop in hot path"},
@@ -161,8 +158,7 @@ func TestRenderCardText_DriftDetected(t *testing.T) {
 		Result:        types.GateADVISORY,
 		DriftDetected: true,
 		HardBlocks: []types.HardBlock{
-			{Name: "lint", Passed: true},
-		},
+			{Name: "lint", Passed: true, Enforcement: ""}},
 	}
 
 	text := RenderCardText(report, types.StateIDLE)
@@ -180,8 +176,7 @@ func TestRenderCardText_RequiresHuman(t *testing.T) {
 	report := types.GateReport{
 		Result: types.GateREQUIRESHUMAN,
 		HardBlocks: []types.HardBlock{
-			{Name: "security", Passed: true},
-		},
+			{Name: "security", Passed: true, Enforcement: ""}},
 		AdvisoryFlags: []types.AdvisoryFlag{
 			{Name: "auth-change", Severity: "high", Description: "Auth middleware modified"},
 		},

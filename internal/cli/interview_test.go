@@ -30,8 +30,8 @@ func (s *stubSpecEngine) Ask(q, a string) bool {
 	s.roundCount++
 	return s.convergence
 }
-func (s *stubSpecEngine) RoundCount() int    { return s.roundCount }
-func (s *stubSpecEngine) Convergence() bool   { return s.convergence }
+func (s *stubSpecEngine) RoundCount() int   { return s.roundCount }
+func (s *stubSpecEngine) Convergence() bool { return s.convergence }
 
 func TestInterviewCLI_ConvergenceDetection(t *testing.T) {
 	engine := &stubSpecEngine{convergence: true}
@@ -39,7 +39,7 @@ func TestInterviewCLI_ConvergenceDetection(t *testing.T) {
 
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Interview engine started") {
@@ -58,7 +58,7 @@ func TestInterviewCLI_NonInteractive(t *testing.T) {
 
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "3 rounds") {
@@ -82,7 +82,7 @@ func TestInterviewCLI_NonInteractive_Converged(t *testing.T) {
 
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "converged") {
@@ -103,7 +103,7 @@ func TestInterviewCLI_NonInteractive_EmptyInput(t *testing.T) {
 	// Also set Stderr since PrintErrln writes there.
 	errBuf := new(bytes.Buffer)
 	cmd.SetErr(errBuf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	errOut := errBuf.String()
 	if !strings.Contains(errOut, "No input provided") {

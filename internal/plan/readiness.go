@@ -14,7 +14,7 @@ func PlanReadinessGate(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) *typ
 		return &types.GateReport{
 			Result: types.GateFAILED,
 			HardBlocks: []types.HardBlock{
-				{Name: "Plan Readiness", Passed: false, Evidence: "FAILED (no DAG provided)"},
+				{Name: "Plan Readiness", Passed: false, Evidence: "FAILED (no DAG provided)", Enforcement: "advisory"},
 			},
 		}
 	}
@@ -40,9 +40,10 @@ func PlanReadinessGate(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) *typ
 
 	// 7. Independent review (stub)
 	checks = append(checks, types.HardBlock{
-		Name:     "Independent Review",
-		Passed:   true,
-		Evidence: "VERIFIED (stub: independent review simulated)",
+		Name:        "Independent Review",
+		Passed:      true,
+		Evidence:    "VERIFIED (stub: independent review simulated)",
+		Enforcement: "advisory",
 	})
 
 	// 8. Empirical checkpoints
@@ -64,10 +65,10 @@ func PlanReadinessGate(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) *typ
 
 func checkCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {
 	if handoff == nil || len(handoff.AcceptanceCriteria) == 0 {
-		return types.HardBlock{Name: "Spec Coverage", Passed: true, Evidence: "VERIFIED (no criteria to cover)"}
+		return types.HardBlock{Name: "Spec Coverage", Passed: true, Evidence: "VERIFIED (no criteria to cover)", Enforcement: "advisory"}
 	}
 	if dag == nil || len(dag.Tasks) == 0 {
-		return types.HardBlock{Name: "Spec Coverage", Passed: false, Evidence: "FAILED (no tasks to cover criteria)"}
+		return types.HardBlock{Name: "Spec Coverage", Passed: false, Evidence: "FAILED (no tasks to cover criteria)", Enforcement: "advisory"}
 	}
 	// Each criterion should map to at least one task via SpecRef
 	covered := make(map[string]bool)
@@ -91,15 +92,17 @@ func checkCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.Ha
 	}
 	if uncovered > 0 {
 		return types.HardBlock{
-			Name:     "Spec Coverage",
-			Passed:   false,
-			Evidence: fmt.Sprintf("FAILED (%d of %d criteria uncovered)", uncovered, len(handoff.AcceptanceCriteria)),
+			Name:        "Spec Coverage",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (%d of %d criteria uncovered)", uncovered, len(handoff.AcceptanceCriteria)),
+			Enforcement: "advisory",
 		}
 	}
 	return types.HardBlock{
-		Name:     "Spec Coverage",
-		Passed:   true,
-		Evidence: fmt.Sprintf("VERIFIED (%d criteria covered by %d tasks)", len(handoff.AcceptanceCriteria), len(dag.Tasks)),
+		Name:        "Spec Coverage",
+		Passed:      true,
+		Evidence:    fmt.Sprintf("VERIFIED (%d criteria covered by %d tasks)", len(handoff.AcceptanceCriteria), len(dag.Tasks)),
+		Enforcement: "advisory",
 	}
 }
 
@@ -111,22 +114,22 @@ func checkCompletionChecks(dag *types.TaskDAG) types.HardBlock {
 		}
 	}
 	if missing > 0 {
-		return types.HardBlock{Name: "Completion Checks", Passed: false, Evidence: fmt.Sprintf("FAILED (%d tasks missing completion check)", missing)}
+		return types.HardBlock{Name: "Completion Checks", Passed: false, Evidence: fmt.Sprintf("FAILED (%d tasks missing completion check)", missing), Enforcement: "advisory"}
 	}
-	return types.HardBlock{Name: "Completion Checks", Passed: true, Evidence: "VERIFIED (all tasks have completion checks)"}
+	return types.HardBlock{Name: "Completion Checks", Passed: true, Evidence: "VERIFIED (all tasks have completion checks)", Enforcement: "advisory"}
 }
 
 func checkAcyclic(dag *types.TaskDAG) types.HardBlock {
 	_, err := topologicalSort(dag.Tasks, dag.Edges)
 	if err != nil {
-		return types.HardBlock{Name: "DAG Acyclic", Passed: false, Evidence: fmt.Sprintf("FAILED (%v)", err)}
+		return types.HardBlock{Name: "DAG Acyclic", Passed: false, Evidence: fmt.Sprintf("FAILED (%v)", err), Enforcement: "advisory"}
 	}
-	return types.HardBlock{Name: "DAG Acyclic", Passed: true, Evidence: "VERIFIED (topological sort succeeded)"}
+	return types.HardBlock{Name: "DAG Acyclic", Passed: true, Evidence: "VERIFIED (topological sort succeeded)", Enforcement: "advisory"}
 }
 
 func checkInterfacesExplicit(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {
 	if handoff == nil {
-		return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (no handoff)"}
+		return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (no handoff)", Enforcement: "advisory"}
 	}
 	hasInterfaces := false
 	for _, m := range handoff.Modules {
@@ -136,30 +139,30 @@ func checkInterfacesExplicit(dag *types.TaskDAG, handoff *core.SpecHandoffPacket
 		}
 	}
 	if !hasInterfaces {
-		return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (no cross-module interfaces defined)"}
+		return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (no cross-module interfaces defined)", Enforcement: "advisory"}
 	}
-	return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (interfaces referenced in module specs)"}
+	return types.HardBlock{Name: "Interfaces Explicit", Passed: true, Evidence: "VERIFIED (interfaces referenced in module specs)", Enforcement: "advisory"}
 }
 
 func checkFrontLoaded(dag *types.TaskDAG) types.HardBlock {
 	for i, t := range dag.Tasks {
 		if t.RiskLevel == "high" && i > 2 {
-			return types.HardBlock{Name: "High-Risk Front-Loaded", Passed: false, Evidence: fmt.Sprintf("FAILED (high-risk task %s not in first 3)", t.ID)}
+			return types.HardBlock{Name: "High-Risk Front-Loaded", Passed: false, Evidence: fmt.Sprintf("FAILED (high-risk task %s not in first 3)", t.ID), Enforcement: "advisory"}
 		}
 	}
-	return types.HardBlock{Name: "High-Risk Front-Loaded", Passed: true, Evidence: "VERIFIED (high-risk tasks front-loaded)"}
+	return types.HardBlock{Name: "High-Risk Front-Loaded", Passed: true, Evidence: "VERIFIED (high-risk tasks front-loaded)", Enforcement: "advisory"}
 }
 
 func checkFirstSlice(dag *types.TaskDAG) types.HardBlock {
 	b := NewDAGBuilder()
 	frontier, err := b.ActiveFrontier(dag)
 	if err != nil || len(frontier) < 1 {
-		return types.HardBlock{Name: "First Slice", Passed: false, Evidence: "FAILED (no runnable tasks in active frontier)"}
+		return types.HardBlock{Name: "First Slice", Passed: false, Evidence: "FAILED (no runnable tasks in active frontier)", Enforcement: "advisory"}
 	}
 	if len(frontier) > 5 {
-		return types.HardBlock{Name: "First Slice", Passed: false, Evidence: fmt.Sprintf("FAILED (frontier too large: %d tasks)", len(frontier))}
+		return types.HardBlock{Name: "First Slice", Passed: false, Evidence: fmt.Sprintf("FAILED (frontier too large: %d tasks)", len(frontier)), Enforcement: "advisory"}
 	}
-	return types.HardBlock{Name: "First Slice", Passed: true, Evidence: fmt.Sprintf("VERIFIED (%d tasks in active frontier)", len(frontier))}
+	return types.HardBlock{Name: "First Slice", Passed: true, Evidence: fmt.Sprintf("VERIFIED (%d tasks in active frontier)", len(frontier)), Enforcement: "advisory"}
 }
 
 func checkCheckpoints(dag *types.TaskDAG) types.HardBlock {
@@ -170,7 +173,7 @@ func checkCheckpoints(dag *types.TaskDAG) types.HardBlock {
 		}
 	}
 	if missing > 0 {
-		return types.HardBlock{Name: "Checkpoints", Passed: false, Evidence: fmt.Sprintf("FAILED (%d tasks lack empirical checkpoints)", missing)}
+		return types.HardBlock{Name: "Checkpoints", Passed: false, Evidence: fmt.Sprintf("FAILED (%d tasks lack empirical checkpoints)", missing), Enforcement: "advisory"}
 	}
-	return types.HardBlock{Name: "Checkpoints", Passed: true, Evidence: "VERIFIED (all tasks have completion checks as checkpoints)"}
+	return types.HardBlock{Name: "Checkpoints", Passed: true, Evidence: "VERIFIED (all tasks have completion checks as checkpoints)", Enforcement: "advisory"}
 }

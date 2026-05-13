@@ -26,7 +26,9 @@ func (m *mockPlanEngine) BuildDAG(spec *core.SpecHandoffPacket) (*types.TaskDAG,
 		},
 	}, nil
 }
-func (m *mockPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport { return &types.GateReport{} }
+func (m *mockPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
 func (m *mockPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error) {
 	return []types.Task{{ID: "T1", Intent: "test task", Status: types.TaskPending}}, nil
 }
@@ -71,12 +73,12 @@ func TestStatusCommand(t *testing.T) {
 }
 
 func TestInitDryRunCommand(t *testing.T) {
-	cmd := cli.NewInitCmd()
+	cmd := cli.NewInitCmd(&cli.Runtime{})
 	cmd.Flags().Set("dry-run", "true")
 
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Dry run") {
@@ -90,14 +92,14 @@ func TestInitCreatesDirectories(t *testing.T) {
 	os.Chdir(td)
 	defer os.Chdir(orig)
 
-	cmd := cli.NewInitCmd()
+	cmd := cli.NewInitCmd(&cli.Runtime{ProjectDir: td})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
-	if !strings.Contains(out, "Initialized .autoforge/ with event log and config") {
-		t.Errorf("init output = %q, want containing 'Initialized .autoforge/ with event log and config'", out)
+	if !strings.Contains(out, "Initialized") {
+		t.Errorf("init output = %q, want containing 'Initialized'", out)
 	}
 
 	if _, err := os.Stat(".autoforge/event.log"); os.IsNotExist(err) {
@@ -118,21 +120,21 @@ func TestInitIdempotent(t *testing.T) {
 	defer os.Chdir(orig)
 
 	// First init
-	cmd1 := cli.NewInitCmd()
+	cmd1 := cli.NewInitCmd(&cli.Runtime{ProjectDir: td})
 	buf1 := new(bytes.Buffer)
 	cmd1.SetOut(buf1)
-	cmd1.Run(cmd1, nil)
+	cmd1.RunE(cmd1, nil)
 
 	out1 := buf1.String()
-	if !strings.Contains(out1, "Initialized .autoforge/ with event log and config") {
+	if !strings.Contains(out1, "Initialized") {
 		t.Errorf("first init output = %q, want containing success message", out1)
 	}
 
 	// Second init should say Already initialized
-	cmd2 := cli.NewInitCmd()
+	cmd2 := cli.NewInitCmd(&cli.Runtime{ProjectDir: td})
 	buf2 := new(bytes.Buffer)
 	cmd2.SetOut(buf2)
-	cmd2.Run(cmd2, nil)
+	cmd2.RunE(cmd2, nil)
 
 	out2 := buf2.String()
 	if !strings.Contains(out2, "Already initialized") {
@@ -160,7 +162,7 @@ func TestGateCommand(t *testing.T) {
 	cmd := cli.NewGateCmd(&cli.Runtime{Machine: m})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	lines := strings.Split(strings.TrimSpace(out), "\n")
@@ -198,12 +200,12 @@ func TestMemoryCheckNoLog(t *testing.T) {
 	os.Chdir(td)
 	defer os.Chdir(orig)
 
-	cmd := cli.NewMemoryCmd()
+	cmd := cli.NewMemoryCmd(&cli.Runtime{ProjectDir: td})
 	// memory check is a subcommand of memory
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED: no event log found") {
@@ -220,11 +222,11 @@ func TestMemoryCheckEmptyLog(t *testing.T) {
 	os.MkdirAll(".autoforge", 0755)
 	os.WriteFile(".autoforge/event.log", []byte{}, 0644)
 
-	cmd := cli.NewMemoryCmd()
+	cmd := cli.NewMemoryCmd(&cli.Runtime{ProjectDir: td})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED") {
@@ -268,11 +270,11 @@ func TestMemoryCheckValidChain(t *testing.T) {
 	logData := string(d1w) + "\n" + string(d2w) + "\n"
 	os.WriteFile(".autoforge/event.log", []byte(logData), 0644)
 
-	cmd := cli.NewMemoryCmd()
+	cmd := cli.NewMemoryCmd(&cli.Runtime{ProjectDir: td})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "OK") {
@@ -313,11 +315,11 @@ func TestMemoryCheckTamperedChain(t *testing.T) {
 	logData := string(d1w) + "\n" + string(d2w) + "\n"
 	os.WriteFile(".autoforge/event.log", []byte(logData), 0644)
 
-	cmd := cli.NewMemoryCmd()
+	cmd := cli.NewMemoryCmd(&cli.Runtime{ProjectDir: td})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED") {
@@ -334,11 +336,11 @@ func TestMemoryCheckInvalidJSON(t *testing.T) {
 	os.MkdirAll(".autoforge", 0755)
 	os.WriteFile(".autoforge/event.log", []byte("{invalid json}\n"), 0644)
 
-	cmd := cli.NewMemoryCmd()
+	cmd := cli.NewMemoryCmd(&cli.Runtime{ProjectDir: td})
 	checkCmd := cmd.Commands()[0]
 	buf := new(bytes.Buffer)
 	checkCmd.SetOut(buf)
-	checkCmd.Run(checkCmd, nil)
+	checkCmd.RunE(checkCmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "NOT VERIFIED") {
@@ -351,7 +353,7 @@ func TestInterviewCommand(t *testing.T) {
 	cmd := cli.NewInterviewCmd(&cli.Runtime{SpecEngine: engine})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Interview engine started") {
@@ -363,7 +365,7 @@ func TestPlanCommand(t *testing.T) {
 	cmd := cli.NewPlanCmd(&cli.Runtime{SpecEngine: spec.NewInterviewEngine(), PlanEngine: &mockPlanEngine{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "No spec handoff available") {
@@ -376,7 +378,7 @@ func TestRunCommand(t *testing.T) {
 	cmd := cli.NewRunCmd(&cli.Runtime{Machine: m, PlanEngine: &mockPlanEngine{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Dispatching task") {
@@ -403,7 +405,7 @@ func TestVerifyCommand(t *testing.T) {
 	cmd := cli.NewVerifyCmd(&cli.Runtime{VerifyGateway: &mockVerifyGateway{}})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Gate:") {
@@ -423,7 +425,7 @@ func TestLogCommandNoLog(t *testing.T) {
 	os.Chdir(td)
 	defer os.Chdir(orig)
 
-	cmd := cli.NewLogCmd()
+	cmd := cli.NewLogCmd(&cli.Runtime{ProjectDir: td})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)
@@ -456,7 +458,7 @@ func TestLogCommandWithEntries(t *testing.T) {
 	}
 	os.WriteFile(".autoforge/event.log", []byte(strings.Join(lines, "\n")+"\n"), 0644)
 
-	cmd := cli.NewLogCmd()
+	cmd := cli.NewLogCmd(&cli.Runtime{ProjectDir: td})
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
 	cmd.Run(cmd, nil)

@@ -4,7 +4,7 @@ package types
 type GateResult int
 
 const (
-	GateVERIFIED        GateResult = iota
+	GateVERIFIED GateResult = iota
 	GateFAILED
 	GateADVISORY
 	GateNOTVERIFIED
@@ -30,9 +30,10 @@ func (g GateResult) String() string {
 
 // HardBlock represents a binary (pass/fail) gate check.
 type HardBlock struct {
-	Name     string `json:"name"`
-	Passed   bool   `json:"passed"`
-	Evidence string `json:"evidence"`
+	Name        string `json:"name"`
+	Passed      bool   `json:"passed"`
+	Evidence    string `json:"evidence"`
+	Enforcement string `json:"enforcement,omitempty"`
 }
 
 // AdvisoryFlag represents a qualitative concern that does not block.

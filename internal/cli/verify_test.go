@@ -23,8 +23,7 @@ func TestVerifyCmd_GateReport(t *testing.T) {
 		Result: types.GateVERIFIED,
 		HardBlocks: []types.HardBlock{
 			{Name: "Test Failure", Passed: true, Evidence: "VERIFIED"},
-			{Name: "File Missing", Passed: true, Evidence: "VERIFIED"},
-		},
+			{Name: "File Missing", Passed: true, Evidence: "VERIFIED", Enforcement: ""}},
 		AdvisoryFlags: []types.AdvisoryFlag{
 			{Name: "Style Violation", Severity: "low", Description: "test"},
 		},
@@ -34,7 +33,7 @@ func TestVerifyCmd_GateReport(t *testing.T) {
 	cmd := NewVerifyCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Gate:") {
@@ -58,15 +57,14 @@ func TestVerifyCmd_GateFailed(t *testing.T) {
 	report := &types.GateReport{
 		Result: types.GateFAILED,
 		HardBlocks: []types.HardBlock{
-			{Name: "Test Failure", Passed: false, Evidence: "FAILED (build error)"},
-		},
+			{Name: "Test Failure", Passed: false, Evidence: "FAILED (build error)", Enforcement: ""}},
 		DriftDetected: true,
 	}
 	rt := &Runtime{VerifyGateway: &verifyTestGateway{report: report}}
 	cmd := NewVerifyCmd(rt)
 	buf := new(bytes.Buffer)
 	cmd.SetOut(buf)
-	cmd.Run(cmd, nil)
+	cmd.RunE(cmd, nil)
 
 	out := buf.String()
 	if !strings.Contains(out, "Gate: FAILED") {
