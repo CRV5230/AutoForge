@@ -110,16 +110,15 @@ autoforge/
 
 ## Current Status
 
-**Phase 0 — Repository Skeleton** (in progress)
+**v0.3.0 closeout** (completed for the conservative single-agent MVP scope)
 
-- [x] go.mod with dependencies
-- [x] Directory structure and shared types
-- [x] Core interfaces (EventLogger, SpecEngine, PlanEngine, VerificationGateway, ConfirmationSurface)
-- [x] State machine (11 states, valid transitions, event logging)
-- [x] Event log (JSONL append-only, SHA-256 hash chain)
-- [x] CLI command tree (all 12 subcommands extracted into internal/cli/)
-- [x] MCP server with 6 tool definitions and handlers
-- [ ] Integration tests
-- [ ] Full end-to-end pipeline
+- [x] Core runtime path contract: `--dir` selects the project root and all state is written under `<project>/.autoforge`.
+- [x] Event log replay and state machine restoration are bound to the parsed project root.
+- [x] `verify` and `gate` load real spec/plan/evidence context and report honest exit codes.
+- [x] MCP decision responses are replay-safe and `initialize` reports the runtime version.
+- [x] Run-loop v0.3 semantics are deterministic at the state-mutation boundary while evidence generation remains parallel.
+- [x] Integration tests and disposable-project smoke coverage exist for the v0.3 closeout path.
 
-See `.omc/plans/auto-forge-v2-implementation.md` for the detailed implementation plan.
+Still intentionally deferred to v0.4+: true crash recovery after process death, worker-pool tuning, per-task MCP subprocesses, external MCP auth/TLS hardening, release packaging/installers, and UI surfaces.
+
+See `docs/v0.3.0-closeout-evidence.md` for the closeout proof record.

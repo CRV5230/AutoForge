@@ -63,7 +63,7 @@ type MCPServer struct {
 
 // NewMCPServer creates a new MCPServer with the given ToolDispatcher.
 func NewMCPServer(addr string, dispatcher ToolDispatcher) *MCPServer {
-	return NewMCPServerWithVersion(addr, dispatcher, "0.2.0-beta")
+	return NewMCPServerWithVersion(addr, dispatcher, "0.3.0")
 }
 
 // NewMCPServerWithVersion creates a new MCPServer with the given ToolDispatcher
@@ -243,7 +243,7 @@ func (s *MCPServer) processRequest(ctx context.Context, req JSONRPCRequest) JSON
 // os.Stdin and writes responses to os.Stdout. Blocks until EOF or context
 // cancellation. Each request is a single newline-delimited JSON object.
 func RunStdio(ctx context.Context, dispatcher ToolDispatcher) error {
-	return RunStdioWithVersion(ctx, dispatcher, "0.2.0-beta")
+	return RunStdioWithVersion(ctx, dispatcher, "0.3.0")
 }
 
 // RunStdioWithVersion runs the MCP server in stdio mode and reports version

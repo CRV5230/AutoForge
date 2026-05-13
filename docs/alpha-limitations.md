@@ -1,47 +1,27 @@
-# Alpha Limitations
+# Current Limitations — v0.3.0
 
-AutoForge V2 0.1.0-alpha has the following known limitations:
+AutoForge V2 v0.3.0 is a conservative, single-agent Codex enhancement harness. The core state machine, append-only event log, project-root runtime contract, verification gateway, MCP surface, and deterministic run-loop semantics are implemented and covered by tests. The following limitations remain current and intentional.
 
-## Simulated Task Execution
+## Codex Execution Boundary
 
-All task execution in Alpha is simulated with synthetic success evidence. Codex is not
-invoked to perform real work. The state machine drives task dispatch and completion
-using a demo DAG or a plan loaded from `.autoforge/plan.json`.
+`autoforge run --codex` performs a local Codex CLI health check with `codex --version`. The default run path still uses local evidence generation for deterministic MVP operation; full Codex-powered implementation orchestration remains a bounded integration surface rather than an autonomous multi-agent scheduler.
 
-## No Real Codex Integration
+## Checkpoint vs True Crash Recovery
 
-The Codex integration harness (MCP server's `codex_invoke` tool) exists as a wireframe
-only. Task dispatch does not invoke Codex. Real Codex integration is planned for Beta.
+`.autoforge/loop.json` is loop bookkeeping for bounded continuation. It is not a true crash-recovery protocol for process death between dispatch and completion. True recovery with task-in-progress markers is deferred to v0.4.
 
-## Limited Failure Recovery
+## Single-Agent MVP
 
-The failure classification and recovery engine is fully implemented but has only been
-tested with synthetic evidence patterns. Production failure patterns may not be
-correctly classified.
+The MVP remains single-agent and conservative: no worker pool, no multi-agent coordination inside the product, no SQLite query layer, no web UI, and no embedding search.
 
-## No Persistent State Between Sessions
+## MCP Security
 
-The event log and state replay mechanism works within a single session, but the
-`.autoforge/state/` snapshot directory is not yet populated automatically. Full
-session continuity with automatic state snapshots is planned for Beta.
+The local MCP server is intended for trusted local development. External authentication, TLS hardening, and production network exposure controls are deferred.
 
-## Single-User Only
+## Platform and Packaging
 
-No multi-user or concurrent access controls exist. The event log has no locking
-beyond in-process mutexes.
+The project is developed and verified in the current Linux environment. Cross-platform packaging, installers, and release automation are not part of v0.3.0.
 
-## No Network Security
+## Evidence and Gate Scope
 
-The MCP server listens on all interfaces by default with no authentication or TLS.
-Do not expose to untrusted networks.
-
-## Platform Support
-
-Tested on Linux (WSL2). macOS and Windows support is planned but not yet verified.
-
-## Known Issues
-
-- The `stop` command has a compile error (undefined: fmt) that will be resolved
-  before the Beta release.
-- Evidence directory is created but checkpoint restore from evidence files is
-  not yet implemented.
+`verify` and `gate` now load real spec/plan/evidence context and emit honest results. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` result is a valid product outcome and should not be treated as a test failure unless a release smoke expects `VERIFIED` or `ADVISORY`.

@@ -1,9 +1,15 @@
 # 06 — MVP 范围
 
 **日期:** 2026-05-11
-**状态:** 基于 17 轮深度访谈 + 竞品调研 + ralplan 共识
+**状态:** v0.3.0 closeout 后的保守 MVP 真相（2026-05-13）
 
 ---
+
+## v0.3.0 Closeout 状态
+
+截至 v0.3.0，AutoForge V2 已形成可运行的保守单 Agent MVP：CLI、事件日志、状态机、Spec/Plan/Gate、MCP 基础面、项目根目录 `--dir` 契约、以及 v0.3 run-loop 确定性语义均有测试或一次性 smoke 证据。
+
+仍不属于 v0.3.0：真正崩溃恢复、worker pool、多 Agent 产品内协调、SQLite、Web/TUI、embedding search、发布安装器、外部 MCP 安全加固。
 
 ## MVP 定义
 
@@ -21,69 +27,69 @@ AutoForge V2 MVP 是一个 Go 单二进制 CLI 工具，提供 Codex 增强的 6
 ## Must Have (MVP Ship)
 
 ### Orchestration Core
-- [ ] 11 状态明确的状态机 (IDLE through ABORTED)
-- [ ] 所有定义的状态转换 (包括 RUNNING → RUNNING 自主自循环)
-- [ ] 8-class failure taxonomy with per-class recovery
-- [ ] 每次状态转换记录到 event log
+- [x] 11 状态明确的状态机 (IDLE through ABORTED)
+- [x] 所有定义的状态转换 (包括 RUNNING → RUNNING 自主自循环)
+- [x] 8-class failure taxonomy with per-class recovery
+- [x] 每次状态转换记录到 event log
 - [ ] 所有状态转换在 MCP 模式下由 sync.Mutex 保护
 
 ### Memory Kernel
-- [ ] JSONL append-only event log
-- [ ] SHA-256 hash chain (sequential IDs, Checksum, PrevHash)
-- [ ] 原子写入协议: O_APPEND + fsync
-- [ ] 启动恢复: hash chain 验证, 尾部截断, 事件重放
-- [ ] State files (projections from event log)
+- [x] JSONL append-only event log
+- [x] SHA-256 hash chain (sequential IDs, Checksum, PrevHash)
+- [x] 原子写入协议: O_APPEND + fsync
+- [x] 启动恢复: hash chain 验证, 尾部截断, 事件重放
+- [x] State files (projections from event log)
 - [ ] 1-2 级 memory retention (审计账本 + 热工作记忆)
 
 ### CLI
-- [ ] `autoforge version` — 版本信息
-- [ ] `autoforge init` — 项目初始化
-- [ ] `autoforge interview` — 启动 deep interview
-- [ ] `autoforge plan` — 生成 Task DAG
-- [ ] `autoforge run` — 启动状态机
-- [ ] `autoforge status` — 查看当前状态
-- [ ] `autoforge verify` — 运行 gate checks
-- [ ] `autoforge log` — 查看 event log
-- [ ] `autoforge mcp` — 启动 MCP server
+- [x] `autoforge version` — 版本信息
+- [x] `autoforge init` — 项目初始化
+- [x] `autoforge interview` — 启动 deep interview
+- [x] `autoforge plan` — 生成 Task DAG
+- [x] `autoforge run` — 启动状态机
+- [x] `autoforge status` — 查看当前状态
+- [x] `autoforge verify` — 运行 gate checks
+- [x] `autoforge log` — 查看 event log
+- [x] `autoforge mcp` — 启动 MCP server
 
 ### MCP Server
-- [ ] MCP server 启动/停止
+- [x] MCP server 启动/停止
 - [ ] Tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`
-- [ ] JSON-RPC 消息处理
+- [x] JSON-RPC 消息处理
 - [ ] 并发请求由 sync.Mutex 串行化
 
 ### Spec Engine
-- [ ] 基本的 deep interview flow (convergence-budgeted)
-- [ ] 双格式输出 (JSON schema + human summary)
+- [x] 基本的 deep interview flow (convergence-budgeted)
+- [x] 双格式输出 (JSON schema + human summary)
 - [ ] Spec Readiness Gate (8 criteria)
 - [ ] 收敛检测 (2 consecutive rounds no new P0/P1 entities)
 
 ### Plan & Task Engine
-- [ ] Dependency-first DAG 构建
-- [ ] 拓扑排序
-- [ ] Task 验证 (8 rules)
+- [x] Dependency-first DAG 构建
+- [x] 拓扑排序
+- [x] Task 验证 (8 rules)
 - [ ] Plan Readiness Gate (8 criteria)
 - [ ] DAG 约束执行 (5-12 tasks/phase, critical path ≤8-10, max 4 levels)
 
 ### Verification Gateway
-- [ ] 10 hard block 检查
-- [ ] 5 结果状态 (VERIFIED/FAILED/ADVISORY/NOT VERIFIED/REQUIRES HUMAN)
-- [ ] Advisory flags 生成 (不阻断)
-- [ ] Basic drift detection (spec ↔ plan consistency)
+- [x] 10 hard block 检查
+- [x] 5 结果状态 (VERIFIED/FAILED/ADVISORY/NOT VERIFIED/REQUIRES HUMAN)
+- [x] Advisory flags 生成 (不阻断)
+- [x] Basic drift detection (spec ↔ plan consistency)
 
 ### Confirmation Surface
-- [ ] 5 行 DecisionCard 结构
+- [x] 5 行 DecisionCard 结构
 - [ ] Green 折叠 / Yellow+Red 默认展示
 - [ ] 可展开 evidence（至少 diff summary + acceptance checklist + test logs）
 - [ ] 人类决策选项: Approve / Revise / Block
 - [ ] Decision card lifecycle: CREATED → PRESENTED → PENDING → RESOLVED/EXPIRED
 
 ### 项目基础设施
-- [ ] Go module (go.mod)
-- [ ] 完整目录结构
-- [ ] README 指导首次运行
-- [ ] `go test ./...` 可运行
-- [ ] CLI help 文本完整
+- [x] Go module (go.mod)
+- [x] 完整目录结构
+- [x] README 指导首次运行
+- [x] `go test ./...` 可运行
+- [x] CLI help 文本完整
 
 ---
 

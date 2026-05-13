@@ -18,7 +18,7 @@ import (
 )
 
 // Version is set via ldflags at build time.
-var Version = "0.2.0-beta"
+var Version = "0.3.0"
 
 func main() {
 	// Engines are constructed path-independently. Project-root dependent

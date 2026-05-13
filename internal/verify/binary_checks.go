@@ -301,12 +301,19 @@ func CheckCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.Ha
 	}
 }
 
+func evidenceDirectoryPath(root string, evidenceDir string) string {
+	if evidenceDir == "" {
+		return filepath.Join(root, ".autoforge", "evidence")
+	}
+	if filepath.IsAbs(evidenceDir) {
+		return evidenceDir
+	}
+	return filepath.Join(root, evidenceDir)
+}
+
 // CheckEvidenceMissing verifies that task completion evidence files exist.
 func CheckEvidenceMissing(root string, evidenceDir string) types.HardBlock {
-	if evidenceDir == "" {
-		evidenceDir = ".autoforge/evidence/"
-	}
-	evidencePath := filepath.Join(root, evidenceDir)
+	evidencePath := evidenceDirectoryPath(root, evidenceDir)
 
 	entries, err := os.ReadDir(evidencePath)
 	if err != nil {

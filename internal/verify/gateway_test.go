@@ -864,3 +864,19 @@ func memoryChecksum(e types.EventLogEntry) string {
 	h := sha256.Sum256(data)
 	return hex.EncodeToString(h[:])
 }
+
+func TestCheckEvidenceMissing_AbsoluteEvidenceDir(t *testing.T) {
+	dir := t.TempDir()
+	evidenceDir := filepath.Join(dir, ".autoforge", "evidence")
+	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(evidenceDir, "task1.json"), []byte(`{}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	hb := CheckEvidenceMissing(dir, evidenceDir)
+	if !hb.Passed || !stringsPrefix(hb.Evidence, "VERIFIED") {
+		t.Fatalf("expected absolute EvidenceDir to be honored, got passed=%v evidence=%q", hb.Passed, hb.Evidence)
+	}
+}

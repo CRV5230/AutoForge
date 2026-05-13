@@ -3,7 +3,7 @@
 # AutoForge V2 — Codex enhancement harness build targets.
 
 build:
-	go build -ldflags "-X main.Version=0.1.0-alpha" -o autoforge ./cmd/autoforge
+	go build -ldflags "-X main.Version=0.3.0" -o autoforge ./cmd/autoforge
 
 test:
 	go test -race ./...

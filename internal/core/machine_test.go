@@ -933,7 +933,6 @@ func TestHandleTaskFailure_InvalidClass_DefaultsToClass1_2(t *testing.T) {
 	}
 }
 
-
 // --- FAILED_CLASSIFIED semantics tests ---
 
 func TestFAILED_CLASSIFIED_AllSevenOutboundTransitions(t *testing.T) {
@@ -983,4 +982,3 @@ func TestFAILED_CLASSIFIED_UnrecoverableTriggerValid(t *testing.T) {
 		t.Error("BLOCKED --[unrecoverable]--> ABORTED should be valid")
 	}
 }
-
