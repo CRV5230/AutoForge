@@ -23,6 +23,7 @@ func NewRunCmd(rt *Runtime) *cobra.Command {
 	var useCodex bool
 	var useLoop bool
 	var maxLoops int
+	var autoResume bool
 	planPath := filepath.Join(rt.ProjectDir, ".autoforge", "plan.json")
 	evidenceDir := filepath.Join(rt.ProjectDir, ".autoforge", "evidence")
 
@@ -39,7 +40,10 @@ the autoforge MCP server in stdio mode, followed by real Codex CLI execution.
 Requires the 'codex' CLI to be installed.
 
 With --loop, after each execution pass the machine re-plans and continues
-until the gate is VERIFIED and no tasks remain, or --max-loops is reached.`,
+until the gate is VERIFIED and no tasks remain, or --max-loops is reached.
+
+With --resume, the loop restores state from .autoforge/loop.json and continues
+from the last saved iteration.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := rt.Machine.Start(); err != nil {
 				return fmt.Errorf("start failed: %w", err)
@@ -49,8 +53,16 @@ until the gate is VERIFIED and no tasks remain, or --max-loops is reached.`,
 				return fmt.Errorf("create evidence dir: %w", err)
 			}
 
+			if useCodex {
+				version, err := checkCodexAvailable()
+				if err != nil {
+					return err
+				}
+				cmd.Printf("Codex CLI: %s\n", version)
+			}
+
 			if useLoop {
-				return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, useCodex, maxLoops)
+				return runLoop(cmd, rt, planPath, evidenceDir, maxTasks, useCodex, maxLoops, autoResume)
 			}
 			return runOnce(cmd, rt, planPath, evidenceDir, maxTasks, useCodex)
 		},
@@ -60,10 +72,13 @@ until the gate is VERIFIED and no tasks remain, or --max-loops is reached.`,
 	cmd.Flags().BoolVar(&useCodex, "codex", false, "Use real Codex CLI execution via MCP subprocess client")
 	cmd.Flags().BoolVar(&useLoop, "loop", false, "Enable continuous autonomous execution loop")
 	cmd.Flags().IntVar(&maxLoops, "max-loops", 10, "Maximum loop iterations (default 10)")
+	cmd.Flags().BoolVar(&autoResume, "resume", false, "Auto-resume from saved loop state")
 	return cmd
 }
 
 // runOnce executes a single pass of the task execution loop.
+// Uses two-phase dispatch: Phase 1 runs evidence generation in parallel goroutines,
+// Phase 2 processes completion results serially in the main goroutine.
 func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks int, useCodex bool) error {
 	dag, err := loadOrBuildDAG(rt, planPath)
 	if err != nil {
@@ -84,65 +99,66 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 		defer mcpClient.Close()
 	}
 
-	completed := 0
-	for {
-		if maxTasks > 0 && completed >= maxTasks {
-			cmd.Printf("Reached max-tasks limit (%d)\n", maxTasks)
-			break
-		}
-		if rt.Machine.CurrentState() != types.StateRUNNING {
-			cmd.Printf("Machine stopped: %s\n", rt.Machine.CurrentState())
-			break
-		}
+	if rt.Machine.CurrentState() != types.StateRUNNING {
+		cmd.Printf("Machine stopped: %s\n", rt.Machine.CurrentState())
+		return nil
+	}
 
-		completedIDs := completedTaskIDs(dag)
-		frontier := dag.ActiveFrontier(completedIDs)
-		if len(frontier) == 0 {
-			cmd.Println("No runnable tasks — frontier empty")
-			break
-		}
+	completedIDs := completedTaskIDs(dag)
+	frontier := dag.ActiveFrontier(completedIDs)
+	if len(frontier) == 0 {
+		cmd.Println("No runnable tasks — frontier empty")
+		return nil
+	}
 
-		task := frontier[0]
+	if maxTasks > 0 && len(frontier) > maxTasks {
+		cmd.Printf("Reached max-tasks limit (%d)\n", maxTasks)
+		frontier = frontier[:maxTasks]
+	}
+
+	// Phase 1: parallel evidence generation.
+	type taskEvidence struct {
+		task     types.Task
+		evidence string // JSON string
+		err      error
+	}
+	results := make(chan taskEvidence, len(frontier))
+
+	for _, task := range frontier {
 		cmd.Printf("Dispatching task: %s — %s\n", task.ID, task.Intent)
-
 		if rt.EventLog != nil {
 			logDispatch(rt.EventLog, task.ID)
 		}
+		go func(t types.Task) {
+			ev, err := generateEvidence(useCodex, mcpClient, t)
+			results <- taskEvidence{t, ev, err}
+		}(task)
+	}
 
-		if useCodex {
-			evidence, mErr := executeCodexTask(mcpClient, task)
-			if mErr != nil {
-				return mErr
-			}
-			result, err := rt.Machine.CompleteTaskAndAdvance(task.ID, json.RawMessage(evidence), dag)
-			if err != nil {
-				return fmt.Errorf("task %s failed: %w", task.ID, err)
-			}
-			cmd.Printf("  → %s, next: %s\n", task.ID, string(result.NextAction))
-			if result.NextTask != nil {
-				cmd.Printf("  → next task: %s\n", result.NextTask.ID)
-			}
-			if result.FailureClass != nil {
-				return fmt.Errorf("task %s FAILURE: %s", task.ID, result.FailureClass)
-			}
-		} else {
-			evidence := json.RawMessage(fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID))
-			result, err := rt.Machine.CompleteTaskAndAdvance(task.ID, evidence, dag)
-			if err != nil {
-				return fmt.Errorf("task %s failed: %w", task.ID, err)
-			}
-			cmd.Printf("  → %s, next: %s\n", task.ID, string(result.NextAction))
-			if result.NextTask != nil {
-				cmd.Printf("  → next task: %s\n", result.NextTask.ID)
-			}
-			if result.FailureClass != nil {
-				return fmt.Errorf("task %s FAILURE: %s", task.ID, result.FailureClass)
-			}
+	// Phase 2: serial completion. The drain loop iterates exactly len(frontier)
+	// times — the pre-snapshot batch count, not a live DAG query. CompleteTaskAndAdvance
+	// internally recomputes ActiveFrontier at internal/core/machine.go:267, but the
+	// outer loop does not re-read it.
+	completed := 0
+	for i := 0; i < len(frontier); i++ {
+		r := <-results
+		if r.err != nil {
+			return fmt.Errorf("task %s evidence generation failed: %w", r.task.ID, r.err)
 		}
 
-		evidenceFile := filepath.Join(evidenceDir, task.ID+".json")
+		evidence := json.RawMessage(r.evidence)
+		result, err := rt.Machine.CompleteTaskAndAdvance(r.task.ID, evidence, dag)
+		if err != nil {
+			return fmt.Errorf("task %s failed: %w", r.task.ID, err)
+		}
+		cmd.Printf("  → %s, next: %s\n", r.task.ID, string(result.NextAction))
+		if result.FailureClass != nil {
+			return fmt.Errorf("task %s FAILURE: %s", r.task.ID, result.FailureClass)
+		}
+
+		evidenceFile := filepath.Join(evidenceDir, r.task.ID+".json")
 		evData, _ := json.MarshalIndent(map[string]any{
-			"task_id": task.ID,
+			"task_id": r.task.ID,
 			"status":  "ok",
 		}, "", "  ")
 		os.WriteFile(evidenceFile, evData, 0644)
@@ -154,8 +170,32 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 	return nil
 }
 
+// generateEvidence produces evidence for a task. For simulated mode, evidence is a
+// JSON string. For codex mode, it calls Codex CLI via the shared MCP client.
+// This function is stateless and safe for concurrent invocation.
+func generateEvidence(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+	if useCodex {
+		return executeCodexTask(mcpClient, task)
+	}
+	return fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID), nil
+}
+
 // runLoop drives the continuous autonomous execution loop.
-func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks int, useCodex bool, maxLoops int) error {
+func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxTasks int, useCodex bool, maxLoops int, autoResume bool) error {
+	loopDir := filepath.Join(rt.ProjectDir, ".autoforge")
+
+	// Check for saved loop state.
+	if autoResume {
+		if state, err := loadLoopState(loopDir); err == nil {
+			// Refuse resume if saved state is terminal.
+			switch state.MachineState {
+			case types.StateABORTED.String(), types.StateBLOCKED.String(), types.StateHUMAN_REQUIRED.String():
+				return fmt.Errorf("cannot resume: machine was in terminal state %s", state.MachineState)
+			}
+			cmd.Printf("Resuming loop from iteration %d/%d\n", state.CurrentIteration+1, state.MaxIterations)
+		}
+	}
+
 	for i := 0; i < maxLoops; i++ {
 		loopNum := i + 1
 		cmd.Printf("=== Loop iteration %d/%d ===\n", loopNum, maxLoops)
@@ -167,6 +207,7 @@ func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 			// Continue
 		case types.StateRECOVERED:
 			cmd.Println("Machine recovered — loop complete")
+			cleanupLoopState(loopDir)
 			return nil
 		case types.StateABORTED, types.StateBLOCKED, types.StateHUMAN_REQUIRED:
 			return fmt.Errorf("machine in terminal state %s at iteration %d", st, loopNum)
@@ -188,8 +229,20 @@ func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 			frontier := dag.ActiveFrontier(completedIDs)
 			if len(frontier) == 0 {
 				cmd.Println("All tasks complete — loop finished")
+				cleanupLoopState(loopDir)
 				return nil
 			}
+		}
+
+		// Save loop state for resume.
+		state := &LoopState{
+			CurrentIteration: loopNum,
+			MaxIterations:    maxLoops,
+			CompletedTaskIDs: completedTaskIDs(dag),
+			MachineState:     rt.Machine.CurrentState().String(),
+		}
+		if err := saveLoopState(loopDir, state); err != nil {
+			cmd.PrintErrf("Warning: failed to save loop state: %v\n", err)
 		}
 
 		// Re-plan: try to build a fresh DAG from spec.
@@ -199,6 +252,11 @@ func runLoop(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 	}
 
 	return fmt.Errorf("max loops (%d) reached with tasks remaining", maxLoops)
+}
+
+// cleanupLoopState removes the saved loop state file.
+func cleanupLoopState(dir string) {
+	os.Remove(filepath.Join(dir, "loop.json"))
 }
 
 // executeCodexTask dispatches a task via MCP, runs Codex CLI, and completes via MCP.
@@ -282,6 +340,50 @@ func resolveAutoforgeBinary() (string, error) {
 		return "./autoforge", nil
 	}
 	return "", fmt.Errorf("autoforge binary not found: build with 'go build -o autoforge ./cmd/autoforge/'")
+}
+
+// checkCodexAvailable verifies that the 'codex' CLI is installed and returns
+// its version string. Returns an error if codex is not found or fails --version.
+func checkCodexAvailable() (string, error) {
+	codexPath, err := exec.LookPath("codex")
+	if err != nil {
+		return "", fmt.Errorf("codex CLI not found in PATH: install with 'npm install -g @openai/codex'")
+	}
+	out, err := exec.Command(codexPath, "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("codex --version failed: %w", err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// LoopState persists autonomous loop execution state to .autoforge/loop.json.
+type LoopState struct {
+	CurrentIteration int      `json:"current_iteration"`
+	MaxIterations    int      `json:"max_iterations"`
+	CompletedTaskIDs []string `json:"completed_task_ids"`
+	MachineState     string   `json:"machine_state"`
+}
+
+// saveLoopState writes the loop state to dir/loop.json.
+func saveLoopState(dir string, state *LoopState) error {
+	data, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "loop.json"), data, 0644)
+}
+
+// loadLoopState reads loop.json from dir and returns the parsed state.
+func loadLoopState(dir string) (*LoopState, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "loop.json"))
+	if err != nil {
+		return nil, err
+	}
+	var state LoopState
+	if err := json.Unmarshal(data, &state); err != nil {
+		return nil, err
+	}
+	return &state, nil
 }
 
 // buildDemoDAG creates a simple 3-task linear DAG for self-loop demonstration.

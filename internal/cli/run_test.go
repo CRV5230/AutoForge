@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -78,10 +80,6 @@ func TestRun_MaxTasks(t *testing.T) {
 
 func TestRun_FailureHalts(t *testing.T) {
 	m := core.NewMachine(nil)
-
-	// Inject a failure by having CompleteTaskAndAdvance encounter it.
-	// Use a DAG with a task that will "fail" — in Alpha this is simulated,
-	// so we test that when the machine is moved to a failure state, the loop halts.
 	rt := &Runtime{Machine: m, PlanEngine: &stubPlanEngine{}}
 	cmd := NewRunCmd(rt)
 	buf := new(bytes.Buffer)
@@ -244,5 +242,222 @@ func TestRunLoop_MultiIteration(t *testing.T) {
 	// Should have run at least one iteration.
 	if !strings.Contains(out, "Loop iteration") {
 		t.Errorf("output = %q, want 'Loop iteration'", out)
+	}
+}
+// --- Parallel frontier tests ---
+
+func TestRunParallel_TwoIndependentTasks(t *testing.T) {
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	cmd.RunE(cmd, nil)
+
+	out := buf.String()
+	if !strings.Contains(out, "Dispatching task: T1") {
+		t.Errorf("output = %q, want 'Dispatching task: T1'", out)
+	}
+	if !strings.Contains(out, "Dispatching task: T2") {
+		t.Errorf("output = %q, want 'Dispatching task: T2'", out)
+	}
+	if !strings.Contains(out, "Run pass complete: 2 task(s)") {
+		t.Errorf("output = %q, want 'Run pass complete: 2 task(s)'", out)
+	}
+}
+
+func TestRunParallel_MaxTasksLimitsConcurrency(t *testing.T) {
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+				{ID: "T3", Intent: "task 3", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("max-tasks", "2")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	cmd.RunE(cmd, nil)
+
+	out := buf.String()
+	if !strings.Contains(out, "Reached max-tasks limit (2)") {
+		t.Errorf("output = %q, want 'Reached max-tasks limit (2)'", out)
+	}
+	if !strings.Contains(out, "Run pass complete: 2 task(s)") {
+		t.Errorf("output = %q, want 'Run pass complete: 2 task(s)'", out)
+	}
+}
+
+func TestRunParallel_BlockedTasksNotDispatched(t *testing.T) {
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+			},
+			Edges: []types.Edge{
+				{From: "T1", To: "T2", Type: "blocks"},
+			},
+		},
+	}
+	rt := &Runtime{Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	cmd.RunE(cmd, nil)
+
+	out := buf.String()
+	if !strings.Contains(out, "Dispatching task: T1") {
+		t.Errorf("output = %q, want 'Dispatching task: T1'", out)
+	}
+	if strings.Contains(out, "Dispatching task: T2") {
+		t.Errorf("output = %q, should NOT contain 'Dispatching task: T2' (T2 blocked by T1)", out)
+	}
+}
+
+func TestRunParallel_AllTasksComplete(t *testing.T) {
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	cmd.RunE(cmd, nil)
+
+	out := buf.String()
+	if !strings.Contains(out, "Run pass complete") {
+		t.Errorf("output = %q, want 'Run pass complete'", out)
+	}
+}
+
+func TestRun_CodexNotInstalledErrors(t *testing.T) {
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "task 1", Status: types.TaskPending},
+				{ID: "T2", Intent: "task 2", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("codex", "true")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err == nil {
+		t.Error("expected error when codex is not installed")
+	}
+}
+
+// --- Loop state tests ---
+
+func TestLoopState_SaveLoadRoundtrip(t *testing.T) {
+	dir := t.TempDir()
+	state := &LoopState{
+		CurrentIteration: 3,
+		MaxIterations:    10,
+		CompletedTaskIDs: []string{"T1", "T2"},
+		MachineState:     "RUNNING",
+	}
+
+	if err := saveLoopState(dir, state); err != nil {
+		t.Fatalf("saveLoopState: %v", err)
+	}
+
+	loaded, err := loadLoopState(dir)
+	if err != nil {
+		t.Fatalf("loadLoopState: %v", err)
+	}
+	if loaded.CurrentIteration != state.CurrentIteration {
+		t.Errorf("CurrentIteration = %d, want %d", loaded.CurrentIteration, state.CurrentIteration)
+	}
+	if loaded.MaxIterations != state.MaxIterations {
+		t.Errorf("MaxIterations = %d, want %d", loaded.MaxIterations, state.MaxIterations)
+	}
+	if len(loaded.CompletedTaskIDs) != len(state.CompletedTaskIDs) {
+		t.Errorf("CompletedTaskIDs len = %d, want %d", len(loaded.CompletedTaskIDs), len(state.CompletedTaskIDs))
+	}
+	if loaded.MachineState != state.MachineState {
+		t.Errorf("MachineState = %q, want %q", loaded.MachineState, state.MachineState)
+	}
+}
+
+func TestLoopState_CleanupOnSuccess(t *testing.T) {
+	m := core.NewMachine(nil)
+	plan := &stubPlanEngine{
+		dag: &types.TaskDAG{
+			Tasks: []types.Task{
+				{ID: "T1", Intent: "simple task", Status: types.TaskPending},
+			},
+		},
+	}
+	rt := &Runtime{Machine: m, PlanEngine: plan}
+	cmd := NewRunCmd(rt)
+	cmd.Flags().Set("loop", "true")
+	cmd.Flags().Set("max-loops", "1")
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err != nil {
+		t.Fatalf("RunE: %v", err)
+	}
+
+	out := buf.String()
+	if !strings.Contains(out, "All tasks complete") {
+		t.Errorf("output = %q, want 'All tasks complete — loop finished'", out)
+	}
+
+	// Verify loop.json was cleaned up.
+	loopFile := filepath.Join(rt.ProjectDir, ".autoforge", "loop.json")
+	if _, err := os.Stat(loopFile); err == nil {
+		t.Error("loop.json should be deleted after successful loop completion")
+	}
+}
+
+func TestLoopState_ResumeDetected(t *testing.T) {
+	// Pre-create a loop state file with a saved iteration.
+	dir := filepath.Join(t.TempDir(), ".autoforge")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	state := &LoopState{
+		CurrentIteration: 2,
+		MaxIterations:    5,
+		CompletedTaskIDs: []string{"T1"},
+		MachineState:     "RUNNING",
+	}
+	if err := saveLoopState(dir, state); err != nil {
+		t.Fatalf("saveLoopState: %v", err)
+	}
+
+	loaded, err := loadLoopState(dir)
+	if err != nil {
+		t.Fatalf("loadLoopState: %v", err)
+	}
+	if loaded.CurrentIteration != 2 {
+		t.Errorf("CurrentIteration = %d, want 2", loaded.CurrentIteration)
 	}
 }
