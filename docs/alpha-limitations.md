@@ -25,3 +25,7 @@ The project is developed and verified in the current Linux environment. Cross-pl
 ## Evidence and Gate Scope
 
 `verify` and `gate` load real spec/plan/evidence context and emit honest results. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` result is a valid product outcome and should not be treated as a test failure unless a release smoke expects `VERIFIED` or `ADVISORY`.
+
+## v0.5.0 verification-depth boundary
+
+v0.5.0 deepens verification/report evidence rather than product scope. JSON gate reports, report-linked `gate_result` events, and operator report inspection are release evidence surfaces; they do not replace the append-only event log as source of truth. Tests-green, implementation-ready, release-ready, and merge-ready remain separate decisions. A `FAILED`, `NOT_VERIFIED`, or `REQUIRES_HUMAN` gate result blocks release promotion until explicitly resolved or approved by a human reviewer.
