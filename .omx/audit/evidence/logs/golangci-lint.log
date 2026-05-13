@@ -1,0 +1,4 @@
+## golangci-lint
+COMMAND: bash -lc golangci-lint run ./...
+bash: line 1: golangci-lint: command not found
+EXIT: 127

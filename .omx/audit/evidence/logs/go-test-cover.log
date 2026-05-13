@@ -1,0 +1,15 @@
+## go-test-cover
+COMMAND: env GOCACHE=/tmp/autoforge-v2-audit-gocache GOPROXY=off go test -cover ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.010s	coverage: 0.0% of statements
+ok  	github.com/autoforge/autoforge/internal/cli	0.893s	coverage: 69.2% of statements
+ok  	github.com/autoforge/autoforge/internal/config	0.005s	coverage: 80.0% of statements
+ok  	github.com/autoforge/autoforge/internal/confirm	0.009s	coverage: 84.5% of statements
+ok  	github.com/autoforge/autoforge/internal/core	0.009s	coverage: 85.1% of statements
+ok  	github.com/autoforge/autoforge/internal/mcp	0.440s	coverage: 38.3% of statements
+ok  	github.com/autoforge/autoforge/internal/memory	0.484s	coverage: 50.7% of statements
+ok  	github.com/autoforge/autoforge/internal/plan	0.008s	coverage: 87.6% of statements
+ok  	github.com/autoforge/autoforge/internal/spec	0.005s	coverage: 69.0% of statements
+ok  	github.com/autoforge/autoforge/internal/verify	0.054s	coverage: 63.0% of statements
+ok  	github.com/autoforge/autoforge/pkg/types	0.010s	coverage: 36.1% of statements
+ok  	github.com/autoforge/autoforge/test/integration	0.297s	coverage: [no statements]
+EXIT: 0

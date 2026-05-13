@@ -1,0 +1,15 @@
+## go-test-race
+COMMAND: env GOCACHE=/tmp/autoforge-v2-audit-racecache GOPROXY=off go test -race -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.033s
+ok  	github.com/autoforge/autoforge/internal/cli	2.336s
+ok  	github.com/autoforge/autoforge/internal/config	1.031s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.032s
+ok  	github.com/autoforge/autoforge/internal/core	1.038s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.462s
+ok  	github.com/autoforge/autoforge/internal/memory	1.629s
+ok  	github.com/autoforge/autoforge/internal/plan	1.018s
+ok  	github.com/autoforge/autoforge/internal/spec	1.037s
+ok  	github.com/autoforge/autoforge/internal/verify	1.265s
+ok  	github.com/autoforge/autoforge/pkg/types	1.029s
+ok  	github.com/autoforge/autoforge/test/integration	1.642s
+EXIT: 0

@@ -1,0 +1,3 @@
+## gofmt-list-rerun
+COMMAND: bash -lc 'find cmd internal pkg test -name "*.go" -print0 | xargs -0 gofmt -l'
+EXIT: 0

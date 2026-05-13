@@ -1,0 +1,3 @@
+## go-vet
+COMMAND: env GOCACHE=/tmp/autoforge-v2-audit-gocache GOPROXY=off go vet ./...
+EXIT: 0

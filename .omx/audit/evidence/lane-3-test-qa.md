@@ -1,45 +1,54 @@
-# Lane 3 — Test & QA Audit Evidence Summary
+# Lane 3 — Test & QA Auditor Evidence
 
-**Scope:** read-only audit of test layout, key test files, documented test commands, and existing audit/test artifacts.
-**Repo:** `/home/crv/project/project/Hermes/projects/AutoForge_V2`
-**Date:** 2026-05-14 Asia/Shanghai
+Scope: AutoForge V2 test coverage, gaps, flaky/e2e risk, and regression verification. Target repository was inspected read-only except this audit artifact and logs under `.omx/audit/**`.
 
-## Test layout
-- `cmd/autoforge/main_test.go:50-439` — top-level CLI wiring tests for version, status, init, interview, plan, run, mcp, verify, log, and memory-check paths.
-- `internal/cli/*_test.go` — command-layer tests for gate/init/interview/log/mcp/memory/plan/root/run/status/stop/verify/version.
-- `internal/core/*_test.go`, `internal/mcp/*_test.go`, `internal/memory/*_test.go`, `internal/plan/*_test.go`, `internal/spec/*_test.go`, `internal/verify/*_test.go`, `pkg/types/*_test.go` — subsystem unit tests.
-- `test/integration/*_test.go` — integration/e2e-style coverage.
+## Verification commands
 
-## Key test files
-- `internal/cli/run_test.go:51-1105` — run-loop, bounded concurrency, stale-attempt retry, Codex lifecycle, missing/malformed plan, resume/replay.
-- `internal/cli/verify_test.go:28-183` — gate report, non-zero gate results, JSON envelope, `--report` output.
-- `internal/core/machine_test.go:35-977` — state machine transitions, failure routing, replay, concurrency, recovery.
-- `internal/mcp/server_test.go:30-348` and `internal/mcp/handlers_test.go:72-283` — tool definitions, HTTP auth, dispatch, shutdown, outcome handling.
-- `internal/memory/event_log_test.go:12-240` and `internal/memory/state_files_test.go:12-174` — append/replay, corruption detection, startup recovery, state projections.
-- `internal/plan/dag_test.go:25-311`, `internal/plan/readiness_test.go:9-65`, `internal/plan/task_validator_test.go:5-193` — DAG/build/validation/readiness.
-- `internal/spec/interview_test.go:10-430`, `internal/spec/readiness_test.go:10-71`, `internal/spec/landscape_test.go:9-116` — interview/spec readiness and output.
-- `internal/verify/drift_test.go:14-271`, `internal/verify/gateway_test.go:18-868`, `internal/verify/report_test.go:10-75`, `internal/verify/results_test.go:9-35` — drift, gate semantics, report envelope, result-state contracts.
-- `test/integration/e2e_test.go:20-257`, `test/integration/mcp_test.go:16-344`, `test/integration/memory_test.go:15-201`, `test/integration/state_machine_test.go:24-200` — integration coverage.
+| Check | Result | Evidence |
+|---|---:|---|
+| Unit/integration suite | PASS | `.omx/audit/evidence/logs/go-test-count1.log:2-14` (`go test -count=1 ./...`) |
+| Race suite | PASS | `.omx/audit/evidence/logs/go-test-race.log:2-14` (`go test -race -count=1 ./...`) |
+| Vet | PASS | `.omx/audit/evidence/logs/go-vet.log:2-3` (`go vet ./...`) |
+| Build | PASS | `.omx/audit/evidence/logs/go-build-tmp.log:2-3` (`go build -o /tmp/autoforge-v2-audit-autoforge ./cmd/autoforge`) |
+| gofmt | PASS after corrected command | `.omx/audit/evidence/logs/gofmt-list-rerun.log:2-3` (`find ... -print0 | xargs -0 gofmt -l`, empty output, exit 0) |
+| Coverage | PASS command, coverage gaps remain | `.omx/audit/evidence/logs/go-test-cover.log:2-14` |
+| Linter | BLOCKED by environment | `.omx/audit/evidence/logs/golangci-lint.log:2-3` (`golangci-lint: command not found`) |
 
-## Commands advertised in docs/Makefile
-- `Makefile:5-21` — `build`, `test`, `test-cover`, `lint`, `vet`, `bench`, `clean`.
-  - `build`: `go build -ldflags "-X main.Version=0.3.0" -o autoforge ./cmd/autoforge`
-  - `test`: `go test -race ./...`
-  - `test-cover`: `go test -cover ./...`
-  - `lint`: `golangci-lint run ./...`
-  - `vet`: `go vet ./...`
-  - `bench`: `go test -bench=. -benchmem ./internal/memory/ ./internal/verify/`
-- `README.md:41-55` — CLI docs list `version`, `init`, `interview`, `plan`, `run`, `stop`, `status`, `gate`, `verify`, `memory check`, `log`, `mcp`.
-- `docs/release-evidence-checklist.md:5-49` — deterministic test commands, report contract proof, disposable smoke commands, and `status`/report inspection.
-- `docs/v0.5.0-verification-gate-depth.md:60-83` — operator proof path with `init`, `run --run-id`, `verify --report`, `python -m json.tool`, `gate --report`, `status --run-id`, `status --report`, and `grep -F 'gate_result'`.
+Note: `.omx/audit/evidence/logs/gofmt-list.log` is not used as verdict evidence because my first shell wrapper expanded newline-separated filenames into a malformed script and exited 126. The corrected NUL-delimited rerun above is the authoritative gofmt evidence.
 
-## Existing audit/test artifacts
-- `.omx/audit/evidence/logs/comprehensive-audit-commands-20260513T213658Z.log:1819-1864` — captured `go test`, `go test -race`, `go vet`, `gofmt`, and `golangci-lint` command output.
-- `.omx/audit/evidence/logs/runtime-smoke-20260513T2138.log:40-59` — runtime smoke with `File Missing`, `Traceability`, `Performance Risk`, and `Spec-Plan Drift` findings.
-- `.omx/audit/evidence/logs/report-contract-smoke-20260513T2139.log:105-283` — report contract smoke, including `Performance Risk` and `Cannot check spec-plan consistency` entries.
-- `.omx/audit/matrices/phase-completion-matrix.md:26-114` — matrix recording `go test`, `go test -race`, `go vet`, `gofmt -l`, and release/readiness status rows.
-- `.omx/audit/evidence/project-inventory.md` — broader repository inventory and command evidence.
+## Existing test surface
 
-## Notes
-- `find .omx/audit/qa` returned no files in this scan.
-- This summary does not claim current pass/fail status beyond the evidence explicitly cited above.
+- Test files found: 49 `*_test.go` files across `cmd/autoforge`, `internal/*`, `pkg/types`, and `test/integration` (`find ... -name '*_test.go'` command captured in worker terminal output during this lane).
+- Integration package covers drift, e2e, MCP, memory, and state-machine scenarios: `test/integration/drift_test.go:17`, `test/integration/e2e_test.go:20`, `test/integration/mcp_test.go:16`, `test/integration/memory_test.go:15`, `test/integration/state_machine_test.go:24`.
+- CLI regression tests cover run-loop concurrency/resume/Codex-path behavior: `internal/cli/run_test.go:442`, `internal/cli/run_test.go:470`, `internal/cli/run_test.go:497`, `internal/cli/run_test.go:729`, `internal/cli/run_test.go:774`, `internal/cli/run_test.go:889`, `internal/cli/run_test.go:911`, `internal/cli/run_test.go:928`.
+- Verification gateway tests cover required files, event-log integrity, replay, evidence, traceability, build/test binary-check wrappers, and advisory aggregation: `internal/verify/gateway_test.go:74`, `internal/verify/gateway_test.go:120`, `internal/verify/gateway_test.go:200`, `internal/verify/gateway_test.go:275`, `internal/verify/gateway_test.go:366`, `internal/verify/gateway_test.go:399`, `internal/verify/gateway_test.go:519`, `internal/verify/gateway_test.go:683`.
+
+## Evidence-backed QA gaps / risks
+
+1. **E2E happy path is partly synthetic, not a real CLI operator flow.**
+   - Evidence: `test/integration/e2e_test.go:19-20` describes init/interview/plan/run/verify, but the run phase is explicitly simulated at `test/integration/e2e_test.go:109-127` by mutating task status in memory rather than invoking `autoforge run` as an external CLI.
+   - Impact: unit/integration tests are green, but this does not fully prove an operator-level end-to-end flow.
+
+2. **MCP stdio client tests can silently skip if no built `autoforge` binary or PATH binary exists.**
+   - Evidence: `internal/mcp/client_test.go:13-17`, `internal/mcp/client_test.go:35-39`, `internal/mcp/client_test.go:65-69`, and `internal/mcp/client_test.go:109-113` all call `resolveTestBinary()` and `t.Skipf` on failure; `resolveTestBinary` only checks `./autoforge` and PATH at `internal/mcp/client_test.go:136-148`.
+   - Impact: `go test ./...` can pass while the stdio client subprocess path is not exercised in a clean checkout without a prebuilt binary.
+
+3. **Codex execution tests use fakes/hooks rather than a live Codex subprocess.**
+   - Evidence: fake `codex` shell script and injected `evidenceGenerator` are used in `internal/cli/run_test.go:729-770`; selected-root regression also uses a fake `codex` and injected hook at `internal/cli/run_test.go:774-825`; missing-CLI behavior is covered at `internal/cli/run_test.go:889-938`.
+   - Impact: regression coverage is strong for orchestration contracts, but live Codex subprocess behavior remains outside deterministic CI tests.
+
+4. **Coverage command exposes low package coverage in public/runtime-sensitive areas.**
+   - Evidence: `.omx/audit/evidence/logs/go-test-cover.log:2-14` reports `cmd/autoforge` 0.0%, `internal/mcp` 38.3%, `internal/memory` 50.7%, and `pkg/types` 36.1% statement coverage.
+   - Impact: low coverage alone is not a defect, but it identifies review priority for CLI entrypoint, MCP transport, memory persistence, and public type contracts.
+
+5. **Some verification gateway “binary check” tests assert skip/pass semantics inside test binaries rather than executing build/test failure checks.**
+   - Evidence: `internal/verify/gateway_test.go:399-421` expects `CheckBuildFailure` to pass/skip even with syntactically broken Go; `internal/verify/gateway_test.go:519-524` expects `CheckTestFailure` to pass/skip in a test binary.
+   - Impact: these tests verify safe test-environment behavior, not real build/test-failure detection on an external project.
+
+6. **`status --latest-report` and `verify` report paths have happy-path coverage but limited malformed artifact coverage.**
+   - Evidence: `internal/cli/status_test.go:167-194` covers latest report selection among two files; `internal/cli/verify_test.go:122-188` covers JSON/report envelope creation and report flag writes.
+   - Gap: this lane did not find tests for invalid JSON latest reports, schema-mismatched reports, empty report dirs, or report-write I/O failures on those exact command paths.
+
+## Lane verdict
+
+**PARTIAL / QA-GREEN-WITH-GAPS.** Deterministic Go verification is green (`go test`, race, vet, build, gofmt), but release-quality QA is not complete because operator-level E2E, MCP subprocess skip behavior, live Codex execution, low-coverage packages, and malformed report-path regressions remain evidenced gaps.

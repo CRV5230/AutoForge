@@ -1,0 +1,3 @@
+## go-build-tmp
+COMMAND: env GOCACHE=/tmp/autoforge-v2-audit-gocache GOPROXY=off go build -o /tmp/autoforge-v2-audit-autoforge ./cmd/autoforge
+EXIT: 0
