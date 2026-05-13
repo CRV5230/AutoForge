@@ -1,8 +1,14 @@
 package cli
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"time"
+
 	"github.com/autoforge/autoforge/internal/confirm"
 	"github.com/autoforge/autoforge/internal/verify"
+	"github.com/autoforge/autoforge/pkg/types"
 	"github.com/spf13/cobra"
 )
 
@@ -22,8 +28,21 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			g := &verify.Gateway{RootDir: root}
-			report := g.RunChecks(nil, nil)
+			evidenceDir, err := rt.EvidenceDir()
+			if err != nil {
+				return err
+			}
+			handoff, dag, err := rt.LoadGateContext()
+			if err != nil {
+				return err
+			}
+			g := &verify.Gateway{RootDir: root, EvidenceDir: evidenceDir}
+			report := g.RunChecks(handoff, dag)
+			if rt.EventLog != nil {
+				if err := appendGateResultEvent(rt.EventLog, report, evidenceDir); err != nil {
+					return err
+				}
+			}
 			card := confirm.RenderCard(*report, rt.Machine.CurrentState())
 			cmd.Println(card.Gate)
 			cmd.Println(card.Changed)
@@ -33,4 +52,42 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func generateCLIEventID() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+func appendGateResultEvent(log interface {
+	Append(types.EventLogEntry) error
+}, report *types.GateReport, evidenceDir string) error {
+	evidence := make([]string, 0, len(report.HardBlocks))
+	for _, hb := range report.HardBlocks {
+		if hb.Evidence != "" {
+			evidence = append(evidence, hb.Evidence)
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"result":         report.Result.String(),
+		"evidence_dir":   evidenceDir,
+		"evidence":       evidence,
+		"drift_detected": report.DriftDetected,
+	})
+	if err != nil {
+		return err
+	}
+	id, err := generateCLIEventID()
+	if err != nil {
+		return err
+	}
+	return log.Append(types.EventLogEntry{
+		EventID:   id,
+		EventType: types.EventGateResult,
+		Timestamp: time.Now(),
+		Payload:   payload,
+	})
 }

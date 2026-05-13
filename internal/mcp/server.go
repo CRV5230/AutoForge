@@ -51,6 +51,7 @@ type JSONRPCError struct {
 // business tool dispatch is delegated to the ToolDispatcher interface.
 type MCPServer struct {
 	Addr         string
+	version      string
 	dispatcher   ToolDispatcher
 	dispatcherMu sync.RWMutex
 	ln           net.Listener
@@ -62,9 +63,19 @@ type MCPServer struct {
 
 // NewMCPServer creates a new MCPServer with the given ToolDispatcher.
 func NewMCPServer(addr string, dispatcher ToolDispatcher) *MCPServer {
+	return NewMCPServerWithVersion(addr, dispatcher, "0.2.0-beta")
+}
+
+// NewMCPServerWithVersion creates a new MCPServer with the given ToolDispatcher
+// and version reported during initialize.
+func NewMCPServerWithVersion(addr string, dispatcher ToolDispatcher, version string) *MCPServer {
+	if version == "" {
+		version = "unknown"
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &MCPServer{
 		Addr:       addr,
+		version:    version,
 		dispatcher: dispatcher,
 		ctx:        ctx,
 		cancel:     cancel,
@@ -152,7 +163,7 @@ func (s *MCPServer) processRequest(ctx context.Context, req JSONRPCRequest) JSON
 				},
 				"serverInfo": map[string]any{
 					"name":    "autoforge",
-					"version": "0.2.0-beta",
+					"version": s.version,
 				},
 			},
 		}
@@ -232,9 +243,19 @@ func (s *MCPServer) processRequest(ctx context.Context, req JSONRPCRequest) JSON
 // os.Stdin and writes responses to os.Stdout. Blocks until EOF or context
 // cancellation. Each request is a single newline-delimited JSON object.
 func RunStdio(ctx context.Context, dispatcher ToolDispatcher) error {
+	return RunStdioWithVersion(ctx, dispatcher, "0.2.0-beta")
+}
+
+// RunStdioWithVersion runs the MCP server in stdio mode and reports version
+// during initialize.
+func RunStdioWithVersion(ctx context.Context, dispatcher ToolDispatcher, version string) error {
+	if version == "" {
+		version = "unknown"
+	}
 	s := &MCPServer{
 		dispatcher: dispatcher,
 		ctx:        ctx,
+		version:    version,
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)

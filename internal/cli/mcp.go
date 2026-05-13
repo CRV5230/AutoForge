@@ -44,11 +44,11 @@ Use --stdio for line-delimited JSON-RPC over stdin/stdout (for subprocess client
 
 			if stdio {
 				ctx := context.Background()
-				return mcp.RunStdio(ctx, handler)
+				return mcp.RunStdioWithVersion(ctx, handler, rt.Version)
 			}
 
 			addr := fmt.Sprintf("127.0.0.1:%d", port)
-			server := mcp.NewMCPServer(addr, handler)
+			server := mcp.NewMCPServerWithVersion(addr, handler, rt.Version)
 
 			// Start the server in a goroutine.
 			errCh := make(chan error, 1)

@@ -82,7 +82,7 @@ func AggregateResults(blocks []types.HardBlock, flags []types.AdvisoryFlag) *typ
 
 	driftDetected := false
 	for _, f := range flags {
-		if strings.Contains(strings.ToLower(f.Name), "drift") {
+		if isActualDriftFlag(f) {
 			driftDetected = true
 			break
 		}
@@ -94,6 +94,13 @@ func AggregateResults(blocks []types.HardBlock, flags []types.AdvisoryFlag) *typ
 		AdvisoryFlags: flags,
 		DriftDetected: driftDetected,
 	}
+}
+
+func isActualDriftFlag(f types.AdvisoryFlag) bool {
+	name := strings.ToLower(f.Name)
+	return strings.HasPrefix(name, "spec-plan drift:") ||
+		strings.HasPrefix(name, "plan-task drift:") ||
+		strings.HasPrefix(name, "task-memory drift:")
 }
 
 // resultFromBlocks computes the overall GateResult from a slice of hard blocks.

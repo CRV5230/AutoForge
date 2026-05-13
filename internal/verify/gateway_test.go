@@ -729,7 +729,7 @@ func TestAggregateResults_DriftDetected(t *testing.T) {
 	blocks := []types.HardBlock{
 		{Name: "c1", Passed: true, Evidence: "VERIFIED", Enforcement: ""}}
 	flags := []types.AdvisoryFlag{
-		{Name: "Architecture Drift", Severity: "medium", Description: "unexpected dir"},
+		{Name: "Spec-Plan Drift: criterion", Severity: "medium", Description: "unexpected dir"},
 	}
 	report := AggregateResults(blocks, flags)
 	if !report.DriftDetected {

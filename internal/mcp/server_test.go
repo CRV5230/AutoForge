@@ -65,6 +65,29 @@ func TestNewMCPServer(t *testing.T) {
 	}
 }
 
+func TestInitializeReportsConfiguredServerVersion(t *testing.T) {
+	s := NewMCPServerWithVersion("", newStubDispatcher(), "9.8.7-test")
+	body, _ := json.Marshal(JSONRPCRequest{
+		JSONRPC: "2.0",
+		Method:  "initialize",
+		ID:      1,
+	})
+	req := httptest.NewRequest(http.MethodPost, "/jsonrpc", bytes.NewReader(body))
+	w := httptest.NewRecorder()
+
+	s.ServeHTTP(w, req)
+
+	var resp JSONRPCResponse
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	result := resp.Result.(map[string]any)
+	info := result["serverInfo"].(map[string]any)
+	if info["version"] != "9.8.7-test" {
+		t.Fatalf("initialize version = %v, want configured version", info["version"])
+	}
+}
+
 func TestServeHTTP_ToolsList(t *testing.T) {
 	d := newStubDispatcher()
 	s := NewMCPServer("", d)

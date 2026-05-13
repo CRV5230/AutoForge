@@ -207,11 +207,11 @@ func (m *Machine) applyDecisionResponded(ev types.EventLogEntry) error {
 		return fmt.Errorf("unmarshal decision response: %w", err)
 	}
 	switch payload.Outcome {
-	case "approved":
+	case "approved", "approve":
 		m.state = types.StateRUNNING
-	case "blocked":
+	case "blocked", "block":
 		m.state = types.StateBLOCKED
-	case "revised":
+	case "revised", "revise":
 		m.state = types.StateRUNNING
 	default:
 		return fmt.Errorf("unknown decision outcome: %s", payload.Outcome)
@@ -440,4 +440,3 @@ func completedTaskIDs(dag *types.TaskDAG) []string {
 	}
 	return ids
 }
-

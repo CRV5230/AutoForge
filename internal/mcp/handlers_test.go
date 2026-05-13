@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/autoforge/autoforge/internal/confirm"
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/pkg/types"
 )
@@ -219,5 +220,76 @@ func TestHandleDecisionRespond_Blocked(t *testing.T) {
 	}
 	if h.Machine.CurrentState() != types.StateBLOCKED {
 		t.Errorf("expected BLOCKED after block, got %s", h.Machine.CurrentState())
+	}
+}
+
+func TestHandleDecisionRespond_LogsReplaySafeOutcome(t *testing.T) {
+	h := newTestHandler()
+	h.Machine.Start()
+	h.Machine.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+	h.Machine.Transition(types.StateHUMAN_REQUIRED, "class_7_8")
+
+	raw, _ := json.Marshal(map[string]string{"card_id": "card-1", "decision": "approve"})
+	if _, err := h.handleDecisionRespond(raw); err != nil {
+		t.Fatalf("handleDecisionRespond failed: %v", err)
+	}
+
+	log := h.EventLog.(*testEventLog)
+	var decisionEvent *types.EventLogEntry
+	for i := range log.entries {
+		if log.entries[i].EventType == types.EventDecisionResponded {
+			decisionEvent = &log.entries[i]
+		}
+	}
+	if decisionEvent == nil {
+		t.Fatal("expected decision_responded event")
+	}
+	var payload struct {
+		Outcome string `json:"outcome"`
+	}
+	if err := json.Unmarshal(decisionEvent.Payload, &payload); err != nil {
+		t.Fatalf("unmarshal payload: %v", err)
+	}
+	if payload.Outcome != "approved" {
+		t.Fatalf("outcome = %q, want replay-safe approved", payload.Outcome)
+	}
+	if err := core.NewMachine(nil).Replay([]types.EventLogEntry{*decisionEvent}); err != nil {
+		t.Fatalf("replay of decision event failed: %v", err)
+	}
+}
+
+func TestHandleDecisionRespond_AcceptsCanonicalOutcome(t *testing.T) {
+	h := newTestHandler()
+	h.Machine.Start()
+	h.Machine.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+	h.Machine.Transition(types.StateHUMAN_REQUIRED, "class_7_8")
+
+	raw, _ := json.Marshal(map[string]string{"card_id": "card-1", "decision": "approved"})
+	result, err := h.handleDecisionRespond(raw)
+	if err != nil {
+		t.Fatalf("handleDecisionRespond canonical approved failed: %v", err)
+	}
+	if result.(map[string]any)["resolution"] != "APPROVED" {
+		t.Fatalf("resolution = %v, want APPROVED", result.(map[string]any)["resolution"])
+	}
+}
+
+func TestHandleDecisionRespond_NoPendingCardDoesNotPanic(t *testing.T) {
+	log := &testEventLog{}
+	h := NewHandler(
+		core.NewMachine(log),
+		log,
+		&stubSpecEngine{},
+		&stubPlanEngine{},
+		&stubVerifyGateway{},
+		&confirm.Surface{Tracker: confirm.NewQualityTracker()},
+	)
+	h.Machine.Start()
+	h.Machine.Transition(types.StateFAILED_CLASSIFIED, "task_failed")
+	h.Machine.Transition(types.StateHUMAN_REQUIRED, "class_7_8")
+
+	raw, _ := json.Marshal(map[string]string{"card_id": "missing-card", "decision": "approve"})
+	if _, err := h.handleDecisionRespond(raw); err != nil {
+		t.Fatalf("handleDecisionRespond with no pending card should not panic/error from tracker path: %v", err)
 	}
 }

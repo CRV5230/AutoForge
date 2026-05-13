@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/internal/memory"
+	"github.com/autoforge/autoforge/pkg/types"
 )
 
 // Runtime consolidates all engine references for CLI command constructors.
@@ -89,6 +91,44 @@ func (rt *Runtime) EvidenceDir() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "evidence"), nil
+}
+
+// LoadGateContext loads the persisted spec and plan from <project-root>/.autoforge.
+// Missing files are not errors; callers still receive nil context so the gateway
+// can report honest NOT_VERIFIED checks.
+func (rt *Runtime) LoadGateContext() (*core.SpecHandoffPacket, *types.TaskDAG, error) {
+	specPath, err := rt.SpecPath()
+	if err != nil {
+		return nil, nil, err
+	}
+	planPath, err := rt.PlanPath()
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var handoff *core.SpecHandoffPacket
+	if data, err := os.ReadFile(specPath); err == nil {
+		var loaded core.SpecHandoffPacket
+		if err := json.Unmarshal(data, &loaded); err != nil {
+			return nil, nil, fmt.Errorf("load spec.json: %w", err)
+		}
+		handoff = &loaded
+	} else if !os.IsNotExist(err) {
+		return nil, nil, fmt.Errorf("read spec.json: %w", err)
+	}
+
+	var dag *types.TaskDAG
+	if data, err := os.ReadFile(planPath); err == nil {
+		var loaded types.TaskDAG
+		if err := json.Unmarshal(data, &loaded); err != nil {
+			return nil, nil, fmt.Errorf("load plan.json: %w", err)
+		}
+		dag = &loaded
+	} else if !os.IsNotExist(err) {
+		return nil, nil, fmt.Errorf("read plan.json: %w", err)
+	}
+
+	return handoff, dag, nil
 }
 
 // BindProjectRuntime rebinds the event log and machine to the parsed project root.

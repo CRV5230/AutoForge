@@ -324,8 +324,8 @@ func TestMCP_DecisionRespondWithFeedback(t *testing.T) {
 		t.Errorf("expected feedback, got %v", resultMap["feedback"])
 	}
 
-	if decision, ok := resultMap["decision"].(string); !ok || decision != "revise" {
-		t.Errorf("expected decision='revise', got %v", resultMap["decision"])
+	if decision, ok := resultMap["decision"].(string); !ok || decision != "revised" {
+		t.Errorf("expected decision='revised', got %v", resultMap["decision"])
 	}
 }
 

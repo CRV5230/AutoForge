@@ -25,9 +25,18 @@ func NewVerifyCmd(rt *Runtime) *cobra.Command {
 			}
 			// Configure Gateway with EvidenceDir if it supports it.
 			if gw, ok := rt.VerifyGateway.(*verify.Gateway); ok {
+				root, err := rt.ProjectRoot()
+				if err != nil {
+					return err
+				}
+				gw.RootDir = root
 				gw.EvidenceDir = evidenceDir
 			}
-			report := rt.VerifyGateway.RunChecks(nil, nil)
+			handoff, dag, err := rt.LoadGateContext()
+			if err != nil {
+				return err
+			}
+			report := rt.VerifyGateway.RunChecks(handoff, dag)
 			cmd.Printf("Gate: %s\n", report.Result)
 			cmd.Println("Checks:")
 			for _, hb := range report.HardBlocks {
@@ -44,10 +53,14 @@ func NewVerifyCmd(rt *Runtime) *cobra.Command {
 				}
 			}
 			cmd.Printf("Drift Detected: %t\n", report.DriftDetected)
-			if report.Result == types.GateFAILED {
-				return fmt.Errorf("gate verification FAILED")
+			switch report.Result {
+			case types.GateFAILED, types.GateNOTVERIFIED, types.GateREQUIRESHUMAN:
+				return fmt.Errorf("gate verification %s", report.Result)
+			case types.GateVERIFIED, types.GateADVISORY:
+				return nil
+			default:
+				return fmt.Errorf("gate verification %s", report.Result)
 			}
-			return nil
 		},
 	}
 }

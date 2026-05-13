@@ -175,9 +175,9 @@ func (h *Handler) handleVerifyRun(raw json.RawMessage) (any, error) {
 
 	var report *types.GateReport
 	if h.VerifyGateway != nil {
-		report = h.VerifyGateway.RunChecks(nil, h.DAG)
+		report = h.VerifyGateway.RunChecks(h.Handoff, h.DAG)
 	} else {
-		report = (&verify.Gateway{}).RunChecks(nil, nil)
+		report = (&verify.Gateway{}).RunChecks(h.Handoff, h.DAG)
 	}
 
 	// Convert report to a map for the MCP response.
@@ -289,15 +289,19 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 	}
 
 	var resolution types.ResolutionOutcome
+	var canonicalDecision string
 	switch p.Decision {
-	case "approve":
+	case "approve", "approved":
 		resolution = types.ResolutionAPPROVED
-	case "revise":
+		canonicalDecision = "approved"
+	case "revise", "revised":
 		resolution = types.ResolutionREVISED
-	case "block":
+		canonicalDecision = "revised"
+	case "block", "blocked":
 		resolution = types.ResolutionBLOCKED
+		canonicalDecision = "blocked"
 	default:
-		return nil, fmt.Errorf("invalid decision %q: must be one of: approve, revise, block", p.Decision)
+		return nil, fmt.Errorf("invalid decision %q: must be one of: approve, revise, block, approved, revised, blocked", p.Decision)
 	}
 
 	recordedAt := time.Now()
@@ -307,7 +311,7 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 		id, _ := generateEventID()
 		payload, _ := json.Marshal(map[string]string{
 			"card_id":  p.CardID,
-			"outcome":  p.Decision,
+			"outcome":  canonicalDecision,
 			"feedback": p.Feedback,
 		})
 		h.EventLog.Append(types.EventLogEntry{
@@ -319,8 +323,10 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 
 	// Record decision in quality tracker if the surface has one.
 	if s, ok := h.ConfirmSurface.(*confirm.Surface); ok && s.Tracker != nil {
-		latency := recordedAt.Sub(s.PendingCard().CreatedAt)
-		confirm.RecordDecisionOnResolve(s, p.CardID, p.Decision, latency)
+		if pending := s.PendingCard(); pending != nil {
+			latency := recordedAt.Sub(pending.CreatedAt)
+			confirm.RecordDecisionOnResolve(s, p.CardID, canonicalDecision, latency)
+		}
 	}
 
 	// Drive the machine based on the decision outcome.
@@ -341,10 +347,10 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 
 	response := map[string]any{
 		"card_id":    p.CardID,
-		"decision":   p.Decision,
+		"decision":   canonicalDecision,
 		"resolution": resolution.String(),
 		"new_state":  h.Machine.CurrentState().String(),
-		"message":    fmt.Sprintf("Decision card %q resolved as %s", p.CardID, p.Decision),
+		"message":    fmt.Sprintf("Decision card %q resolved as %s", p.CardID, canonicalDecision),
 	}
 
 	if p.Feedback != "" {
