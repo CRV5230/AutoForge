@@ -1,0 +1,13 @@
+$ go test ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.019s
+ok  	github.com/autoforge/autoforge/internal/cli	0.811s
+ok  	github.com/autoforge/autoforge/internal/config	(cached)
+ok  	github.com/autoforge/autoforge/internal/confirm	(cached)
+ok  	github.com/autoforge/autoforge/internal/core	(cached)
+ok  	github.com/autoforge/autoforge/internal/mcp	0.473s
+ok  	github.com/autoforge/autoforge/internal/memory	0.334s
+ok  	github.com/autoforge/autoforge/internal/plan	(cached)
+ok  	github.com/autoforge/autoforge/internal/spec	(cached)
+ok  	github.com/autoforge/autoforge/internal/verify	0.037s
+ok  	github.com/autoforge/autoforge/pkg/types	(cached)
+ok  	github.com/autoforge/autoforge/test/integration	0.293s

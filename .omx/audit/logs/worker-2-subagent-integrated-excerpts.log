@@ -1,0 +1,83 @@
+$ nl -ba internal/mcp/server.go | sed -n "130,170p"
+   130		return nil
+   131	}
+   132	
+   133	// ServeHTTP handles incoming HTTP requests on /jsonrpc.
+   134	func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+   135		s.wg.Add(1)
+   136		defer s.wg.Done()
+   137		defer func() {
+   138			if rec := recover(); rec != nil {
+   139				writeError(w, nil, -32603, fmt.Sprintf("Internal error: %v", rec))
+   140			}
+   141		}()
+   142		if s.authToken != "" && r.Header.Get("Authorization") != "Bearer "+s.authToken {
+   143			w.WriteHeader(http.StatusUnauthorized)
+   144			writeError(w, nil, -32001, "Unauthorized")
+   145			return
+   146		}
+   147		var req JSONRPCRequest
+   148		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+   149			writeError(w, nil, -32700, "Parse error")
+   150			return
+   151		}
+   152	
+   153		resp := s.processRequest(r.Context(), req)
+   154		if resp.Error != nil {
+   155			writeError(w, resp.ID, resp.Error.Code, resp.Error.Message)
+   156			return
+   157		}
+   158		writeResult(w, resp.ID, resp.Result)
+   159	}
+   160	
+   161	// processRequest handles a single JSON-RPC request against the configured
+   162	// dispatcher and returns a response. Extracted from ServeHTTP so it can be
+   163	// shared with the stdio transport path.
+   164	func (s *MCPServer) processRequest(ctx context.Context, req JSONRPCRequest) JSONRPCResponse {
+   165		// Handle protocol-level methods that don't require a dispatcher.
+   166		switch req.Method {
+   167		case "initialize":
+   168			return JSONRPCResponse{
+   169				JSONRPC: "2.0",
+   170				ID:      req.ID,
+$ nl -ba internal/mcp/client.go | sed -n "200,240p"
+   200		}
+   201	}
+   202	
+   203	// readLoop continuously reads JSON-RPC responses from stdout and delivers them
+   204	// to the appropriate pending channel.
+   205	func (c *Client) readLoop() {
+   206		defer c.readerWG.Done()
+   207	
+   208		scanner := bufio.NewScanner(c.stdout)
+   209		// Use a custom split function for line-delimited JSON-RPC.
+   210		// Default bufio.ScanLines handles up to 64KB per line — sufficient for JSON-RPC.
+   211	
+   212		for scanner.Scan() {
+   213			line := scanner.Bytes()
+   214			if len(line) == 0 {
+   215				continue
+   216			}
+   217	
+   218			var resp rawResponse
+   219			if err := json.Unmarshal(line, &resp); err != nil {
+   220				continue // skip unparsable lines
+   221			}
+   222	
+   223			c.mu.Lock()
+   224			ch, ok := c.pending[resp.ID]
+   225			c.mu.Unlock()
+   226	
+   227			if ok {
+   228				select {
+   229				case ch <- resp:
+   230				default:
+   231					// channel full (shouldn't happen with buffer size 1 and single reader)
+   232				}
+   233			}
+   234		}
+   235	}
+$ find . -maxdepth 3 -type f \( -path "./.github/workflows/*" -o -name "*.yml" -o -name "*.yaml" \) | sort
+./.autoforge/config.yaml
+./.pipeline-test/.autoforge/config.yaml
+./.test-pipeline/.autoforge/config.yaml

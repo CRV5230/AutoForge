@@ -1,0 +1,3 @@
+$ go build -ldflags "-X main.Version=0.3.0" -o .omx/audit/bin/autoforge-make-version ./cmd/autoforge
+$ .omx/audit/bin/autoforge-make-version version
+autoforge version 0.3.0

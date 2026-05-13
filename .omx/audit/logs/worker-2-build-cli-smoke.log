@@ -1,0 +1,58 @@
+$ go build -buildvcs=false -o .omx/audit/bin/autoforge ./cmd/autoforge
+$ .omx/audit/bin/autoforge --help | head -40
+AutoForge V2 is a state-machine-driven project execution framework
+that enhances Codex with structured spec generation, dependency-first
+task decomposition, phase-gate verification, event-sourced memory,
+and low-burden human confirmation cards.
+
+Usage:
+  autoforge [command]
+
+Available Commands:
+  completion  Generate the autocompletion script for the specified shell
+  gate        Evaluate and display a gate summary
+  help        Help about any command
+  init        Initialize an AutoForge project
+  interview   Run the spec interview engine
+  log         Display recent event log entries
+  mcp         Start the MCP JSON-RPC server
+  memory      Event log and state memory commands
+  plan        Generate a task DAG from the spec
+  run         Run the state machine execution loop
+  status      Show the current project state
+  stop        Stop the state machine and close the event log
+  verify      Run gate verification checks
+  version     Print the AutoForge version
+
+Flags:
+      --dir string   project directory (default: current working directory)
+  -h, --help         help for autoforge
+
+Use "autoforge [command] --help" for more information about a command.
+$ .omx/audit/bin/autoforge status --help | head -80
+Display the state machine's current state, active tasks, pending decisions, and gate report summaries.
+
+Usage:
+  autoforge status [flags]
+
+Flags:
+  -h, --help            help for status
+      --latest-report   Inspect the newest gate verification report in .autoforge/reports
+      --quality         Show quality tracking metrics
+      --report string   Inspect a gate verification report JSON file
+      --run-id string   Show run/attempt status for a run id
+
+Global Flags:
+      --dir string   project directory (default: current working directory)
+$ .omx/audit/bin/autoforge gate --help | head -80
+Run gate checks and display a 5-line DecisionCard summary for the current state.
+
+Usage:
+  autoforge gate [flags]
+
+Flags:
+  -h, --help            help for gate
+      --report string   write machine-readable gate report JSON to path
+
+Global Flags:
+      --dir string   project directory (default: current working directory)

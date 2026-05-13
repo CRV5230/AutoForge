@@ -1,0 +1,225 @@
+$ grep -RInE "TODO|FIXME|panic\(|log\.Fatal|os\.Exit|0600|0644|0777|MkdirAll|WriteFile|OpenFile|secret|token|password|api[_-]?key|GEMINI|OPENAI|CODEX" --exclude-dir=.git --exclude-dir=.omx . | head -300
+./test/integration/drift_test.go:162:	os.MkdirAll(evidenceDir, 0755)
+./test/integration/drift_test.go:187:		os.WriteFile(evidencePath, []byte(`{"completed":true}`), 0644)
+./test/integration/drift_test.go:282:	os.MkdirAll(autoforgeDir, 0755)
+./test/integration/memory_test.go:18:	os.MkdirAll(filepath.Dir(logPath), 0755)
+./test/integration/memory_test.go:97:	os.MkdirAll(filepath.Dir(logPath), 0755)
+./test/integration/memory_test.go:142:	f, _ := os.OpenFile(logPath, os.O_APPEND|os.O_WRONLY, 0644)
+./test/integration/memory_test.go:164:	os.WriteFile(auditPath, []byte(`{"event_id":"1"}`), 0644)
+./test/integration/memory_test.go:167:	os.MkdirAll(logsDir, 0755)
+./test/integration/memory_test.go:169:		os.WriteFile(filepath.Join(logsDir, "app_"+string(rune('a'+i))+".log"), []byte("log data"), 0644)
+./test/integration/memory_test.go:174:	os.WriteFile(envPath, []byte("SECRET=value"), 0644)
+./test/integration/memory_test.go:206:		os.WriteFile(path, []byte("{}"), 0644)
+./test/integration/e2e_test.go:23:	if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+./test/integration/e2e_test.go:222:	os.MkdirAll(autoforgeDir, 0755)
+./test/integration/e2e_test.go:263:	os.MkdirAll(filepath.Dir(path1), 0755)
+./test/integration/e2e_test.go:264:	os.MkdirAll(filepath.Dir(path2), 0755)
+./.omc/plans/auto-forge-v2-implementation.md:449:1. Open the event log with `os.O_APPEND | os.O_CREATE | os.O_WRONLY` (mode 0644).
+./.omc/plans/auto-forge-v2-implementation.md:790:        log.Fatalf("event log validation failed: %v", err)
+./.omc/plans/auto-forge-v2-implementation.md:797:        log.Fatalf("state replay failed: %v", err)
+./.omc/plans/auto-forge-v2-implementation.md:817:        log.Fatal(srv.Serve(cfg.MCPPort))
+./.omc/plans/auto-forge-v2-implementation.md:821:        log.Fatal(rootCmd.Execute())
+./.omc/plans/auto-forge-v2-implementation.md:847:- [ ] Secrets/tokens/credentials are never written to event log (basic filter in place)
+./.omc/plans/gap-closure-implementation.md:143:### Detailed TODOs
+./.omc/plans/gap-closure-implementation.md:488:  4. Run tests: `os.Exit(m.Run())`
+./.omc/plans/beta-blockers-fixes.md:149:**Problem:** `logTaskEvent` and `logFailureClassified` serialize evidence directly into payload. API keys, tokens, and credentials are persisted in plaintext to the event log.
+./.omc/plans/beta-blockers-fixes.md:163:var secretKeyPattern = regexp.MustCompile(
+./.omc/plans/beta-blockers-fixes.md:165:    `api[_-]?key|apikey|secret|token|password|passwd|credential|` +
+./.omc/plans/beta-blockers-fixes.md:166:    `authorization|auth[_-]?token|access[_-]?token|refresh[_-]?token|` +
+./.omc/plans/beta-blockers-fixes.md:170:var secretHeaderPattern = regexp.MustCompile(
+./.omc/plans/beta-blockers-fixes.md:175:    s = secretKeyPattern.ReplaceAllString(s, `"$1":"***REDACTED***"`)
+./.omc/plans/beta-blockers-fixes.md:176:    s = secretHeaderPattern.ReplaceAllString(s, `$1: ***REDACTED***`)
+./.omc/plans/beta-blockers-fixes.md:190:- `TestRedactSecrets_APIKey_Redacted` — `{"api_key":"sk-abc123"}` → `{"api_key":"***REDACTED***"}`
+./.omc/plans/beta-blockers-fixes.md:194:- `TestLogTaskEvent_RedactsBeforeAppend` — write via logTaskEvent with secret evidence, read from event log, verify redacted
+./.omc/plans/beta-blockers-fixes.md:369:      os.WriteFile(filepath.Join(rt.ProjectDir, ".autoforge", "spec.json"), data, 0644)
+./.omc/plans/beta-blockers-fixes.md:388:- Commands call `os.MkdirAll` before writing (safe on fresh clones)
+./.omc/plans/beta-blockers-fixes.md:485:| init | init.go | MkdirAll/Create/WriteFile fail | RunE: return error |
+./.omc/plans/beta-blockers-fixes.md:636:| #1 — Pipeline persistence | Touches 4 CLI files + runtime.go + root.go + main.go | Additive only (<30 lines per file); os.MkdirAll before writes |
+./.omc/plans/beta-blockers-fixes.md:654:**Scenario 3: Pipeline persistence fails on fresh clone because `.autoforge/` doesn't exist.** The `.autoforge/` directory is in `.gitignore` and won't exist after `git clone`. Mitigation: Every file write in Steps 1d-1g calls `os.MkdirAll(filepath.Dir(path), 0755)` before writing. The `init` command already creates `.autoforge/`. Test: `rm -rf .autoforge && go run ./cmd/autoforge init && go run ./cmd/autoforge interview --non-interactive < answers.txt`.
+./.omc/plans/ralplan-v030-parallel-frontier.md:151:    os.WriteFile(evidenceFile, evData, 0644)
+./.omc/plans/ralplan-v030-parallel-frontier.md:255:    return os.WriteFile(filepath.Join(dir, "loop.json"), data, 0644)
+./.omc/plans/ralplan-v020-roadmap.md:507:| Negative | Autonomous loop may consume many LLM tokens |
+./.omc/specs/deep-interview-auto-forge-v2.md:59:- **Memory Kernel**: 5-tier retention (permanent audit ledger, hot working memory, warm compressed snapshots, prunable advisory, never-store secrets); Event Log is source of truth; state files and SQLite are projections/caches
+./.omc/specs/deep-interview-auto-forge-v2.md:119:- [ ] Secrets/tokens/credentials never stored
+./.omc/specs/deep-interview-auto-forge-v2.md:261:**A:** Memory: 5-tier retention (permanent audit ledger, hot working, warm compressed, prunable advisory, never-store secrets). Spec: convergence-budgeted interview (12-20 questions, stop at convergence or "enough"). Plan Engine receives compact Spec Handoff Packet, not raw transcript.
+./internal/memory/run_store.go:267:	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+./internal/memory/run_store.go:275:	if err := os.WriteFile(tmp, data, 0644); err != nil {
+./internal/memory/event_log.go:31:	f, err := os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+./internal/memory/event_log.go:69:			return os.WriteFile(path, nil, 0644)
+./internal/memory/event_log.go:72:		if err := os.WriteFile(path, data[:lastNewline+1], 0644); err != nil {
+./internal/memory/retention_test.go:11:	input := []byte(`{"api_key": "sk-abcdef1234567890", "data": "safe"}`)
+./internal/memory/retention_test.go:14:		t.Error("expected secrets to be redacted, got unchanged output")
+./internal/memory/retention_test.go:17:		t.Error("secret value was not redacted")
+./internal/memory/retention_test.go:23:		t.Error("non-secret data should be preserved")
+./internal/memory/retention_test.go:28:	input := []byte(`token: abcdefghijklmnopqrstuvwxyz`)
+./internal/memory/retention_test.go:31:		t.Error("token value was not redacted")
+./internal/memory/retention_test.go:36:	input := []byte(`{"password": "supersecretpassword", "user": "admin"}`)
+./internal/memory/retention_test.go:38:	if contains(output, "supersecretpassword") {
+./internal/memory/retention_test.go:39:		t.Error("password was not redacted")
+./internal/memory/retention_test.go:42:		t.Error("non-secret field should be preserved")
+./internal/memory/retention_test.go:59:		if err := os.WriteFile(path, []byte("{}"), 0644); err != nil {
+./internal/memory/retention_test.go:101:	if err := os.WriteFile(filepath.Join(dir, "a.json"), []byte("{}"), 0644); err != nil {
+./internal/memory/retention_test.go:136:	if err := os.MkdirAll(logDir, 0755); err != nil {
+./internal/memory/retention_test.go:141:		if err := os.WriteFile(path, []byte("data"), 0644); err != nil {
+./internal/memory/retention_test.go:165:	secretPath := filepath.Join(dir, ".env")
+./internal/memory/retention_test.go:166:	if err := os.WriteFile(secretPath, []byte("SECRET=value"), 0644); err != nil {
+./internal/memory/retention_test.go:175:	if _, err := os.Stat(secretPath); !os.IsNotExist(err) {
+./internal/memory/retention_test.go:176:		t.Error("secret file should have been removed")
+./internal/memory/retention_test.go:184:	if err := os.WriteFile(auditPath, []byte(`{"event_id":"1"}`), 0644); err != nil {
+./internal/memory/retention.go:21:	TierNeverStore RetentionTier = 5 // Never-store secrets filter
+./internal/memory/retention.go:86:// Files in tier 5 (secrets) are removed unconditionally if found.
+./internal/memory/retention.go:124:			return fmt.Errorf("remove secret file %s: %w", f.path, err)
+./internal/memory/retention.go:199:// API keys, tokens, or other secrets. Returns a copy with secrets replaced
+./internal/memory/retention.go:204:	result = secretPatterns.ReplaceAll(result, []byte("[REDACTED]"))
+./internal/memory/retention.go:208:var secretPatterns = regexp.MustCompile(
+./internal/memory/retention.go:209:	`(?i)["']?(api[_-]?key|secret|token|password|passwd|auth[_-]?token|access[_-]?key|private[_-]?key)["']?\s*[:=]\s*["']?[a-zA-Z0-9_\-\.]{16,}["']?`)
+./internal/memory/retention.go:224:	// Tier 5: secret patterns in filename.
+./internal/memory/retention.go:225:	if bytes.Contains(bytes.ToLower([]byte(name)), []byte("secret")) ||
+./internal/memory/event_log_test.go:151:	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0644)
+./internal/memory/event_log_test.go:212:	if err := os.WriteFile(path, corrupted, 0644); err != nil {
+./internal/memory/state_files.go:71:	if err := os.WriteFile(sp.statePath, data, 0644); err != nil {
+./internal/memory/state_files_test.go:92:	if err := os.WriteFile(statePath, []byte("{not json"), 0644); err != nil {
+./internal/verify/drift_test.go:193:	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/verify/drift_test.go:196:	if err := os.WriteFile(filepath.Join(evidenceDir, "t1.json"), []byte(`{}`), 0644); err != nil {
+./internal/verify/advisory_checks.go:144:	patterns := []string{"TODO.*security", "FIXME.*auth", "hardcoded", "password", "secret"}
+./internal/verify/advisory_checks.go:177:// FlagTechDebt checks for TODO/FIXME/HACK markers indicating technical debt.
+./internal/verify/advisory_checks.go:186:		count += strings.Count(content, "TODO")
+./internal/verify/advisory_checks.go:187:		count += strings.Count(content, "FIXME")
+./internal/verify/advisory_checks.go:194:			Description: fmt.Sprintf("Found %d TODO/FIXME/HACK markers", count),
+./internal/verify/advisory_checks.go:199:		Description: "No TODO/FIXME/HACK markers found",
+./internal/verify/gateway_test.go:78:		if err := os.WriteFile(filepath.Join(dir, name), []byte{}, 0644); err != nil {
+./internal/verify/gateway_test.go:123:	if err := os.MkdirAll(logDir, 0755); err != nil {
+./internal/verify/gateway_test.go:142:	if err := os.MkdirAll(logDir, 0755); err != nil {
+./internal/verify/gateway_test.go:167:	if err := os.MkdirAll(logDir, 0755); err != nil {
+./internal/verify/gateway_test.go:171:	if err := os.WriteFile(filepath.Join(logDir, "event.log"), []byte{}, 0644); err != nil {
+./internal/verify/gateway_test.go:203:	if err := os.MkdirAll(logDir, 0755); err != nil {
+./internal/verify/gateway_test.go:240:	if err := os.MkdirAll(logDir, 0755); err != nil {
+./internal/verify/gateway_test.go:292:	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/verify/gateway_test.go:295:	if err := os.WriteFile(filepath.Join(evidenceDir, "task1.json"), []byte(`{}`), 0644); err != nil {
+./internal/verify/gateway_test.go:314:	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/verify/gateway_test.go:401:	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testbuild\ngo 1.22\n"), 0644); err != nil {
+./internal/verify/gateway_test.go:412:	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module testbuild\ngo 1.22\n"), 0644); err != nil {
+./internal/verify/gateway_test.go:415:	if err := os.WriteFile(filepath.Join(dir, "broken.go"), []byte("package main\nfunc main() { SYNTAX ERROR }\n"), 0644); err != nil {
+./internal/verify/gateway_test.go:435:	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/verify/gateway_test.go:444:	if err := os.WriteFile(filepath.Join(evidenceDir, "card-1.json"), data, 0644); err != nil {
+./internal/verify/gateway_test.go:456:	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/verify/gateway_test.go:464:	if err := os.WriteFile(filepath.Join(evidenceDir, "card-1.json"), data, 0644); err != nil {
+./internal/verify/gateway_test.go:484:	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main() {}"), 0644); err != nil {
+./internal/verify/gateway_test.go:530:		if err := os.WriteFile(filepath.Join(dir, name), []byte{}, 0644); err != nil {
+./internal/verify/gateway_test.go:871:	if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/verify/gateway_test.go:874:	if err := os.WriteFile(filepath.Join(evidenceDir, "task1.json"), []byte(`{}`), 0644); err != nil {
+./internal/verify/gateway.go:211:	patterns := []string{"TODO.*security", "FIXME.*auth", "hardcoded"}
+./internal/spec/readiness_test.go:101:				Outputs:    []string{"JWT token"},
+./internal/spec/readiness_test.go:107:			"should reject invalid tokens",
+./internal/spec/interview_test.go:129:- should reject invalid tokens
+./internal/spec/interview_test.go:130:- should support password reset flow
+./internal/spec/interview_test.go:356:- token-service: Manage JWT token lifecycle
+./internal/spec/interview_test.go:364:- should reject expired tokens
+./internal/cli/report.go:40:	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+./internal/cli/runtime.go:207:		if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+./internal/cli/root_test.go:57:	if err := os.WriteFile(planPath, []byte(`{"tasks":[{"id":"T1","intent":"root-bound task","status":0}],"edges":[]}`), 0644); err != nil {
+./internal/cli/run.go:65:			if err := os.MkdirAll(evidenceDir, 0755); err != nil {
+./internal/cli/run.go:703:	if err := os.WriteFile(legacyPath, data, 0644); err != nil {
+./internal/cli/run.go:710:	if err := os.MkdirAll(runEvidenceDir, 0755); err != nil {
+./internal/cli/run.go:714:	if err := os.WriteFile(runPath, data, 0644); err != nil {
+./internal/cli/run.go:816:	return os.WriteFile(filepath.Join(dir, "loop.json"), data, 0644)
+./internal/cli/verify_test.go:88:	if err := os.MkdirAll(af, 0755); err != nil {
+./internal/cli/verify_test.go:196:	if err := os.WriteFile(path, data, 0644); err != nil {
+./internal/cli/run_test.go:272:	if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+./internal/cli/run_test.go:735:	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo codex-test 1.0; exit 0; fi\necho '{\"status\":\"ok\",\"codex\":true}'\n"), 0755); err != nil {
+./internal/cli/run_test.go:739:	if err := os.WriteFile(autoforgePath, []byte("#!/bin/sh\necho fake autoforge\n"), 0755); err != nil {
+./internal/cli/run_test.go:780:	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo codex-test 1.0; exit 0; fi\necho '{\"status\":\"ok\",\"codex\":true}'\n"), 0755); err != nil {
+./internal/cli/run_test.go:870:	if err := os.MkdirAll(af, 0755); err != nil {
+./internal/cli/run_test.go:873:	if err := os.WriteFile(filepath.Join(af, "plan.json"), []byte("{not-json"), 0644); err != nil {
+./internal/cli/run_test.go:914:	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\necho codex-cli-test 9.9.9\n"), 0755); err != nil {
+./internal/cli/run_test.go:945:	if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+./internal/cli/run_test.go:1108:	if err := os.MkdirAll(dir, 0755); err != nil {
+./internal/cli/status_test.go:170:	if err := os.MkdirAll(reportsDir, 0755); err != nil {
+./internal/cli/mcp.go:22:	var token string
+./internal/cli/mcp.go:51:			if token == "" {
+./internal/cli/mcp.go:52:				token = os.Getenv("AUTOFORGE_MCP_TOKEN")
+./internal/cli/mcp.go:56:			server.SetAuthToken(token)
+./internal/cli/mcp.go:99:	cmd.Flags().StringVar(&token, "token", "", "Bearer token for HTTP MCP; prefer AUTOFORGE_MCP_TOKEN for operator use because CLI flags can be visible in process listings; stdio is unaffected")
+./internal/cli/memory_test.go:41:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/memory_test.go:42:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte{}, 0644)
+./internal/cli/memory_test.go:62:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/memory_test.go:87:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(string(d1w)+"\n"+string(d2w)+"\n"), 0644)
+./internal/cli/memory_test.go:107:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/memory_test.go:114:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(string(d1w)+"\n"+string(d2w)+"\n"), 0644)
+./internal/cli/log_test.go:38:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/log_test.go:51:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(strings.Join(lines, "\n")+"\n"), 0644)
+./internal/cli/log_test.go:73:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/log_test.go:74:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(""), 0644)
+./internal/cli/log_test.go:93:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/log_test.go:94:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte("{invalid}\n"), 0644)
+./internal/cli/log_test.go:113:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/log_test.go:126:	os.WriteFile(filepath.Join(".autoforge", "event.log"), []byte(strings.Join(lines, "\n")+"\n"), 0644)
+./internal/cli/gate_test.go:30:	if err := os.MkdirAll(filepath.Join(af, "evidence"), 0755); err != nil {
+./internal/cli/gate_test.go:85:	if err := os.MkdirAll(filepath.Join(af, "evidence"), 0755); err != nil {
+./internal/cli/init.go:40:			if err := os.MkdirAll(autoforgeDir, 0755); err != nil {
+./internal/cli/init.go:52:			if err := os.MkdirAll(filepath.Join(autoforgeDir, "state"), 0755); err != nil {
+./internal/cli/init.go:64:			if err := os.WriteFile(filepath.Join(autoforgeDir, "config.yaml"), data, 0644); err != nil {
+./internal/cli/interview.go:61:			if err := os.MkdirAll(filepath.Dir(specPath), 0755); err != nil {
+./internal/cli/interview.go:68:			if err := os.WriteFile(specPath, data, 0644); err != nil {
+./internal/cli/plan.go:75:			if err := os.MkdirAll(filepath.Dir(planPath), 0755); err != nil {
+./internal/cli/plan.go:82:			if err := os.WriteFile(planPath, data, 0644); err != nil {
+./internal/cli/init_test.go:60:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/init_test.go:80:	os.MkdirAll(".autoforge", 0755)
+./internal/cli/init_test.go:81:	os.WriteFile(".autoforge/event.log", []byte("old"), 0644)
+./internal/mcp/server.go:86:// SetAuthToken configures optional bearer-token auth for HTTP transport.
+./internal/mcp/server.go:88:func (s *MCPServer) SetAuthToken(token string) {
+./internal/mcp/server.go:89:	s.authToken = token
+./internal/mcp/server_test.go:117:	s.SetAuthToken("secret")
+./internal/mcp/server_test.go:143:	req.Header.Set("Authorization", "Bearer secret")
+./internal/mcp/server_test.go:304:	panic("boom")
+./internal/core/redact.go:6:	jsonKeyRe = regexp.MustCompile(`("(?:api_key|apikey|secret|token|password|passwd|credential|authorization|auth_token|access_token|refresh_token|private_key|ssh_key|jwt|bearer)"\s*:\s*")[^"]*(")`)
+./internal/core/redact_test.go:6:	input := `{"api_key": "sk-abc123secret", "user": "test"}`
+./internal/core/redact_test.go:8:	if containsUnredacted(got, "sk-abc123secret") {
+./internal/core/redact_test.go:9:		t.Errorf("api_key value was not redacted: %s", got)
+./internal/core/redact_test.go:14:	input := `{"authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.secret", "data": "ok"}`
+./internal/core/redact_test.go:16:	if containsUnredacted(got, "eyJhbGciOiJIUzI1NiJ9.secret") {
+./internal/core/redact_test.go:17:		t.Errorf("bearer token value was not redacted: %s", got)
+./internal/core/redact_test.go:38:	input := "X-Api-Key: sk-secret-key-here\nContent-Type: text/plain"
+./internal/core/redact_test.go:40:	if containsUnredacted(got, "sk-secret-key-here") {
+./internal/core/redact_test.go:62:	input := `{"api_key": "key1", "secret": "secret2", "token": "token3", "data": "ok"}`
+./internal/core/redact_test.go:65:		t.Errorf("api_key not redacted: %s", got)
+./internal/core/redact_test.go:67:	if containsUnredacted(got, "secret2") {
+./internal/core/redact_test.go:68:		t.Errorf("secret not redacted: %s", got)
+./internal/core/redact_test.go:70:	if containsUnredacted(got, "token3") {
+./internal/core/redact_test.go:71:		t.Errorf("token not redacted: %s", got)
+./internal/core/redact_test.go:82:func containsUnredacted(s, secret string) bool {
+./internal/core/redact_test.go:83:	return len(s) > 0 && len(secret) > 0 && containsAny(s, secret)
+./docs/alpha-limitations.md:19:HTTP MCP binds to loopback by default. Optional bearer-token authentication is available for HTTP. Prefer `AUTOFORGE_MCP_TOKEN` for operator use because command-line flags can be visible in shell history and process listings; `--token` remains a local/testing convenience. Stdio MCP remains unauthenticated by design for trusted local subprocess use. Full TLS/certificate lifecycle and production remote exposure controls remain deferred.
+./docs/v0.4.0-closeout-evidence.md:17:| P4 MCP Local Security | loopback HTTP remains default; optional HTTP bearer auth; `AUTOFORGE_MCP_TOKEN` is preferred for operator use, `--token` remains a local/testing convenience; stdio unaffected |
+./docs/v0.4.0-closeout-evidence.md:74:- HTTP MCP rejects missing/wrong bearer token when auth is configured;
+./docs/v0.4.0-closeout-evidence.md:75:- HTTP MCP accepts the correct token;
+./docs/v0.4.0-closeout-evidence.md:76:- no-token HTTP MCP remains usable;
+./docs/v0.4.0-closeout-evidence.md:90:- HTTP MCP bearer token hardening; prefer `AUTOFORGE_MCP_TOKEN` for operator use because CLI flags can be visible in shell history/process listings.
+./docs/v0.4.0-closeout-evidence.md:118:- MCP token guidance that prefers `AUTOFORGE_MCP_TOKEN` over command-line `--token` for operator use.
+./docs/v0.4.0-spec.md:122:- If token auth is configured, unauthenticated HTTP requests must be rejected.
+./docs/v0.4.0-spec.md:296:- optional bearer token auth for HTTP transport;
+./docs/v0.4.0-spec.md:297:- token must not be printed in normal logs;
+./docs/v0.4.0-spec.md:298:- unauthorized request tests must cover missing and wrong token;
+./docs/v0.4.0-spec.md:322:11. HTTP MCP auth test rejects unauthenticated requests when token auth is configured.
+./docs/v0.4.0-spec.md:348:5. Should optional HTTP token be configured by env (`AUTOFORGE_MCP_TOKEN`), config file, CLI flag, or all three with a precedence rule?
+./docs/v0.4.0-spec.md:356:- token precedence: CLI flag > env > config.
+./docs/04-state-and-memory.md:100:1. 打开 event log: os.O_APPEND | os.O_CREATE | os.O_WRONLY (mode 0644)
+./docs/04-state-and-memory.md:154:| **5. Never Store** | Secrets, tokens, credentials, 不必要的私有数据 | 永久不存储 | N/A |
+./docs/v0.4.0-implementation-plan.md:272:3. Add optional bearer token auth for HTTP requests.
+./docs/v0.4.0-implementation-plan.md:273:4. Define token source precedence:
+./docs/v0.4.0-implementation-plan.md:275:5. Ensure token is never printed in normal logs.
+./docs/v0.4.0-implementation-plan.md:282:- missing token rejected when auth configured;
+./docs/v0.4.0-implementation-plan.md:283:- wrong token rejected;
+./docs/v0.4.0-implementation-plan.md:284:- correct token accepted;
+./docs/v0.4.0-implementation-plan.md:369:- [ ] token precedence is chosen.
+./cmd/autoforge/main.go:47:		os.Exit(1)
+./cmd/autoforge/main_test.go:222:	os.MkdirAll(".autoforge", 0755)
+./cmd/autoforge/main_test.go:223:	os.WriteFile(".autoforge/event.log", []byte{}, 0644)
+./cmd/autoforge/main_test.go:243:	os.MkdirAll(".autoforge", 0755)
+./cmd/autoforge/main_test.go:271:	os.WriteFile(".autoforge/event.log", []byte(logData), 0644)
+./cmd/autoforge/main_test.go:294:	os.MkdirAll(".autoforge", 0755)
+./cmd/autoforge/main_test.go:316:	os.WriteFile(".autoforge/event.log", []byte(logData), 0644)
+./cmd/autoforge/main_test.go:336:	os.MkdirAll(".autoforge", 0755)
+./cmd/autoforge/main_test.go:337:	os.WriteFile(".autoforge/event.log", []byte("{invalid json}\n"), 0644)
+./cmd/autoforge/main_test.go:445:	os.MkdirAll(".autoforge", 0755)
+./cmd/autoforge/main_test.go:459:	os.WriteFile(".autoforge/event.log", []byte(strings.Join(lines, "\n")+"\n"), 0644)

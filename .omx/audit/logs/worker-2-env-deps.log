@@ -1,0 +1,19 @@
+$ go version
+go version go1.22.2 linux/amd64
+$ go env GOVERSION GOPATH GOMOD GOPROXY
+go1.22.2
+/home/crv/go
+/home/crv/project/project/Hermes/projects/AutoForge_V2/go.mod
+https://goproxy.cn,direct
+$ go list -m all
+github.com/autoforge/autoforge
+github.com/cpuguy83/go-md2man/v2 v2.0.6
+github.com/inconshreveable/mousetrap v1.1.0
+github.com/russross/blackfriday/v2 v2.1.0
+github.com/spf13/cobra v1.10.2
+github.com/spf13/pflag v1.0.9
+go.yaml.in/yaml/v3 v3.0.4
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405
+gopkg.in/yaml.v3 v3.0.1
+$ command -v golangci-lint || true
+$ command -v govulncheck || true

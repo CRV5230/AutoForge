@@ -1,0 +1,35 @@
+$ gofmt -l cmd internal pkg test
+$ find cmd internal pkg test -name "*.go" -type f | xargs wc -l | sort -nr | head -20
+ 22488 total
+  1128 internal/cli/run_test.go
+   984 internal/core/machine_test.go
+   882 internal/verify/gateway_test.go
+   849 internal/cli/run.go
+   674 internal/spec/interview.go
+   626 internal/plan/dag.go
+   497 internal/verify/binary_checks.go
+   473 cmd/autoforge/main_test.go
+   454 internal/spec/interview_test.go
+   448 internal/core/machine.go
+   399 internal/mcp/server_test.go
+   392 test/integration/mcp_test.go
+   376 internal/mcp/handlers.go
+   350 internal/verify/advisory_checks.go
+   347 internal/mcp/server.go
+   346 internal/plan/dag_test.go
+   322 internal/core/failure_test.go
+   318 internal/cli/status.go
+   316 test/integration/drift_test.go
+$ go test -run TestDoesNotExist ./... (compile-only package test discovery)
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.014s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/cli	0.009s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/config	0.016s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/confirm	0.006s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/core	0.005s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/mcp	0.015s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/memory	0.004s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/plan	0.007s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/spec	0.006s [no tests to run]
+ok  	github.com/autoforge/autoforge/internal/verify	0.007s [no tests to run]
+ok  	github.com/autoforge/autoforge/pkg/types	0.012s [no tests to run]
+ok  	github.com/autoforge/autoforge/test/integration	0.004s [no tests to run]

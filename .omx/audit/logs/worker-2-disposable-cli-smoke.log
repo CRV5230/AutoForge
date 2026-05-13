@@ -1,0 +1,8 @@
+tmp=/tmp/autoforge-v2-audit-smoke-wlsmWP
+$ autoforge --dir "$TMP" init
+Initialized /tmp/autoforge-v2-audit-smoke-wlsmWP/.autoforge/ with event log and config
+$ autoforge --dir "$TMP" status
+Status: IDLE
+$ find "$TMP" -maxdepth 3 -type f | sort
+/tmp/autoforge-v2-audit-smoke-wlsmWP/.autoforge/config.yaml
+/tmp/autoforge-v2-audit-smoke-wlsmWP/.autoforge/event.log

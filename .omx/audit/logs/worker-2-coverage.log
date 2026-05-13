@@ -1,0 +1,54 @@
+$ go test ./... -coverprofile=.omx/audit/logs/worker-2-coverage.out
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.009s	coverage: 0.0% of statements
+ok  	github.com/autoforge/autoforge/internal/cli	0.674s	coverage: 69.2% of statements
+ok  	github.com/autoforge/autoforge/internal/config	0.005s	coverage: 80.0% of statements
+ok  	github.com/autoforge/autoforge/internal/confirm	0.016s	coverage: 84.5% of statements
+ok  	github.com/autoforge/autoforge/internal/core	0.004s	coverage: 85.1% of statements
+ok  	github.com/autoforge/autoforge/internal/mcp	0.458s	coverage: 38.3% of statements
+ok  	github.com/autoforge/autoforge/internal/memory	0.291s	coverage: 50.7% of statements
+ok  	github.com/autoforge/autoforge/internal/plan	0.006s	coverage: 87.6% of statements
+ok  	github.com/autoforge/autoforge/internal/spec	0.004s	coverage: 69.0% of statements
+ok  	github.com/autoforge/autoforge/internal/verify	0.039s	coverage: 63.0% of statements
+ok  	github.com/autoforge/autoforge/pkg/types	0.010s	coverage: 36.1% of statements
+ok  	github.com/autoforge/autoforge/test/integration	0.278s	coverage: [no statements]
+$ go tool cover -func=.omx/audit/logs/worker-2-coverage.out | tail -20
+github.com/autoforge/autoforge/internal/verify/binary_checks.go:420:	isTestBinary				75.0%
+github.com/autoforge/autoforge/internal/verify/binary_checks.go:430:	CheckHumanDecisionRequired		88.0%
+github.com/autoforge/autoforge/internal/verify/drift.go:34:		CheckSpecPlanConsistency		100.0%
+github.com/autoforge/autoforge/internal/verify/drift.go:92:		CheckPlanTaskConsistency		100.0%
+github.com/autoforge/autoforge/internal/verify/drift.go:155:		CheckTaskMemoryConsistency		100.0%
+github.com/autoforge/autoforge/internal/verify/drift.go:197:		DetectAllDrift				86.7%
+github.com/autoforge/autoforge/internal/verify/drift.go:226:		DriftToAdvisoryFlags			100.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:30:		RunChecks				100.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:78:		generateAdvisoryFlags			100.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:92:		checkArchitectureDrift			72.7%
+github.com/autoforge/autoforge/internal/verify/gateway.go:124:		checkModuleBoundaries			50.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:149:		checkWeakAbstraction			100.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:184:		checkSuspiciousComplexity		100.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:210:		checkSecurityConcern			100.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:243:		checkPerformanceRisk			75.0%
+github.com/autoforge/autoforge/internal/verify/gateway.go:268:		checkMaintainability			95.2%
+github.com/autoforge/autoforge/internal/verify/memory_check.go:18:	CheckEventLogIntegrity			0.0%
+github.com/autoforge/autoforge/internal/verify/memory_check.go:49:	CheckEventLogReplay			0.0%
+github.com/autoforge/autoforge/internal/verify/memory_check.go:100:	CheckProjectionConsistency		0.0%
+github.com/autoforge/autoforge/internal/verify/memory_check.go:125:	CheckGitEvidence			0.0%
+github.com/autoforge/autoforge/internal/verify/memory_check.go:176:	CheckRestartRecovery			0.0%
+github.com/autoforge/autoforge/internal/verify/memory_check.go:206:	CheckDecisionContextDrift		0.0%
+github.com/autoforge/autoforge/internal/verify/report.go:27:		BuildGateReportEnvelope			100.0%
+github.com/autoforge/autoforge/internal/verify/report.go:59:		cloneGateEventRef			100.0%
+github.com/autoforge/autoforge/internal/verify/results.go:21:		String					57.1%
+github.com/autoforge/autoforge/internal/verify/results.go:39:		ResultStateFromGate			85.7%
+github.com/autoforge/autoforge/internal/verify/results.go:57:		ResultStateToGate			57.1%
+github.com/autoforge/autoforge/internal/verify/results.go:80:		AggregateResults			100.0%
+github.com/autoforge/autoforge/internal/verify/results.go:103:		isActualDriftFlag			100.0%
+github.com/autoforge/autoforge/internal/verify/results.go:115:		resultFromBlocks			100.0%
+github.com/autoforge/autoforge/pkg/types/decision.go:17:		String					0.0%
+github.com/autoforge/autoforge/pkg/types/decision.go:45:		String					0.0%
+github.com/autoforge/autoforge/pkg/types/failure.go:17:			String					0.0%
+github.com/autoforge/autoforge/pkg/types/gate.go:14:			String					28.6%
+github.com/autoforge/autoforge/pkg/types/run.go:20:			Terminal				0.0%
+github.com/autoforge/autoforge/pkg/types/state.go:36:			String					100.0%
+github.com/autoforge/autoforge/pkg/types/task.go:15:			String					0.0%
+github.com/autoforge/autoforge/pkg/types/task.go:62:			ActiveFrontier				100.0%
+github.com/autoforge/autoforge/pkg/types/task.go:84:			containsStr				100.0%
+total:									(statements)				66.9%

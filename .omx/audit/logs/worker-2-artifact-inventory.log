@@ -1,0 +1,46 @@
+$ git status --short
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+$ find .omx/audit/evidence -maxdepth 1 -type f -name "lane-*" -o -name "worker-2-integrated-summary.md" | sort
+.omx/audit/evidence/lane-1-requirements-auditor.md
+.omx/audit/evidence/lane-1-requirements.md
+.omx/audit/evidence/lane-1-worker-4-requirements-alignment.md
+.omx/audit/evidence/lane-2-code-quality-auditor.md
+.omx/audit/evidence/lane-2-code-quality.md
+.omx/audit/evidence/lane-2-worker-4-code-quality.md
+.omx/audit/evidence/lane-3-review-probe.md
+.omx/audit/evidence/lane-3-test-qa-auditor.md
+.omx/audit/evidence/lane-3-test-qa.md
+.omx/audit/evidence/lane-3-worker-4-test-qa.md
+.omx/audit/evidence/lane-4-security-auditor.md
+.omx/audit/evidence/lane-4-security.md
+.omx/audit/evidence/lane-4-worker-4-security.md
+.omx/audit/evidence/lane-5-architecture-api-auditor.md
+.omx/audit/evidence/lane-5-architecture-api.md
+.omx/audit/evidence/lane-5-worker-4-architecture-api.md
+.omx/audit/evidence/lane-6-build-release-auditor.md
+.omx/audit/evidence/lane-6-build-release-probe.md
+.omx/audit/evidence/lane-6-build-release.md
+.omx/audit/evidence/lane-6-worker-4-build-release.md
+.omx/audit/evidence/worker-2-integrated-summary.md
+$ find .omx/audit/logs -maxdepth 1 -type f -name "worker-2-*" | sort
+.omx/audit/logs/worker-2-artifact-inventory.log
+.omx/audit/logs/worker-2-build-cli-smoke.log
+.omx/audit/logs/worker-2-coverage.log
+.omx/audit/logs/worker-2-disposable-cli-smoke.log
+.omx/audit/logs/worker-2-env-deps.log
+.omx/audit/logs/worker-2-git-status.log
+.omx/audit/logs/worker-2-go-test-all.log
+.omx/audit/logs/worker-2-go-test-race.log
+.omx/audit/logs/worker-2-go-vet.log
+.omx/audit/logs/worker-2-keyfiles-excerpts.log
+.omx/audit/logs/worker-2-lint-quality.log
+.omx/audit/logs/worker-2-make-version-skew.log
+.omx/audit/logs/worker-2-risk-grep.log
+.omx/audit/logs/worker-2-subagent-integrated-excerpts.log
+.omx/audit/logs/worker-2-version.log
