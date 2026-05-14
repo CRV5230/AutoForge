@@ -1,0 +1,39 @@
+# worker-4 mailbox-trigger current go test ./... 20260514T064032Z
+## feature/v0.4.0-recoverable-run-kernel
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/mcp.go
+ M internal/cli/mcp_test.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+ M internal/mcp/tools.go
+ M internal/plan/readiness.go
+ M internal/plan/readiness_test.go
+ M internal/spec/interview_test.go
+ M internal/spec/readiness.go
+ M internal/spec/readiness_test.go
+ M internal/verify/advisory_checks.go
+ M internal/verify/gateway.go
+ M internal/verify/gateway_test.go
+ M test/integration/mcp_test.go
+39228b3 task: record post-fix verification pass
+008e081 task: release report version redaction remediation
+02de799 task: refresh verification evidence
+2026-05-14T06:40:32Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.009s
+ok  	github.com/autoforge/autoforge/internal/cli	0.548s
+ok  	github.com/autoforge/autoforge/internal/config	0.002s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+ok  	github.com/autoforge/autoforge/internal/core	0.004s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.266s
+ok  	github.com/autoforge/autoforge/internal/memory	0.223s
+ok  	github.com/autoforge/autoforge/internal/plan	0.003s
+ok  	github.com/autoforge/autoforge/internal/spec	0.004s
+ok  	github.com/autoforge/autoforge/internal/verify	0.033s
+ok  	github.com/autoforge/autoforge/pkg/types	0.001s
+ok  	github.com/autoforge/autoforge/test/integration	0.243s
+exit=0
+2026-05-14T06:40:33Z

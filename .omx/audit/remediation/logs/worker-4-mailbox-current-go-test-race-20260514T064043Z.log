@@ -1,0 +1,16 @@
+# worker-4 mailbox-trigger current go test -race ./... 20260514T064043Z
+2026-05-14T06:40:43Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.043s
+ok  	github.com/autoforge/autoforge/internal/cli	1.630s
+ok  	github.com/autoforge/autoforge/internal/config	1.017s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.023s
+ok  	github.com/autoforge/autoforge/internal/core	1.029s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.376s
+ok  	github.com/autoforge/autoforge/internal/memory	1.283s
+ok  	github.com/autoforge/autoforge/internal/plan	1.020s
+ok  	github.com/autoforge/autoforge/internal/spec	1.020s
+ok  	github.com/autoforge/autoforge/internal/verify	1.276s
+ok  	github.com/autoforge/autoforge/pkg/types	1.017s
+ok  	github.com/autoforge/autoforge/test/integration	1.377s
+exit=0
+2026-05-14T06:40:45Z

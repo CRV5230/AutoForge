@@ -54,6 +54,16 @@ make build
 
 Subagent spawn evidence: 3 child probes spawned with model `gpt-5.4-mini`: review probe `019e252a-2640-7e12-a517-cbbc20582aa7`, test probe `019e252a-3b92-7460-a83c-390d5479cc18`, change-slice probe `019e252a-532a-7b53-b763-e8cbd68e5af5`. Integrated findings: independent-review test drift was the live blocker before latest worker fixes; version/report/security/redaction smokes required retained command evidence; worker-lane collision risk required rerunning after post-summary commits.
 
+
+## Mailbox-trigger rerun
+
+After receiving/rechecking the worker-4 mailbox, worker-4 reran verification against the current dirty working tree:
+
+| Check | Result | Evidence |
+|---|---:|---|
+| Current `GOCACHE=/tmp/autoforge-remediate-gocache GOPROXY=off go test -count=1 ./...` | PASS | `logs/worker-4-mailbox-current-go-test-all-20260514T064032Z.log` |
+| Current `GOCACHE=/tmp/autoforge-remediate-racecache GOPROXY=off go test -race -count=1 ./...` | PASS | `logs/worker-4-mailbox-current-go-test-race-20260514T064043Z.log` |
+
 ## Release note
 
 No release approval is given. This summary only records local remediation verification evidence for the assigned BLOCKER/HIGH scope.
