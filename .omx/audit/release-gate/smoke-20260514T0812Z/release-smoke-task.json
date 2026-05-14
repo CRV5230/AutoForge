@@ -1,0 +1,13 @@
+{
+  "attempt_id": "attempt-release-smoke-task-001",
+  "evidence": {
+    "mode": "simulated",
+    "output": "simulated completion of release-smoke-task",
+    "release_evidence": false,
+    "simulated": true,
+    "status": "ok"
+  },
+  "run_id": "release-smoke-run",
+  "status": "ok",
+  "task_id": "release-smoke-task"
+}

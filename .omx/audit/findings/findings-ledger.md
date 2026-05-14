@@ -43,3 +43,13 @@
 - Final verification: `.omx/audit/remediation/logs/autopilot-final-verification-20260514T0704Z.log` once generated.
 
 **Release gate:** not approved. Remaining release gate requirements include human signoff, remote CI evidence if required, dependency vulnerability scan evidence, and final immutable release artifact review.
+
+## Release Gate Closeout Update — 2026-05-14
+
+**Scope:** `$oh-my-codex:autopilot` release-gate gap closeout.
+
+| ID | Severity | Lane | Status | Evidence | Finding | Risk | Recommended next audit/fix action | Verification |
+|---|---|---:|---|---|---|---|---|---|
+| F-008 | MEDIUM | 6 | PARTIAL — local CI config/toolchain/vuln evidence fixed; remote CI run still missing | `.github/workflows/ci.yml`; `go.mod:3`; `.omx/audit/release-gate/govulncheck-after-toolchain-bump-20260514T0801Z.log`; `.omx/audit/release-gate/remote-ci-check-20260514T0813Z.log` | Repo-local workflow exists and Go release toolchain now passes govulncheck, but GitHub run evidence cannot be obtained because no git remote/base repo is configured. | Release promotion lacks external CI proof unless explicitly waived. | Configure remote/push branch or document human waiver. | `gh run list --limit 5` succeeds and `gh run view <run-id> --log` shows workflow PASS. |
+| F-016 | HIGH | 4,6 | FIXED — evidence attached; verification passed; release approval pending | `go.mod:3`; `.omx/audit/release-gate/govulncheck-20260514T0745Z.log`; `.omx/audit/release-gate/govulncheck-after-toolchain-bump-20260514T0801Z.log` | Initial release vulnerability scan on Go 1.22.2 reported reachable standard-library vulnerabilities. | Building release artifacts with the old local toolchain would ship known vulnerable stdlib code. | Use Go 1.25.10 release toolchain via `go.mod`/CI and rerun govulncheck before tagging. | `GOCACHE=/tmp/autoforge-release-gate-govuln-go12510-cache2 GOPROXY=https://proxy.golang.org,direct /tmp/autoforge-release-tools/govulncheck ./...` returns `No vulnerabilities found.` |
+| F-017 | MEDIUM | 6 | CLOSED LOCALLY — final human/remote gates pending | `.omx/audit/release-gate/deterministic-verification-go12510-20260514T0800Z.log`; `.omx/audit/release-gate/build-version-smoke-20260514T0812Z.log`; `.omx/audit/release-gate/smoke-20260514T0812Z/event.log`; `.omx/audit/reports/release-gate-closeout-20260514.md` | Release checklist lacked final deterministic verification, build/version smoke, disposable status/gate/report, and event-log linkage artifacts. | Without these, release readiness could rely only on ordinary tests. | Keep artifacts attached and rerun immediately before tag/publish. | Referenced logs show deterministic PASS, `autoforge version 0.4.0`, `Run Status: completed`, gate report `ADVISORY`, and `event_type":"gate_result"`. |

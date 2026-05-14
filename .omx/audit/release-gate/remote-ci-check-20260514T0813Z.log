@@ -1,0 +1,16 @@
+# Remote CI availability check
+2026-05-14T07:55:38Z
+$ git remote -v
+$ git status --short --branch
+## feature/v0.4.0-recoverable-run-kernel
+ M go.mod
+$ gh auth status
+github.com
+  ✓ Logged in to github.com account CRV5230 (/home/crv/.config/gh/hosts.yml)
+  - Active account: true
+  - Git operations protocol: https
+  - Token: gho_************************************
+  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'
+$ gh run list --limit 5
+failed to determine base repo: no git remotes found
+remote_ci_check_exit=1

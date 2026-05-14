@@ -1,0 +1,38 @@
+# Deterministic verification after release toolchain bump
+2026-05-14T07:50:48Z
+$ git status --short --branch
+## feature/v0.4.0-recoverable-run-kernel
+ M go.mod
+$ go env GOMOD GOVERSION GOTOOLCHAIN
+/home/crv/project/project/Hermes/projects/AutoForge_V2/go.mod
+go1.25.10
+auto
+$ GOCACHE=/tmp/autoforge-release-gate-gocache-go12510 GOPROXY=off go test -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.017s
+ok  	github.com/autoforge/autoforge/internal/cli	0.930s
+ok  	github.com/autoforge/autoforge/internal/config	0.006s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.015s
+ok  	github.com/autoforge/autoforge/internal/core	0.005s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.528s
+ok  	github.com/autoforge/autoforge/internal/memory	0.458s
+ok  	github.com/autoforge/autoforge/internal/plan	0.005s
+ok  	github.com/autoforge/autoforge/internal/spec	0.010s
+ok  	github.com/autoforge/autoforge/internal/verify	0.071s
+ok  	github.com/autoforge/autoforge/pkg/types	0.011s
+ok  	github.com/autoforge/autoforge/test/integration	0.397s
+$ GOCACHE=/tmp/autoforge-release-gate-racecache-go12510 GOPROXY=off go test -race -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.040s
+ok  	github.com/autoforge/autoforge/internal/cli	3.454s
+ok  	github.com/autoforge/autoforge/internal/config	1.018s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.024s
+ok  	github.com/autoforge/autoforge/internal/core	1.036s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.484s
+ok  	github.com/autoforge/autoforge/internal/memory	3.048s
+ok  	github.com/autoforge/autoforge/internal/plan	1.014s
+ok  	github.com/autoforge/autoforge/internal/spec	1.022s
+ok  	github.com/autoforge/autoforge/internal/verify	2.744s
+ok  	github.com/autoforge/autoforge/pkg/types	1.018s
+ok  	github.com/autoforge/autoforge/test/integration	3.163s
+$ GOCACHE=/tmp/autoforge-release-gate-gocache-go12510 GOPROXY=off go vet ./...
+$ gofmt -l $(find cmd internal pkg test -name "*.go" | sort)
+deterministic_verification_exit=0

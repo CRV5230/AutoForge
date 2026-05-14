@@ -1,0 +1,60 @@
+# Build/version/disposable release smoke
+2026-05-14T07:55:25Z
+smoke_root=/tmp/autoforge-release-gate-smoke-EfKlCe
+$ tar isolated source excluding .git/.omx/root binary only
+$ (cd isolated src && GOFLAGS=-buildvcs=false GOCACHE=/tmp/autoforge-release-gate-buildcache-go12510 GOPROXY=off make build)
+go build -ldflags "-X main.Version=0.4.0" -o autoforge ./cmd/autoforge
+$ isolated binary version
+autoforge version 0.4.0
+$ initialize disposable project
+Initialized /tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/ with event log and config
+$ run bounded disposable state-machine pass
+Run ID: release-smoke-run
+Dispatching task: release-smoke-task — release smoke task completes with evidence
+  → release-smoke-task, next: RUN_VERIFICATION
+Run pass complete: 1 task(s) executed, machine state: RUNNING
+$ status --run-id release-smoke-run
+Run ID: release-smoke-run
+Run Status: completed
+Machine Status: RUNNING
+Attempts: 1
+  completed: 1
+Attempt attempt-release-smoke-task-001: task=release-smoke-task status=completed mode=local evidence=/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/runs/release-smoke-run/evidence/release-smoke-task-attempt-release-smoke-task-001.json
+$ gate --report gate-release-smoke.json
+Gate: RUNNING → RUNNING | ADVISORY | 10/10 checks passed
+Changed: drift detected
+Needs review: [yellow] Architecture Drift: Unexpected directories found: smoke; [yellow] Suspicious Complexity: No files exceed 500 lines; [red] Security Concern: No obvious security concerns detected; [yellow] Maintainability: All source files have corresponding tests; [yellow] Independent Review Skipped: No external independent review has been performed
+Risk: Medium — advisory flags present
+Decision: Revise yellow items / Approve with review
+$ status --latest-report
+Report Path: /tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/reports/gate-release-smoke.json
+Report ID: gate-d72a955d57c8f4b8
+Result: ADVISORY
+Hard Blocks: 10
+Advisories: 9
+Evidence Paths:
+  - VERIFIED (1 evidence file(s) found)
+  - VERIFIED (1 tasks, all dependencies valid)
+  - VERIFIED (7 entries, hash chain intact)
+  - VERIFIED (all 1 tasks have SpecRef)
+  - VERIFIED (all acceptance criteria covered by tasks)
+  - VERIFIED (all required files present)
+  - VERIFIED (go build ./... succeeds)
+  - VERIFIED (go test ./... succeeds)
+  - VERIFIED (no decision cards found)
+  - VERIFIED (state replay successful)
+$ event log gate_result evidence
+8:{"event_id":"a6de79c8656d2a8b","event_type":"gate_result","timestamp":"2026-05-14T15:55:29.930313024+08:00","payload":{"drift_detected":true,"evidence":["VERIFIED (go test ./... succeeds)","VERIFIED (all required files present)","VERIFIED (1 tasks, all dependencies valid)","VERIFIED (7 entries, hash chain intact)","VERIFIED (state replay successful)","VERIFIED (1 evidence file(s) found)","VERIFIED (all acceptance criteria covered by tasks)","VERIFIED (all 1 tasks have SpecRef)","VERIFIED (go build ./... succeeds)","VERIFIED (no decision cards found)"],"evidence_dir":"/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/evidence","report_id":"gate-d72a955d57c8f4b8","report_path":"/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/reports/gate-release-smoke.json","result":"ADVISORY"},"checksum":"78816d61eb6a82ee700858966295a1674cc9833af11e00d91c3c4af51fa31202","prev_hash":"2fd9f20b0ded0bc305a8402ad8c8bcd72a11e11275780098f4a94de73d6e3959"}
+$ event log tail
+{"event_id":"3a8f54718c86ab78","event_type":"state_transition","timestamp":"2026-05-14T15:55:26.506144954+08:00","payload":{"from":"IDLE","to":"RUNNING","trigger":"start"},"checksum":"00e01c10c433d8e7a1345fd63bfa4d0eaf4603bacdb26dd9c067bf5efbfcc058","prev_hash":""}
+{"event_id":"3c90ffc0","event_type":"run_started","timestamp":"2026-05-14T15:55:26.511567367+08:00","payload":{"run_id":"release-smoke-run"},"checksum":"d67c817c9a9d4ceb5f31f994460962a0846a74f7756ea889e0acd27be19634eb","prev_hash":"00e01c10c433d8e7a1345fd63bfa4d0eaf4603bacdb26dd9c067bf5efbfcc058"}
+{"event_id":"6fefd618","event_type":"task_dispatched","timestamp":"2026-05-14T15:55:26.517200991+08:00","payload":{"task_id":"release-smoke-task"},"checksum":"b0bdf6dc4d15e974fd0ae264549e6baf316c6dd182723b19ac280e849a8ecafc","prev_hash":"d67c817c9a9d4ceb5f31f994460962a0846a74f7756ea889e0acd27be19634eb"}
+{"event_id":"a6bab2b1","event_type":"task_attempt_started","timestamp":"2026-05-14T15:55:26.521960285+08:00","payload":{"attempt_id":"attempt-release-smoke-task-001","mode":"local","run_id":"release-smoke-run","task_id":"release-smoke-task"},"checksum":"7656a56aa9d3c1833ec69189b1471a1024f320dca2fa0517580e9b23305942de","prev_hash":"b0bdf6dc4d15e974fd0ae264549e6baf316c6dd182723b19ac280e849a8ecafc"}
+{"event_id":"411db2fe40e57718","event_type":"task_completed","timestamp":"2026-05-14T15:55:26.52808034+08:00","payload":{"evidence":"{\"status\":\"ok\",\"mode\":\"simulated\",\"simulated\":true,\"release_evidence\":false,\"output\":\"simulated completion of release-smoke-task\"}","task_id":"release-smoke-task"},"checksum":"714d1e3d461c18ae8f84b35c2622235e4a407bb328a43df9a4c6d213988aaaa1","prev_hash":"7656a56aa9d3c1833ec69189b1471a1024f320dca2fa0517580e9b23305942de"}
+{"event_id":"2d29709e","event_type":"task_attempt_completed","timestamp":"2026-05-14T15:55:26.537095643+08:00","payload":{"attempt_id":"attempt-release-smoke-task-001","error_class":"","error_message":"","evidence_path":"/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/runs/release-smoke-run/evidence/release-smoke-task-attempt-release-smoke-task-001.json","mode":"local","run_id":"release-smoke-run","task_id":"release-smoke-task"},"checksum":"7b7411a2c4f4152516a81dc0623bb93ecebe9532cf89203279ec0adf3e2606eb","prev_hash":"714d1e3d461c18ae8f84b35c2622235e4a407bb328a43df9a4c6d213988aaaa1"}
+{"event_id":"2a897833","event_type":"run_completed","timestamp":"2026-05-14T15:55:26.545682144+08:00","payload":{"run_id":"release-smoke-run"},"checksum":"2fd9f20b0ded0bc305a8402ad8c8bcd72a11e11275780098f4a94de73d6e3959","prev_hash":"7b7411a2c4f4152516a81dc0623bb93ecebe9532cf89203279ec0adf3e2606eb"}
+{"event_id":"a6de79c8656d2a8b","event_type":"gate_result","timestamp":"2026-05-14T15:55:29.930313024+08:00","payload":{"drift_detected":true,"evidence":["VERIFIED (go test ./... succeeds)","VERIFIED (all required files present)","VERIFIED (1 tasks, all dependencies valid)","VERIFIED (7 entries, hash chain intact)","VERIFIED (state replay successful)","VERIFIED (1 evidence file(s) found)","VERIFIED (all acceptance criteria covered by tasks)","VERIFIED (all 1 tasks have SpecRef)","VERIFIED (go build ./... succeeds)","VERIFIED (no decision cards found)"],"evidence_dir":"/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/evidence","report_id":"gate-d72a955d57c8f4b8","report_path":"/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/reports/gate-release-smoke.json","result":"ADVISORY"},"checksum":"78816d61eb6a82ee700858966295a1674cc9833af11e00d91c3c4af51fa31202","prev_hash":"2fd9f20b0ded0bc305a8402ad8c8bcd72a11e11275780098f4a94de73d6e3959"}
+$ copy smoke artifacts into .omx evidence directory
+/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/evidence/release-smoke-task.json
+artifact_dir=.omx/audit/release-gate/smoke-20260514T0812Z
+build_version_smoke_exit=0

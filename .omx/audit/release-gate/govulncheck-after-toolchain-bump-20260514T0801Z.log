@@ -1,0 +1,9 @@
+# govulncheck after go.mod release toolchain bump
+2026-05-14T07:51:28Z
+$ GOCACHE=/tmp/autoforge-release-gate-govuln-go12510-cache2 GOPROXY=https://proxy.golang.org,direct go env GOMOD GOVERSION GOTOOLCHAIN
+/home/crv/project/project/Hermes/projects/AutoForge_V2/go.mod
+go1.25.10
+auto
+$ GOCACHE=/tmp/autoforge-release-gate-govuln-go12510-cache2 GOPROXY=https://proxy.golang.org,direct /tmp/autoforge-release-tools/govulncheck ./...
+No vulnerabilities found.
+govulncheck_exit=0

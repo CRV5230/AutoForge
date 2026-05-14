@@ -1,0 +1,141 @@
+{
+  "schema_version": "autoforge.gate_report.v1",
+  "report_id": "gate-d72a955d57c8f4b8",
+  "machine_state": "RUNNING",
+  "gate_result": "ADVISORY",
+  "timestamp": "2026-05-14T07:55:29.93015202Z",
+  "hard_blocks": [
+    {
+      "name": "Test Failure",
+      "passed": true,
+      "evidence": "VERIFIED (go test ./... succeeds)",
+      "enforcement": "hard"
+    },
+    {
+      "name": "File Missing",
+      "passed": true,
+      "evidence": "VERIFIED (all required files present)",
+      "enforcement": "hard"
+    },
+    {
+      "name": "DAG Valid",
+      "passed": true,
+      "evidence": "VERIFIED (1 tasks, all dependencies valid)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Log Integrity",
+      "passed": true,
+      "evidence": "VERIFIED (7 entries, hash chain intact)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "State Replay",
+      "passed": true,
+      "evidence": "VERIFIED (state replay successful)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Evidence Missing",
+      "passed": true,
+      "evidence": "VERIFIED (1 evidence file(s) found)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Coverage",
+      "passed": true,
+      "evidence": "VERIFIED (all acceptance criteria covered by tasks)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Traceability",
+      "passed": true,
+      "evidence": "VERIFIED (all 1 tasks have SpecRef)",
+      "enforcement": "advisory"
+    },
+    {
+      "name": "Build Failure",
+      "passed": true,
+      "evidence": "VERIFIED (go build ./... succeeds)",
+      "enforcement": "hard"
+    },
+    {
+      "name": "Human Decision Required",
+      "passed": true,
+      "evidence": "VERIFIED (no decision cards found)",
+      "enforcement": "hard"
+    }
+  ],
+  "advisory_flags": [
+    {
+      "name": "Architecture Drift",
+      "severity": "medium",
+      "description": "Unexpected directories found: smoke"
+    },
+    {
+      "name": "Module Boundaries",
+      "severity": "low",
+      "description": "No cross-module import violations detected"
+    },
+    {
+      "name": "Weak Abstraction",
+      "severity": "low",
+      "description": "No obvious duplicate code patterns detected"
+    },
+    {
+      "name": "Suspicious Complexity",
+      "severity": "medium",
+      "description": "No files exceed 500 lines"
+    },
+    {
+      "name": "Security Concern",
+      "severity": "high",
+      "description": "No obvious security concerns detected"
+    },
+    {
+      "name": "Performance Risk",
+      "severity": "low",
+      "description": "No benchmark files found — performance regression risk"
+    },
+    {
+      "name": "Maintainability",
+      "severity": "medium",
+      "description": "All source files have corresponding tests"
+    },
+    {
+      "name": "Independent Review Skipped",
+      "severity": "medium",
+      "description": "No external independent review has been performed"
+    },
+    {
+      "name": "Spec-Plan Drift: release-smoke",
+      "severity": "low",
+      "description": "Module \"release-smoke\" has no tasks assigned"
+    }
+  ],
+  "drift_detected": true,
+  "source_evidence_paths": [
+    "VERIFIED (go test ./... succeeds)",
+    "VERIFIED (all required files present)",
+    "VERIFIED (1 tasks, all dependencies valid)",
+    "VERIFIED (7 entries, hash chain intact)",
+    "VERIFIED (state replay successful)",
+    "VERIFIED (1 evidence file(s) found)",
+    "VERIFIED (all acceptance criteria covered by tasks)",
+    "VERIFIED (all 1 tasks have SpecRef)",
+    "VERIFIED (go build ./... succeeds)",
+    "VERIFIED (no decision cards found)"
+  ],
+  "invocation": {
+    "command": "autoforge gate",
+    "flag_args": [
+      "--report",
+      "/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/reports/gate-release-smoke.json",
+      "--dir",
+      "/tmp/autoforge-release-gate-smoke-EfKlCe/project"
+    ],
+    "cwd": "/home/crv/project/project/Hermes/projects/AutoForge_V2",
+    "project_root": "/tmp/autoforge-release-gate-smoke-EfKlCe/project",
+    "report_path": "/tmp/autoforge-release-gate-smoke-EfKlCe/project/.autoforge/reports/gate-release-smoke.json"
+  }
+}
