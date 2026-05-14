@@ -1,0 +1,16 @@
+# post-worker-fix go test -race ./... 20260514T063805Z
+2026-05-14T06:38:05Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.035s
+ok  	github.com/autoforge/autoforge/internal/cli	1.689s
+ok  	github.com/autoforge/autoforge/internal/config	1.022s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.030s
+ok  	github.com/autoforge/autoforge/internal/core	1.030s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.414s
+ok  	github.com/autoforge/autoforge/internal/memory	1.294s
+ok  	github.com/autoforge/autoforge/internal/plan	1.027s
+ok  	github.com/autoforge/autoforge/internal/spec	1.022s
+ok  	github.com/autoforge/autoforge/internal/verify	1.281s
+ok  	github.com/autoforge/autoforge/pkg/types	1.020s
+ok  	github.com/autoforge/autoforge/test/integration	1.385s
+exit=0
+2026-05-14T06:38:08Z

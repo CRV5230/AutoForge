@@ -1,0 +1,19 @@
+# post-worker-fix go test ./... 20260514T063757Z
+008e081 task: release report version redaction remediation
+02de799 task: refresh verification evidence
+e657063 task: verification summary for remediation probe
+2026-05-14T06:37:57Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.010s
+ok  	github.com/autoforge/autoforge/internal/cli	0.541s
+ok  	github.com/autoforge/autoforge/internal/config	0.002s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.008s
+ok  	github.com/autoforge/autoforge/internal/core	0.004s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.270s
+ok  	github.com/autoforge/autoforge/internal/memory	0.239s
+ok  	github.com/autoforge/autoforge/internal/plan	0.002s
+ok  	github.com/autoforge/autoforge/internal/spec	0.003s
+ok  	github.com/autoforge/autoforge/internal/verify	0.033s
+ok  	github.com/autoforge/autoforge/pkg/types	0.002s
+ok  	github.com/autoforge/autoforge/test/integration	0.249s
+exit=0
+2026-05-14T06:37:58Z
