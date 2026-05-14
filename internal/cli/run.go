@@ -698,7 +698,7 @@ func writeTaskEvidence(evidenceDir string, ctx *runContext, taskID, attemptID st
 	if err != nil {
 		return "", err
 	}
-	data = memory.FilterSecrets(data)
+	data = redactEvidenceJSON(data)
 
 	legacyPath := filepath.Join(evidenceDir, taskID+".json")
 	if err := os.WriteFile(legacyPath, data, 0644); err != nil {
@@ -716,6 +716,55 @@ func writeTaskEvidence(evidenceDir string, ctx *runContext, taskID, attemptID st
 		return "", err
 	}
 	return runPath, nil
+}
+
+func redactEvidenceJSON(data []byte) []byte {
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return memory.FilterSecrets(data)
+	}
+	redacted := redactEvidenceValue(v)
+	out, err := json.MarshalIndent(redacted, "", "  ")
+	if err != nil {
+		return memory.FilterSecrets(data)
+	}
+	return out
+}
+
+func redactEvidenceValue(v any) any {
+	switch val := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(val))
+		for k, child := range val {
+			if evidenceKeyLooksSensitive(k) {
+				out[k] = "[REDACTED]"
+				continue
+			}
+			out[k] = redactEvidenceValue(child)
+		}
+		return out
+	case []any:
+		out := make([]any, len(val))
+		for i, child := range val {
+			out[i] = redactEvidenceValue(child)
+		}
+		return out
+	case string:
+		return string(memory.FilterSecrets([]byte(val)))
+	default:
+		return val
+	}
+}
+
+func evidenceKeyLooksSensitive(key string) bool {
+	normalized := strings.ToLower(strings.ReplaceAll(key, "-", "_"))
+	sensitive := []string{"api_key", "apikey", "secret", "token", "password", "passwd", "credential", "authorization", "auth_token", "access_token", "refresh_token", "private_key", "ssh_key", "jwt", "bearer"}
+	for _, marker := range sensitive {
+		if normalized == marker || strings.Contains(normalized, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func applyRunTaskStatuses(dag *types.TaskDAG, run *types.RunProjection) {

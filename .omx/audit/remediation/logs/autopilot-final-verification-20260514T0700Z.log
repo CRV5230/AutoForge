@@ -1,0 +1,34 @@
+# autopilot final verification
+2026-05-14T07:01:07Z
+## git status
+## feature/v0.4.0-recoverable-run-kernel
+## go test ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.008s
+ok  	github.com/autoforge/autoforge/internal/cli	0.532s
+ok  	github.com/autoforge/autoforge/internal/config	0.001s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+ok  	github.com/autoforge/autoforge/internal/core	0.002s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.273s
+ok  	github.com/autoforge/autoforge/internal/memory	0.248s
+ok  	github.com/autoforge/autoforge/internal/plan	0.002s
+ok  	github.com/autoforge/autoforge/internal/spec	0.002s
+ok  	github.com/autoforge/autoforge/internal/verify	0.041s
+ok  	github.com/autoforge/autoforge/pkg/types	0.001s
+ok  	github.com/autoforge/autoforge/test/integration	0.248s
+## go test -race ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.032s
+ok  	github.com/autoforge/autoforge/internal/cli	1.735s
+ok  	github.com/autoforge/autoforge/internal/config	1.013s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.021s
+ok  	github.com/autoforge/autoforge/internal/core	1.028s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.283s
+ok  	github.com/autoforge/autoforge/internal/memory	1.249s
+ok  	github.com/autoforge/autoforge/internal/plan	1.017s
+ok  	github.com/autoforge/autoforge/internal/spec	1.020s
+ok  	github.com/autoforge/autoforge/internal/verify	1.286s
+ok  	github.com/autoforge/autoforge/pkg/types	1.016s
+ok  	github.com/autoforge/autoforge/test/integration	1.355s
+## go vet ./...
+## gofmt
+## govulncheck availability
+SKIP: govulncheck not installed

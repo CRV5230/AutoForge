@@ -1,0 +1,17 @@
+# autopilot code-review fix verification
+2026-05-14T07:03:11Z
+## focused redaction test
+ok  	github.com/autoforge/autoforge/internal/cli	0.006s
+## go test all
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.008s
+ok  	github.com/autoforge/autoforge/internal/cli	0.511s
+ok  	github.com/autoforge/autoforge/internal/config	0.002s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.008s
+ok  	github.com/autoforge/autoforge/internal/core	0.004s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.313s
+ok  	github.com/autoforge/autoforge/internal/memory	0.227s
+ok  	github.com/autoforge/autoforge/internal/plan	0.003s
+ok  	github.com/autoforge/autoforge/internal/spec	0.002s
+ok  	github.com/autoforge/autoforge/internal/verify	0.046s
+ok  	github.com/autoforge/autoforge/pkg/types	0.003s
+ok  	github.com/autoforge/autoforge/test/integration	0.237s

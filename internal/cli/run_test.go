@@ -900,6 +900,10 @@ func TestWriteTaskEvidenceRedactsSecretsInLegacyAndRunEvidence(t *testing.T) {
 		if !strings.Contains(text, "[REDACTED]") {
 			t.Fatalf("evidence %s missing redaction marker:\n%s", p, text)
 		}
+		var parsed map[string]any
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			t.Fatalf("redacted evidence %s is not valid JSON: %v\n%s", p, err, text)
+		}
 	}
 }
 
