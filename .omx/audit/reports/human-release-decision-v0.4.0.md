@@ -1,6 +1,6 @@
 # Human Release Decision — v0.4.0
 
-**Status:** PENDING — not approved by automation.
+**Status:** APPROVED — approved by human release owner; not approved by automation.
 **Date:** 2026-05-14
 **Branch:** `feature/v0.4.0-recoverable-run-kernel`
 **Commit under review:** `f81c840c218ca854d9308ef58a85cee6b82932a3`
@@ -14,7 +14,7 @@ Choose exactly one and replace `PENDING` only after human review:
 - `REJECTED`
 - `PENDING`
 
-Current decision: `PENDING`
+Current decision: `APPROVED`
 
 ## Evidence reviewed
 
@@ -34,7 +34,7 @@ Current decision: `PENDING`
 
 ## Approver
 
-- Name:
-- Role:
-- Decision timestamp:
-- Signature / approval record:
+- Name: Project owner / user
+- Role: Release owner
+- Decision timestamp: 2026-05-14T11:00:00Z
+- Signature / approval record: Approved in OMX/Codex session
