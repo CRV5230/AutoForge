@@ -1,0 +1,31 @@
+# v0.5.0 release workflow final verification
+2026-05-14T11:31:38Z
+$ GOCACHE=/tmp/autoforge-v050-gocache GOPROXY=https://proxy.golang.org,direct GONOSUMDB=golang.org/toolchain go test -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.009s
+ok  	github.com/autoforge/autoforge/internal/cli	0.590s
+ok  	github.com/autoforge/autoforge/internal/config	0.002s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+ok  	github.com/autoforge/autoforge/internal/core	0.003s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.262s
+ok  	github.com/autoforge/autoforge/internal/memory	0.251s
+ok  	github.com/autoforge/autoforge/internal/plan	0.003s
+ok  	github.com/autoforge/autoforge/internal/spec	0.003s
+ok  	github.com/autoforge/autoforge/internal/verify	0.042s
+ok  	github.com/autoforge/autoforge/pkg/types	0.003s
+ok  	github.com/autoforge/autoforge/test/integration	0.292s
+$ GOCACHE=/tmp/autoforge-v050-racecache GOPROXY=https://proxy.golang.org,direct GONOSUMDB=golang.org/toolchain go test -race -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.035s
+ok  	github.com/autoforge/autoforge/internal/cli	1.733s
+ok  	github.com/autoforge/autoforge/internal/config	1.015s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.022s
+ok  	github.com/autoforge/autoforge/internal/core	1.029s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.305s
+ok  	github.com/autoforge/autoforge/internal/memory	1.414s
+ok  	github.com/autoforge/autoforge/internal/plan	1.020s
+ok  	github.com/autoforge/autoforge/internal/spec	1.021s
+ok  	github.com/autoforge/autoforge/internal/verify	1.335s
+ok  	github.com/autoforge/autoforge/pkg/types	1.018s
+ok  	github.com/autoforge/autoforge/test/integration	1.398s
+$ GOCACHE=/tmp/autoforge-v050-gocache GOPROXY=https://proxy.golang.org,direct GONOSUMDB=golang.org/toolchain go vet ./...
+$ gofmt -l $(find cmd internal pkg test -name "*.go" | sort)
+final_verification_exit=0

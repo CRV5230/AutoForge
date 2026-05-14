@@ -157,6 +157,8 @@ func (m *Machine) apply(ev types.EventLogEntry) error {
 		return m.applyDecisionResponded(ev)
 	case types.EventGateResult:
 		return nil // acknowledged
+	case types.EventReleaseEvidenceRecorded, types.EventReleaseDecisionRecorded:
+		return nil // acknowledged
 	case types.EventSpecChanged, types.EventPlanChanged:
 		return nil // acknowledged
 	case types.EventMemoryCheck, types.EventDriftDetected:

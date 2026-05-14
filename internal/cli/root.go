@@ -33,6 +33,7 @@ and low-burden human confirmation cards.`,
 	rootCmd.AddCommand(NewVerifyCmd(rt))
 	rootCmd.AddCommand(NewLogCmd(rt))
 	rootCmd.AddCommand(NewMCPCmd(rt))
+	rootCmd.AddCommand(NewReleaseCmd(rt))
 
 	return rootCmd
 }

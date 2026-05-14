@@ -1,0 +1,33 @@
+# v0.5.0 release workflow smoke
+2026-05-14T11:29:43Z
+project=/tmp/autoforge-v050-release-smoke-P84yW0/project
+$ autoforge init
+Initialized /tmp/autoforge-v050-release-smoke-P84yW0/project/.autoforge/ with event log and config
+$ release status before evidence
+Release Readiness: REQUIRES_HUMAN
+Evidence Refs: 0
+Human Decision: missing
+Missing:
+  - release evidence
+  - human release decision
+$ release evidence
+Release evidence recorded: id=ci-1 kind=ci
+$ release status requires human
+Release Readiness: REQUIRES_HUMAN
+Evidence Refs: 1
+Human Decision: missing
+Missing:
+  - human release decision
+$ release decide approved-with-risks
+Release decision recorded: approved-with-risks
+$ release status with report
+Release Readiness: RELEASE_READY_WITH_RISKS
+Evidence Refs: 1
+Human Decision: approved-with-risks
+Reviewer: release-owner
+Report Path: /tmp/autoforge-v050-release-smoke-P84yW0/project/.autoforge/reports/release-readiness.json
+$ validate report JSON
+$ event log evidence
+1:{"event_id":"ad03c24e449ca9a2","event_type":"release_evidence_recorded","timestamp":"2026-05-14T19:29:58.733382592+08:00","payload":{"id":"ci-1","kind":"ci","path":".autoforge/reports/ci.log","note":"CI passed externally","recorded_at":"2026-05-14T11:29:58.732973307Z"},"checksum":"e9845fee4df1bd0d0331eeecbe0efd908a6b7f6332b4e8215c29b097342a02e7","prev_hash":""}
+2:{"event_id":"46c55b30e9e7bbf8","event_type":"release_decision_recorded","timestamp":"2026-05-14T19:30:07.042196618+08:00","payload":{"decision":"approved-with-risks","reviewer":"release-owner","evidence":["ci-1"],"note":"accepted residual risk","recorded_at":"2026-05-14T11:30:07.042085729Z"},"checksum":"dbf2ba37e9312d76859082be2d931c5087ad69606578b216b62e0c7e8dbe8e10","prev_hash":"e9845fee4df1bd0d0331eeecbe0efd908a6b7f6332b4e8215c29b097342a02e7"}
+smoke_exit=0

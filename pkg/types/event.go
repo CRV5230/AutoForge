@@ -15,6 +15,8 @@ const (
 	EventTaskFailed                 EventType = "task_failed"
 	EventHumanDecision              EventType = "human_decision"
 	EventGateResult                 EventType = "gate_result"
+	EventReleaseEvidenceRecorded    EventType = "release_evidence_recorded"
+	EventReleaseDecisionRecorded    EventType = "release_decision_recorded"
 	EventSpecChanged                EventType = "spec_changed"
 	EventPlanChanged                EventType = "plan_changed"
 	EventFailureClassified          EventType = "failure_classified"
