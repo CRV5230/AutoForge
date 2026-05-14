@@ -382,18 +382,20 @@ Assumptions:
 	packet, _ := ie.HandoffPacket()
 	report := ie.ReadinessGate(packet)
 
-	// Should not be FAILED.
-	if report.Result == types.GateFAILED {
-		t.Fatalf("expected non-FAILED result, got %s", report.Result)
-		for _, hb := range report.HardBlocks {
-			if !hb.Passed {
-				t.Logf("  hard block %q failed: %s", hb.Name, hb.Evidence)
-			}
-		}
+	// Complete spec content is still not release-verified until explicit
+	// independent review evidence is provided. The gate must not fail by
+	// content, but it must honestly report the missing review as NOT_VERIFIED.
+	if report.Result != types.GateNOTVERIFIED {
+		t.Fatalf("expected NOT_VERIFIED result due missing independent review, got %s", report.Result)
 	}
 
-	// All hard blocks should pass.
 	for _, hb := range report.HardBlocks {
+		if hb.Name == "independent-review" {
+			if hb.Passed {
+				t.Fatal("independent review must not pass without evidence")
+			}
+			continue
+		}
 		if !hb.Passed {
 			t.Errorf("hard block %q failed: %s", hb.Name, hb.Evidence)
 		}

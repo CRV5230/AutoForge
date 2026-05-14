@@ -39,6 +39,7 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 			}
 			g := &verify.Gateway{RootDir: root, EvidenceDir: evidenceDir}
 			report := g.RunChecks(handoff, dag)
+			linkage := gateResultEventLinkage{}
 			if reportPath != "" {
 				envelope, err := buildCLIGateReportEnvelope(cmd, report, rt.Machine.CurrentState().String())
 				if err != nil {
@@ -47,9 +48,11 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 				if err := writeGateReportEnvelope(reportPath, envelope); err != nil {
 					return err
 				}
+				linkage.ReportID = envelope.ReportID
+				linkage.ReportPath = reportPath
 			}
 			if rt.EventLog != nil {
-				if err := appendGateResultEvent(rt.EventLog, report, evidenceDir); err != nil {
+				if err := appendGateResultEventWithLinkage(rt.EventLog, report, evidenceDir, linkage); err != nil {
 					return err
 				}
 			}

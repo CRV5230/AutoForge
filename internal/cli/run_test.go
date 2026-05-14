@@ -39,6 +39,15 @@ func (s *stubPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error
 	return dag.ActiveFrontier(nil), nil
 }
 
+type emptyPlanEngine struct{}
+
+func (e *emptyPlanEngine) BuildDAG(spec *core.SpecHandoffPacket) (*types.TaskDAG, error) {
+	return nil, fmt.Errorf("no spec handoff")
+}
+func (e *emptyPlanEngine) ValidateDAG(dag *types.TaskDAG) *types.GateReport {
+	return &types.GateReport{}
+}
+
 func TestRun_SelfLoop(t *testing.T) {
 	m := core.NewMachine(nil)
 	rt := &Runtime{Machine: m, PlanEngine: &stubPlanEngine{}}
@@ -95,25 +104,6 @@ func TestRun_FailureHalts(t *testing.T) {
 	out := buf.String()
 	if !strings.Contains(out, "Run pass complete") {
 		t.Errorf("output = %q, want 'Run pass complete'", out)
-	}
-}
-
-func TestBuildDemoDAG(t *testing.T) {
-	dag := buildDemoDAG()
-	if len(dag.Tasks) != 3 {
-		t.Fatalf("expected 3 tasks in demo DAG, got %d", len(dag.Tasks))
-	}
-	if dag.Tasks[0].ID != "demo-1" {
-		t.Errorf("unexpected task ID: %s", dag.Tasks[0].ID)
-	}
-	if len(dag.Edges) != 2 {
-		t.Errorf("expected 2 edges, got %d", len(dag.Edges))
-	}
-	if dag.Edges[0].From != "demo-1" || dag.Edges[0].To != "demo-2" {
-		t.Errorf("edge 0: expected demo-1 -> demo-2, got %s -> %s", dag.Edges[0].From, dag.Edges[0].To)
-	}
-	if dag.Edges[1].From != "demo-2" || dag.Edges[1].To != "demo-3" {
-		t.Errorf("edge 1: expected demo-2 -> demo-3, got %s -> %s", dag.Edges[1].From, dag.Edges[1].To)
 	}
 }
 
@@ -557,7 +547,7 @@ func TestRunParallel_AllTasksComplete(t *testing.T) {
 func TestRunParallel_DeterministicCompletionOrder(t *testing.T) {
 	original := evidenceGenerator
 	t.Cleanup(func() { evidenceGenerator = original })
-	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
 		if task.ID == "T1" {
 			time.Sleep(30 * time.Millisecond)
 		}
@@ -596,7 +586,7 @@ func TestRunParallel_DrainsEvidenceResultsBeforeError(t *testing.T) {
 	original := evidenceGenerator
 	t.Cleanup(func() { evidenceGenerator = original })
 	drainedSecond := make(chan struct{})
-	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
 		if task.ID == "T1" {
 			return "", fmt.Errorf("synthetic evidence failure")
 		}
@@ -636,7 +626,7 @@ func TestRun_BoundedSchedulerRespectsMaxConcurrency(t *testing.T) {
 
 	var active int32
 	var maxActive int32
-	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
 		now := atomic.AddInt32(&active, 1)
 		for {
 			max := atomic.LoadInt32(&maxActive)
@@ -683,7 +673,7 @@ func TestRun_MaxTasksIsBatchCapNotConcurrencyCap(t *testing.T) {
 
 	var active int32
 	var maxActive int32
-	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
 		now := atomic.AddInt32(&active, 1)
 		for {
 			max := atomic.LoadInt32(&maxActive)
@@ -752,7 +742,7 @@ func TestRunCodexEvidenceUsesPerTaskLifecycleHook(t *testing.T) {
 	t.Setenv("PATH", binDir)
 
 	var sawCodex bool
-	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
 		if !useCodex {
 			t.Fatalf("useCodex = false, want true")
 		}
@@ -778,6 +768,121 @@ func TestRunCodexEvidenceUsesPerTaskLifecycleHook(t *testing.T) {
 	}
 	if out := buf.String(); !strings.Contains(out, "Codex CLI: codex-test 1.0") {
 		t.Fatalf("output = %q, want codex health check", out)
+	}
+}
+
+func TestRunCodexUsesSelectedProjectRootAndSingleOwnerEvents(t *testing.T) {
+	original := evidenceGenerator
+	t.Cleanup(func() { evidenceGenerator = original })
+
+	binDir := t.TempDir()
+	codexPath := filepath.Join(binDir, "codex")
+	if err := os.WriteFile(codexPath, []byte("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo codex-test 1.0; exit 0; fi\necho '{\"status\":\"ok\",\"codex\":true}'\n"), 0755); err != nil {
+		t.Fatalf("write fake codex: %v", err)
+	}
+	t.Setenv("PATH", binDir)
+
+	projectDir := t.TempDir()
+	otherCWD := t.TempDir()
+	oldWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(otherCWD); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(oldWD) })
+
+	var sawRoot string
+	evidenceGenerator = func(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
+		if !useCodex {
+			t.Fatalf("useCodex = false, want true")
+		}
+		sawRoot = projectRoot
+		return fmt.Sprintf(`{"status":"ok","output":"%s codex done"}`, task.ID), nil
+	}
+
+	initCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{}})
+	initBuf := new(bytes.Buffer)
+	initCmd.SetOut(initBuf)
+	initCmd.SetErr(initBuf)
+	initCmd.SetArgs([]string{"--dir", projectDir, "init"})
+	if err := initCmd.Execute(); err != nil {
+		t.Fatalf("init failed: %v\n%s", err, initBuf.String())
+	}
+
+	runCmd := NewRootCmd(&Runtime{Version: "test", PlanEngine: &stubPlanEngine{
+		dag: &types.TaskDAG{Tasks: []types.Task{{ID: "T1", Intent: "task 1", Status: types.TaskPending}}},
+	}})
+	runBuf := new(bytes.Buffer)
+	runCmd.SetOut(runBuf)
+	runCmd.SetErr(runBuf)
+	runCmd.SetArgs([]string{"--dir", projectDir, "run", "--codex", "--run-id", "codex-root"})
+	if err := runCmd.Execute(); err != nil {
+		t.Fatalf("run failed: %v\n%s", err, runBuf.String())
+	}
+	if sawRoot != projectDir {
+		t.Fatalf("projectRoot passed to codex evidence = %q, want %q", sawRoot, projectDir)
+	}
+
+	log, err := memory.NewEventLog(filepath.Join(projectDir, ".autoforge", "event.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer log.Close()
+	entries, err := log.Replay("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[types.EventType]int{}
+	for _, entry := range entries {
+		counts[entry.EventType]++
+	}
+	if counts[types.EventTaskDispatched] != 1 {
+		t.Fatalf("task_dispatched events = %d, want exactly 1", counts[types.EventTaskDispatched])
+	}
+	if counts[types.EventTaskCompleted] != 1 {
+		t.Fatalf("task_completed events = %d, want exactly 1", counts[types.EventTaskCompleted])
+	}
+	if _, err := os.Stat(filepath.Join(otherCWD, ".autoforge")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected .autoforge created under cwd %s: %v", otherCWD, err)
+	}
+}
+
+func TestRunMissingPlanDoesNotFallbackToDemoDAG(t *testing.T) {
+	dir := t.TempDir()
+	rt := &Runtime{ProjectDir: dir, Machine: core.NewMachine(nil), PlanEngine: &emptyPlanEngine{}}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "no valid plan found") {
+		t.Fatalf("RunE error = %v, want no valid plan found", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, ".autoforge", "evidence", "demo-1.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("demo evidence should not be created, stat err=%v", statErr)
+	}
+}
+
+func TestRunMalformedPlanDoesNotFallbackToDemoDAG(t *testing.T) {
+	dir := t.TempDir()
+	af := filepath.Join(dir, ".autoforge")
+	if err := os.MkdirAll(af, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(af, "plan.json"), []byte("{not-json"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rt := &Runtime{ProjectDir: dir, Machine: core.NewMachine(nil), PlanEngine: &emptyPlanEngine{}}
+	cmd := NewRunCmd(rt)
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "parse plan") {
+		t.Fatalf("RunE error = %v, want parse plan", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, ".autoforge", "evidence", "demo-1.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("demo evidence should not be created, stat err=%v", statErr)
 	}
 }
 

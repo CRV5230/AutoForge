@@ -3,13 +3,30 @@ package plan
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/pkg/types"
 )
 
+// IndependentReviewArtifact captures the minimal external-review evidence
+// needed before plan readiness may claim independent review has passed.
+type IndependentReviewArtifact struct {
+	Reviewer     string    `json:"reviewer"`
+	Source       string    `json:"source"`
+	Timestamp    time.Time `json:"timestamp"`
+	Result       string    `json:"result"`
+	EvidencePath string    `json:"evidence_path"`
+	Note         string    `json:"note,omitempty"`
+}
+
 // PlanReadinessGate evaluates the 8 criteria for plan readiness before Codex dispatch.
 func PlanReadinessGate(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) *types.GateReport {
+	return PlanReadinessGateWithReview(dag, handoff, nil)
+}
+
+// PlanReadinessGateWithReview evaluates readiness checks using explicit external-review evidence.
+func PlanReadinessGateWithReview(dag *types.TaskDAG, handoff *core.SpecHandoffPacket, review *IndependentReviewArtifact) *types.GateReport {
 	if dag == nil {
 		return &types.GateReport{
 			Result: types.GateFAILED,
@@ -38,29 +55,98 @@ func PlanReadinessGate(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) *typ
 	// 6. First slice small and reversible
 	checks = append(checks, checkFirstSlice(dag))
 
-	// 7. Independent review (stub)
-	checks = append(checks, types.HardBlock{
-		Name:        "Independent Review",
-		Passed:      true,
-		Evidence:    "VERIFIED (stub: independent review simulated)",
-		Enforcement: "advisory",
-	})
+	// 7. Independent review. This must never pass by stub; absent or
+	// incomplete evidence leaves the gate honestly NOT_VERIFIED.
+	checks = append(checks, evaluateIndependentReview(review))
 
 	// 8. Empirical checkpoints
 	checks = append(checks, checkCheckpoints(dag))
 
-	result := types.GateVERIFIED
-	for _, c := range checks {
-		if !c.Passed {
-			result = types.GateFAILED
-			break
-		}
-	}
+	result := planResultFromHardBlocks(checks)
 
 	return &types.GateReport{
 		Result:     result,
 		HardBlocks: checks,
 	}
+}
+
+func evaluateIndependentReview(review *IndependentReviewArtifact) types.HardBlock {
+	if review == nil {
+		return types.HardBlock{
+			Name:        "Independent Review",
+			Passed:      false,
+			Evidence:    "NOT_VERIFIED (no independent review artifact provided)",
+			Enforcement: "skip_if_missing",
+		}
+	}
+
+	missing := make([]string, 0)
+	if strings.TrimSpace(review.Reviewer) == "" {
+		missing = append(missing, "reviewer")
+	}
+	if strings.TrimSpace(review.Source) == "" {
+		missing = append(missing, "source")
+	}
+	if review.Timestamp.IsZero() {
+		missing = append(missing, "timestamp")
+	}
+	if strings.TrimSpace(review.EvidencePath) == "" {
+		missing = append(missing, "evidence_path")
+	}
+	result := strings.ToLower(strings.TrimSpace(review.Result))
+	if result == "" {
+		missing = append(missing, "result")
+	}
+	if len(missing) > 0 {
+		return types.HardBlock{
+			Name:        "Independent Review",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("NOT_VERIFIED (independent review artifact missing %s)", strings.Join(missing, ", ")),
+			Enforcement: "skip_if_missing",
+		}
+	}
+
+	switch result {
+	case "pass", "passed":
+		return types.HardBlock{
+			Name:        "Independent Review",
+			Passed:      true,
+			Evidence:    fmt.Sprintf("VERIFIED (independent review by %s from %s; evidence: %s)", review.Reviewer, review.Source, review.EvidencePath),
+			Enforcement: "advisory",
+		}
+	case "fail", "failed", "needs-work", "needs_work", "request-changes", "request_changes":
+		return types.HardBlock{
+			Name:        "Independent Review",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("FAILED (independent review result %q; evidence: %s)", review.Result, review.EvidencePath),
+			Enforcement: "hard",
+		}
+	default:
+		return types.HardBlock{
+			Name:        "Independent Review",
+			Passed:      false,
+			Evidence:    fmt.Sprintf("NOT_VERIFIED (unsupported independent review result %q)", review.Result),
+			Enforcement: "skip_if_missing",
+		}
+	}
+}
+
+func planResultFromHardBlocks(blocks []types.HardBlock) types.GateResult {
+	result := types.GateVERIFIED
+	for _, block := range blocks {
+		if block.Passed {
+			continue
+		}
+		switch block.Enforcement {
+		case "skip_if_missing":
+			if result == types.GateVERIFIED {
+				result = types.GateNOTVERIFIED
+			}
+		default:
+			return types.GateFAILED
+		}
+	}
+	return result
 }
 
 func checkCoverage(dag *types.TaskDAG, handoff *core.SpecHandoffPacket) types.HardBlock {

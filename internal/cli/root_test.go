@@ -53,6 +53,10 @@ func TestRootDirFlag_RunAndStatusBindParsedRoot(t *testing.T) {
 	if err := initCmd.Execute(); err != nil {
 		t.Fatalf("execute init: %v", err)
 	}
+	planPath := filepath.Join(projectRoot, ".autoforge", "plan.json")
+	if err := os.WriteFile(planPath, []byte(`{"tasks":[{"id":"T1","intent":"root-bound task","status":0}],"edges":[]}`), 0644); err != nil {
+		t.Fatalf("write test plan: %v", err)
+	}
 
 	runCmd := NewRootCmd(newRootDirTestRuntime())
 	runCmd.SetArgs([]string{"--dir", projectRoot, "run", "--max-tasks", "1"})
@@ -68,7 +72,7 @@ func TestRootDirFlag_RunAndStatusBindParsedRoot(t *testing.T) {
 	if !strings.Contains(string(data), string(types.EventStateTransition)) {
 		t.Fatalf("expected state transition in disposable event log, got %s", string(data))
 	}
-	if _, err := os.Stat(filepath.Join(projectRoot, ".autoforge", "evidence", "demo-1.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(projectRoot, ".autoforge", "evidence", "T1.json")); err != nil {
 		t.Fatalf("expected disposable evidence file: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(repoLikeCWD, ".autoforge")); !os.IsNotExist(err) {

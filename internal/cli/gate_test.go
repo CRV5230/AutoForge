@@ -130,6 +130,26 @@ func TestGateCmd_ReportFlagWritesReportEnvelope(t *testing.T) {
 	if len(envelope.HardBlocks) == 0 {
 		t.Fatal("hard_blocks is empty")
 	}
+
+	var linked bool
+	for _, entry := range log.entries {
+		if entry.EventType != types.EventGateResult {
+			continue
+		}
+		var payload struct {
+			ReportID   string `json:"report_id"`
+			ReportPath string `json:"report_path"`
+		}
+		if err := json.Unmarshal(entry.Payload, &payload); err != nil {
+			t.Fatalf("gate payload unmarshal: %v", err)
+		}
+		if payload.ReportID == envelope.ReportID && payload.ReportPath == reportPath {
+			linked = true
+		}
+	}
+	if !linked {
+		t.Fatalf("gate_result event missing report linkage for report_id=%q report_path=%q", envelope.ReportID, reportPath)
+	}
 }
 
 func TestAppendGateResultEventWithLinkage(t *testing.T) {

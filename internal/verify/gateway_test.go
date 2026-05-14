@@ -827,11 +827,76 @@ func rewriteEventLog(t *testing.T, logDir string, entries []types.EventLogEntry)
 	}
 }
 
+func TestSecurityScannerDetectsRegexPatterns(t *testing.T) {
+	dir := t.TempDir()
+	cases := map[string]string{
+		"todo.go":     "package main\n// TODO security: verify auth boundary\n",
+		"colon.go":    "package main\n// TODO: security hardening\n",
+		"fixme.go":    "package main\n// FIXME auth bypass risk\n",
+		"password.go": "package main\nvar password = \"supersecret\"\n",
+		"secret.yaml": "secret = \"abc123\"\n",
+	}
+	for name, content := range cases {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	advisory := FlagSecurityAdvisory(dir)
+	if advisory.Description == "No obvious security concerns detected" {
+		t.Fatalf("expected security advisory findings, got none")
+	}
+	concern := checkSecurityConcern(dir)
+	if concern.Description == "No obvious security concerns detected" {
+		t.Fatalf("expected gateway security findings, got none")
+	}
+	for _, name := range []string{"todo.go", "colon.go", "fixme.go", "password.go", "secret.yaml"} {
+		if !stringsContains(advisory.Description, name) {
+			t.Fatalf("security advisory missing %s in %q", name, advisory.Description)
+		}
+		if !stringsContains(concern.Description, name) {
+			t.Fatalf("security concern missing %s in %q", name, concern.Description)
+		}
+	}
+}
+
+func TestSecurityScannerSkipsAuditAndGitDirs(t *testing.T) {
+	dir := t.TempDir()
+	for _, sub := range []string{".git", ".omx", ".autoforge", "vendor"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, sub, "ignored.go"), []byte("package ignored\n// TODO security\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	advisory := FlagSecurityAdvisory(dir)
+	if advisory.Description != "No obvious security concerns detected" {
+		t.Fatalf("expected skipped dirs to be ignored, got %q", advisory.Description)
+	}
+}
+
 func stringsPrefix(s, prefix string) bool {
 	if len(s) < len(prefix) {
 		return false
 	}
 	return s[:len(prefix)] == prefix
+}
+
+func stringsContains(s, substr string) bool {
+	if len(substr) == 0 {
+		return true
+	}
+	if len(substr) > len(s) {
+		return false
+	}
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
 }
 
 func intToStr(i int) string {

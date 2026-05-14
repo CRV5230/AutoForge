@@ -129,6 +129,10 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 	if stalePolicy != "block" && stalePolicy != "retry" {
 		return fmt.Errorf("--stale-policy must be block or retry")
 	}
+	projectRoot, err := rt.ProjectRoot()
+	if err != nil {
+		return err
+	}
 
 	dag, err := loadOrBuildDAG(rt, planPath)
 	if err != nil {
@@ -182,7 +186,10 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 		running++
 		cmd.Printf("Dispatching task: %s — %s\n", task.ID, task.Intent)
 		if rt.EventLog != nil {
-			logDispatch(rt.EventLog, task.ID)
+			if err := logDispatch(rt.EventLog, task.ID); err != nil {
+				results <- taskEvidence{index: index, task: task, err: err}
+				return
+			}
 		}
 		go func(index int, t types.Task) {
 			attempt, err := startTaskAttempt(rt, runCtx, &runMu, t, useCodex)
@@ -190,7 +197,7 @@ func runOnce(cmd *cobra.Command, rt *Runtime, planPath, evidenceDir string, maxT
 				results <- taskEvidence{index: index, task: t, err: err}
 				return
 			}
-			ev, err := evidenceGenerator(useCodex, nil, t)
+			ev, err := evidenceGenerator(useCodex, nil, t, projectRoot)
 			results <- taskEvidence{index: index, task: t, attempt: attempt, evidence: ev, err: err}
 		}(index, task)
 	}
@@ -264,14 +271,14 @@ var evidenceGenerator = generateEvidence
 // generateEvidence produces evidence for a task. For simulated mode, evidence is a
 // JSON string. For codex mode, it calls Codex CLI via the shared MCP client.
 // This function is stateless and safe for concurrent invocation.
-func generateEvidence(useCodex bool, mcpClient *mcp.Client, task types.Task) (string, error) {
+func generateEvidence(useCodex bool, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
 	if useCodex {
 		if mcpClient != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			return executeCodexTask(ctx, mcpClient, task)
+			return executeCodexTask(ctx, mcpClient, task, projectRoot)
 		}
-		return executeCodexTaskIsolated(task)
+		return executeCodexTaskIsolated(task, projectRoot)
 	}
 	return fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID), nil
 }
@@ -359,31 +366,42 @@ func cleanupLoopState(dir string) {
 	os.Remove(filepath.Join(dir, "loop.json"))
 }
 
-func executeCodexTaskIsolated(task types.Task) (string, error) {
+func executeCodexTaskIsolated(task types.Task, projectRoot string) (string, error) {
 	binary, err := resolveAutoforgeBinary()
 	if err != nil {
 		return "", fmt.Errorf("resolve autoforge binary for --codex: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	client, err := mcp.StartClient(ctx, binary, "mcp", "--stdio")
+	args := []string{"mcp", "--stdio"}
+	if projectRoot != "" {
+		args = []string{"--dir", projectRoot, "mcp", "--stdio"}
+	}
+	client, err := mcp.StartClient(ctx, binary, args...)
 	if err != nil {
 		return "", fmt.Errorf("start per-task MCP client: %w", err)
 	}
 	defer client.Close()
-	return executeCodexTask(ctx, client, task)
+	return executeCodexTask(ctx, client, task, projectRoot)
 }
 
-// executeCodexTask dispatches a task via MCP, runs Codex CLI, and completes via MCP.
-func executeCodexTask(ctx context.Context, mcpClient *mcp.Client, task types.Task) (string, error) {
-	_, err := mcpClient.CallTool(ctx, "autoforge.task.dispatch", map[string]any{
-		"task_id": task.ID,
-	})
-	if err != nil {
-		return "", fmt.Errorf("MCP dispatch failed: %w", err)
+// executeCodexTask verifies the task-scoped MCP lifecycle, runs Codex CLI, and
+// returns evidence to the parent-owned run kernel. The parent run loop is the
+// sole owner of durable task dispatch/completion events for this path; do not
+// call state-mutating MCP task tools here or the event log will double-record
+// the same task.
+func executeCodexTask(ctx context.Context, mcpClient *mcp.Client, task types.Task, projectRoot string) (string, error) {
+	if mcpClient != nil {
+		if _, err := mcpClient.CallTool(ctx, "autoforge.status", map[string]any{}); err != nil {
+			return "", fmt.Errorf("MCP status failed: %w", err)
+		}
 	}
 
-	codexOutput, codexErr := exec.CommandContext(ctx, "codex", "exec", "--task", task.Intent).Output()
+	codexCmd := exec.CommandContext(ctx, "codex", "exec", "--task", task.Intent)
+	if projectRoot != "" {
+		codexCmd.Dir = projectRoot
+	}
+	codexOutput, codexErr := codexCmd.Output()
 	if codexErr != nil {
 		return "", fmt.Errorf("codex exec failed: %w (output: %s)", codexErr, string(codexOutput))
 	}
@@ -393,30 +411,29 @@ func executeCodexTask(ctx context.Context, mcpClient *mcp.Client, task types.Tas
 		evidence = fmt.Sprintf(`{"status":"codex_executed","task_id":"%s"}`, task.ID)
 	}
 
-	_, err = mcpClient.CallTool(ctx, "autoforge.task.complete", map[string]any{
-		"task_id":  task.ID,
-		"evidence": evidence,
-	})
-	if err != nil {
-		return "", fmt.Errorf("MCP complete failed: %w", err)
-	}
-
 	return evidence, nil
 }
 
 // loadOrBuildDAG loads a DAG from disk or builds one from spec.
 func loadOrBuildDAG(rt *Runtime, planPath string) (*types.TaskDAG, error) {
-	dag, err := rt.PlanEngine.BuildDAG(nil)
-	if err != nil || dag == nil || len(dag.Tasks) == 0 {
-		data, readErr := os.ReadFile(planPath)
-		if readErr == nil {
-			dag = &types.TaskDAG{}
-			if json.Unmarshal(data, dag) != nil {
-				dag = buildDemoDAG()
-			}
-		} else {
-			dag = buildDemoDAG()
+	if rt.PlanEngine != nil {
+		if dag, err := rt.PlanEngine.BuildDAG(nil); err == nil && dag != nil && len(dag.Tasks) > 0 {
+			return dag, nil
 		}
+	}
+	data, readErr := os.ReadFile(planPath)
+	if readErr != nil {
+		if os.IsNotExist(readErr) {
+			return nil, fmt.Errorf("no valid plan found at %s; run autoforge plan first", planPath)
+		}
+		return nil, fmt.Errorf("read plan %s: %w", planPath, readErr)
+	}
+	dag := &types.TaskDAG{}
+	if err := json.Unmarshal(data, dag); err != nil {
+		return nil, fmt.Errorf("parse plan %s: %w", planPath, err)
+	}
+	if len(dag.Tasks) == 0 {
+		return nil, fmt.Errorf("no valid plan found at %s; plan has no tasks", planPath)
 	}
 	return dag, nil
 }
@@ -812,27 +829,13 @@ func loadLoopState(dir string) (*LoopState, error) {
 	return &state, nil
 }
 
-// buildDemoDAG creates a simple 3-task linear DAG for self-loop demonstration.
-func buildDemoDAG() *types.TaskDAG {
-	return &types.TaskDAG{
-		Tasks: []types.Task{
-			{ID: "demo-1", Intent: "Initialize project structure", Status: types.TaskPending},
-			{ID: "demo-2", Intent: "Implement core logic", Status: types.TaskPending},
-			{ID: "demo-3", Intent: "Run verification checks", Status: types.TaskPending},
-		},
-		Edges: []types.Edge{
-			{From: "demo-1", To: "demo-2", Type: "blocks"},
-			{From: "demo-2", To: "demo-3", Type: "blocks"},
-		},
-	}
-}
-
-func logDispatch(eventLog core.EventLogger, taskID string) {
+func logDispatch(eventLog core.EventLogger, taskID string) error {
 	id := generateShortID()
 	payload, _ := json.Marshal(map[string]string{"task_id": taskID})
-	eventLog.Append(types.EventLogEntry{
+	return eventLog.Append(types.EventLogEntry{
 		EventID:   id,
 		EventType: types.EventTaskDispatched,
+		Timestamp: time.Now(),
 		Payload:   payload,
 	})
 }

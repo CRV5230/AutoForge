@@ -208,26 +208,7 @@ func checkSuspiciousComplexity(root string) types.AdvisoryFlag {
 }
 
 func checkSecurityConcern(root string) types.AdvisoryFlag {
-	patterns := []string{"TODO.*security", "FIXME.*auth", "hardcoded"}
-	var findings []string
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		ext := filepath.Ext(path)
-		if ext != ".go" && ext != ".yaml" && ext != ".yml" && ext != ".json" && ext != ".md" {
-			return nil
-		}
-		data, _ := os.ReadFile(path)
-		content := string(data)
-		for _, pat := range patterns {
-			if strings.Contains(content, pat) {
-				rel, _ := filepath.Rel(root, path)
-				findings = append(findings, rel)
-			}
-		}
-		return nil
-	})
+	findings := securityFindings(root)
 	if len(findings) > 0 {
 		return types.AdvisoryFlag{
 			Name: "Security Concern", Severity: "high",

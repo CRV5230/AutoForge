@@ -1,7 +1,9 @@
 package plan
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/autoforge/autoforge/pkg/types"
 )
@@ -14,7 +16,7 @@ func TestPlanReadinessGate_Pass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildDAG: %v", err)
 	}
-	report := PlanReadinessGate(dag, h)
+	report := PlanReadinessGateWithReview(dag, h, validIndependentReview())
 	if report.Result.String() != "VERIFIED" {
 		t.Errorf("readiness = %v, want VERIFIED. Checks:", report.Result)
 		for _, c := range report.HardBlocks {
@@ -54,11 +56,81 @@ func TestPlanReadinessGate_Fail_Coverage(t *testing.T) {
 			{ID: "T2", Intent: "Do another unrelated thing", CompletionCheck: "check another", RiskLevel: "low", Reversible: true},
 		},
 	}
-	report := PlanReadinessGate(dag, h)
+	report := PlanReadinessGateWithReview(dag, h, validIndependentReview())
 	for _, c := range report.HardBlocks {
 		if c.Name == "Spec Coverage" && c.Passed {
 			t.Errorf("expected Spec Coverage to fail with uncovered criteria")
 		}
+	}
+}
+
+func TestPlanReadinessGate_NotVerifiedWhenIndependentReviewMissing(t *testing.T) {
+	b := NewDAGBuilder()
+	h := makeHandoff()
+	h.AcceptanceCriteria = nil
+	dag, err := b.BuildDAG(h)
+	if err != nil {
+		t.Fatalf("BuildDAG: %v", err)
+	}
+
+	report := PlanReadinessGate(dag, h)
+	if report.Result != types.GateNOTVERIFIED {
+		t.Fatalf("expected NOT_VERIFIED without independent review, got %s", report.Result)
+	}
+	found := false
+	for _, hb := range report.HardBlocks {
+		if hb.Name == "Independent Review" {
+			found = true
+			if hb.Passed {
+				t.Fatal("independent review must not pass without evidence")
+			}
+			if !strings.HasPrefix(hb.Evidence, "NOT_VERIFIED") {
+				t.Fatalf("expected NOT_VERIFIED evidence, got %q", hb.Evidence)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("expected Independent Review hard block")
+	}
+}
+
+func TestPlanReadinessGate_PassWithValidIndependentReview(t *testing.T) {
+	b := NewDAGBuilder()
+	h := makeHandoff()
+	h.AcceptanceCriteria = nil
+	dag, err := b.BuildDAG(h)
+	if err != nil {
+		t.Fatalf("BuildDAG: %v", err)
+	}
+
+	report := PlanReadinessGateWithReview(dag, h, validIndependentReview())
+	if report.Result != types.GateVERIFIED {
+		t.Fatalf("expected VERIFIED with valid independent review, got %s", report.Result)
+	}
+}
+
+func TestPlanReadinessGate_NotVerifiedWithMalformedIndependentReview(t *testing.T) {
+	b := NewDAGBuilder()
+	h := makeHandoff()
+	h.AcceptanceCriteria = nil
+	dag, err := b.BuildDAG(h)
+	if err != nil {
+		t.Fatalf("BuildDAG: %v", err)
+	}
+
+	report := PlanReadinessGateWithReview(dag, h, &IndependentReviewArtifact{Result: "pass"})
+	if report.Result != types.GateNOTVERIFIED {
+		t.Fatalf("expected NOT_VERIFIED for malformed review artifact, got %s", report.Result)
+	}
+}
+
+func validIndependentReview() *IndependentReviewArtifact {
+	return &IndependentReviewArtifact{
+		Reviewer:     "external-agent",
+		Source:       "code-review",
+		Timestamp:    time.Date(2026, 5, 14, 0, 0, 0, 0, time.UTC),
+		Result:       "pass",
+		EvidencePath: ".omx/audit/review/plan.md",
 	}
 }
 
@@ -76,7 +148,7 @@ func TestPlanReadinessGate_Fail_Acyclic(t *testing.T) {
 			{From: "T3", To: "T1", Type: "blocks"}, // creates cycle
 		},
 	}
-	report := PlanReadinessGate(dag, nil)
+	report := PlanReadinessGateWithReview(dag, nil, validIndependentReview())
 	for _, c := range report.HardBlocks {
 		if c.Name == "DAG Acyclic" && c.Passed {
 			t.Errorf("expected DAG Acyclic to fail for cyclic graph")

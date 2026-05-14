@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/autoforge/autoforge/pkg/types"
@@ -141,27 +143,7 @@ func FlagPerformanceConcern(root string) types.AdvisoryFlag {
 
 // FlagSecurityAdvisory checks for security-related patterns in source files.
 func FlagSecurityAdvisory(root string) types.AdvisoryFlag {
-	patterns := []string{"TODO.*security", "FIXME.*auth", "hardcoded", "password", "secret"}
-	var findings []string
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		ext := filepath.Ext(path)
-		if ext != ".go" && ext != ".yaml" && ext != ".yml" && ext != ".json" && ext != ".md" {
-			return nil
-		}
-		data, _ := os.ReadFile(path)
-		content := string(data)
-		for _, pat := range patterns {
-			if strings.Contains(content, pat) {
-				rel, _ := filepath.Rel(root, path)
-				findings = append(findings, rel)
-				break
-			}
-		}
-		return nil
-	})
+	findings := securityFindings(root)
 	if len(findings) > 0 {
 		return types.AdvisoryFlag{
 			Name: "Security Advisory", Severity: "high",
@@ -171,6 +153,65 @@ func FlagSecurityAdvisory(root string) types.AdvisoryFlag {
 	return types.AdvisoryFlag{
 		Name: "Security Advisory", Severity: "high",
 		Description: "No obvious security concerns detected",
+	}
+}
+
+var securityConcernPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\btodo\b\s*:?\s*security`),
+	regexp.MustCompile(`(?i)\bfixme\b\s*:?\s*auth`),
+	regexp.MustCompile(`(?i)hardcoded(?:[-_\s]+(?:password|secret|token|credential))?`),
+	regexp.MustCompile(`(?i)\bpassword\b\s*[:=]\s*["'][^"']+["']`),
+	regexp.MustCompile(`(?i)\b(?:secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"']+["']`),
+}
+
+func securityFindings(root string) []string {
+	findings := make(map[string]bool)
+	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return nil
+		}
+		if info.IsDir() {
+			if shouldSkipSecurityScanDir(info.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		ext := filepath.Ext(path)
+		if ext != ".go" && ext != ".yaml" && ext != ".yml" && ext != ".json" && ext != ".md" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil
+		}
+		content := string(data)
+		for _, pattern := range securityConcernPatterns {
+			if pattern.MatchString(content) {
+				rel, relErr := filepath.Rel(root, path)
+				if relErr != nil {
+					rel = path
+				}
+				findings[rel] = true
+				break
+			}
+		}
+		return nil
+	})
+
+	ordered := make([]string, 0, len(findings))
+	for finding := range findings {
+		ordered = append(ordered, finding)
+	}
+	sort.Strings(ordered)
+	return ordered
+}
+
+func shouldSkipSecurityScanDir(name string) bool {
+	switch name {
+	case ".git", ".omx", ".autoforge", "vendor", "node_modules", "dist", "build":
+		return true
+	default:
+		return false
 	}
 }
 
