@@ -2,6 +2,8 @@
 
 AutoForge V2 is a Codex enhancement harness — state-machine-driven execution, memory-backed continuity, human-gated decisions, Codex-powered implementation.
 
+As of the v0.6.0 Codex Usage Hardening milestone, AutoForge also ships a **repo-local Codex operator package**: a canonical plugin template set plus explicit scaffold/doctor workflows. This surface is intentionally conservative: it does **not** auto-write `~/.codex`, does **not** create `--codex-home`, does **not** turn AutoForge into a product multi-agent scheduler, does **not** depend on `gh` / GitHub APIs, and does **not** automate release approval or publishing.
+
 ## Architecture
 
 AutoForge V2 is a single Go binary with an embedded MCP server. The core components are:
@@ -49,6 +51,8 @@ make build
 | `status` | Show current project state |
 | `gate` | Evaluate and display gate summary |
 | `verify` | Run gate verification checks |
+| `codex scaffold` | Scaffold the repo-local Codex operator package into an explicit `--out` directory |
+| `codex doctor` | Run read-only Codex/operator diagnostics without mutating global config |
 | `memory check` | Verify event log integrity |
 | `log` | Display recent event log entries |
 | `mcp` | Start the MCP server |
@@ -97,10 +101,22 @@ autoforge/
 | `autoforge.spec.submit` | Submit a spec for processing |
 | `autoforge.decision.respond` | Respond to a pending decision card |
 
+## Codex Operator Workflow
+
+AutoForge v0.6.0 adds a deliberate Codex operator workflow for users who want a canonical plugin package, hook templates, and role presets **without** hidden machine mutation.
+
+- `autoforge codex scaffold --out <dir>` materializes the packaged plugin/hook/agent templates into an operator-chosen directory.
+- `autoforge codex doctor --plugin-dir <dir> --json` performs read-only checks for the scaffolded package, local Codex CLI availability, and related operator-facing artifacts.
+- Manual installation stays manual: AutoForge does **not** auto-install into `~/.codex`, does **not** create a missing `--codex-home`, and does **not** repair global config on the user's behalf.
+- Hook templates remain advisory/default-safe. Tests green is **not** release approval; release decisions still require explicit human review and `autoforge release status` evidence.
+
+See `docs/codex-operator-workflow.md` for the step-by-step workflow, rollback guidance, and boundary rules.
+
 ## Design Documents
 
 - `docs/00-product-philosophy.md` — 12 principles
 - `docs/01-project-panorama.md` — Full landscape
+- `docs/codex-operator-workflow.md` — Codex plugin/template scaffold, doctor, install, rollback
 - `docs/02-core-workflow.md` — 13-node workflow
 - `docs/03-module-map.md` — Module architecture
 - `docs/04-state-and-memory.md` — State machine & event log

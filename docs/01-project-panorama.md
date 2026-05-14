@@ -208,7 +208,9 @@ State Machine
 
 - **MCP (Model Context Protocol):** `autoforge mcp` 启动 server, Codex 作为 MCP client 连接。Tool definitions: `task.dispatch`, `task.complete`, `status`, `verify.run`
 - **CLI tools:** Codex 通过 MCP 调用 autoforge CLI 子命令, 获取状态、提交 evidence、触发 gate check
-- **不侵入 Codex 内部:** 无 Codex plugin, 无 hook injection, 无 API proxying
+- **Repo-local operator package（v0.6.0）:** AutoForge 提供可脚手架化的 Codex plugin / hook templates / role presets，用于人工审查后手动安装到操作员环境。
+- **显式脚手架与诊断命令（v0.6.0）:** `autoforge codex scaffold --out <dir>` 只写入操作者指定目录；`autoforge codex doctor` 只做只读检查。
+- **边界仍然保守:** 不自动写 `~/.codex/**`，不创建 `--codex-home`，不把 AutoForge 变成产品内建多 agent scheduler，不依赖 `gh` / GitHub API，不做发布自动化或自动批准发布。
 
 ## 14. 与 Git 的交互方式
 
@@ -246,3 +248,5 @@ State Machine
 2. **Post-MVP Phase 2:** LSP 集成, 代码质量自动检查
 3. **Post-MVP Phase 3:** Web UI 或 TUI 仪表板
 4. **Post-MVP Phase 4:** 多 Codex 实例协调, CI/CD 集成
+
+> 注：v0.6.0 的 Codex Usage Hardening 只增加 repo-local plugin/template/operator workflow，**不**改变上述产品边界；其中的 role presets 是 Codex 侧提示模板，不等于 AutoForge 内建多 agent 调度器。
