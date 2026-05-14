@@ -1,0 +1,256 @@
+go-verification	Set up job	﻿2026-05-14T08:16:45.8012788Z Current runner version: '2.334.0'
+go-verification	Set up job	2026-05-14T08:16:45.8037419Z ##[group]Runner Image Provisioner
+go-verification	Set up job	2026-05-14T08:16:45.8038232Z Hosted Compute Agent
+go-verification	Set up job	2026-05-14T08:16:45.8038691Z Version: 20260213.493
+go-verification	Set up job	2026-05-14T08:16:45.8039232Z Commit: 5c115507f6dd24b8de37d8bbe0bb4509d0cc0fa3
+go-verification	Set up job	2026-05-14T08:16:45.8039875Z Build Date: 2026-02-13T00:28:41Z
+go-verification	Set up job	2026-05-14T08:16:45.8040449Z Worker ID: {0e637fa8-ceba-4f7a-91b7-2a2af2fe3813}
+go-verification	Set up job	2026-05-14T08:16:45.8041102Z Azure Region: westcentralus
+go-verification	Set up job	2026-05-14T08:16:45.8041580Z ##[endgroup]
+go-verification	Set up job	2026-05-14T08:16:45.8042871Z ##[group]Operating System
+go-verification	Set up job	2026-05-14T08:16:45.8043382Z Ubuntu
+go-verification	Set up job	2026-05-14T08:16:45.8043804Z 24.04.4
+go-verification	Set up job	2026-05-14T08:16:45.8044252Z LTS
+go-verification	Set up job	2026-05-14T08:16:45.8044686Z ##[endgroup]
+go-verification	Set up job	2026-05-14T08:16:45.8045118Z ##[group]Runner Image
+go-verification	Set up job	2026-05-14T08:16:45.8045612Z Image: ubuntu-24.04
+go-verification	Set up job	2026-05-14T08:16:45.8046068Z Version: 20260413.86.1
+go-verification	Set up job	2026-05-14T08:16:45.8047271Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20260413.86/images/ubuntu/Ubuntu2404-Readme.md
+go-verification	Set up job	2026-05-14T08:16:45.8048769Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20260413.86
+go-verification	Set up job	2026-05-14T08:16:45.8049543Z ##[endgroup]
+go-verification	Set up job	2026-05-14T08:16:45.8050448Z ##[group]GITHUB_TOKEN Permissions
+go-verification	Set up job	2026-05-14T08:16:45.8052452Z Contents: read
+go-verification	Set up job	2026-05-14T08:16:45.8052954Z Metadata: read
+go-verification	Set up job	2026-05-14T08:16:45.8053439Z ##[endgroup]
+go-verification	Set up job	2026-05-14T08:16:45.8055268Z Secret source: Actions
+go-verification	Set up job	2026-05-14T08:16:45.8056131Z Prepare workflow directory
+go-verification	Set up job	2026-05-14T08:16:45.8364629Z Prepare all required actions
+go-verification	Set up job	2026-05-14T08:16:45.8401284Z Getting action download info
+go-verification	Set up job	2026-05-14T08:16:46.2467436Z Download action repository 'actions/checkout@v4' (SHA:34e114876b0b11c390a56381ad16ebd13914f8d5)
+go-verification	Set up job	2026-05-14T08:16:46.3952004Z Download action repository 'actions/setup-go@v5' (SHA:40f1582b2485089dde7abd97c1529aa768e1baff)
+go-verification	Set up job	2026-05-14T08:16:47.2648924Z Complete job name: go-verification
+go-verification	Checkout	﻿2026-05-14T08:16:47.3425719Z ##[group]Run actions/checkout@v4
+go-verification	Checkout	2026-05-14T08:16:47.3427181Z with:
+go-verification	Checkout	2026-05-14T08:16:47.3428049Z   repository: CRV5230/AutoForge
+go-verification	Checkout	2026-05-14T08:16:47.3429314Z   token: ***
+go-verification	Checkout	2026-05-14T08:16:47.3430083Z   ssh-strict: true
+go-verification	Checkout	2026-05-14T08:16:47.3430929Z   ssh-user: git
+go-verification	Checkout	2026-05-14T08:16:47.3431720Z   persist-credentials: true
+go-verification	Checkout	2026-05-14T08:16:47.3432643Z   clean: true
+go-verification	Checkout	2026-05-14T08:16:47.3433441Z   sparse-checkout-cone-mode: true
+go-verification	Checkout	2026-05-14T08:16:47.3434471Z   fetch-depth: 1
+go-verification	Checkout	2026-05-14T08:16:47.3435247Z   fetch-tags: false
+go-verification	Checkout	2026-05-14T08:16:47.3436325Z   show-progress: true
+go-verification	Checkout	2026-05-14T08:16:47.3437321Z   lfs: false
+go-verification	Checkout	2026-05-14T08:16:47.3438107Z   submodules: false
+go-verification	Checkout	2026-05-14T08:16:47.3438930Z   set-safe-directory: true
+go-verification	Checkout	2026-05-14T08:16:47.3440182Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:47.4590318Z Syncing repository: CRV5230/AutoForge
+go-verification	Checkout	2026-05-14T08:16:47.4593885Z ##[group]Getting Git version info
+go-verification	Checkout	2026-05-14T08:16:47.4595212Z Working directory is '/home/runner/work/AutoForge/AutoForge'
+go-verification	Checkout	2026-05-14T08:16:47.4597431Z [command]/usr/bin/git version
+go-verification	Checkout	2026-05-14T08:16:47.4604030Z git version 2.53.0
+go-verification	Checkout	2026-05-14T08:16:47.4624815Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:47.4637598Z Temporarily overriding HOME='/home/runner/work/_temp/8694db5f-4ed3-4568-801b-c1d49e70e9a5' before making global git config changes
+go-verification	Checkout	2026-05-14T08:16:47.4640197Z Adding repository directory to the temporary git global config as a safe directory
+go-verification	Checkout	2026-05-14T08:16:47.4642636Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AutoForge/AutoForge
+go-verification	Checkout	2026-05-14T08:16:47.4667426Z Deleting the contents of '/home/runner/work/AutoForge/AutoForge'
+go-verification	Checkout	2026-05-14T08:16:47.4670473Z ##[group]Initializing the repository
+go-verification	Checkout	2026-05-14T08:16:47.4674096Z [command]/usr/bin/git init /home/runner/work/AutoForge/AutoForge
+go-verification	Checkout	2026-05-14T08:16:47.4742292Z hint: Using 'master' as the name for the initial branch. This default branch name
+go-verification	Checkout	2026-05-14T08:16:47.4745436Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+go-verification	Checkout	2026-05-14T08:16:47.4748629Z hint: to use in all of your new repositories, which will suppress this warning,
+go-verification	Checkout	2026-05-14T08:16:47.4751065Z hint: call:
+go-verification	Checkout	2026-05-14T08:16:47.4752588Z hint:
+go-verification	Checkout	2026-05-14T08:16:47.4754240Z hint: 	git config --global init.defaultBranch <name>
+go-verification	Checkout	2026-05-14T08:16:47.4756158Z hint:
+go-verification	Checkout	2026-05-14T08:16:47.4758044Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+go-verification	Checkout	2026-05-14T08:16:47.4760905Z hint: 'development'. The just-created branch can be renamed via this command:
+go-verification	Checkout	2026-05-14T08:16:47.4762277Z hint:
+go-verification	Checkout	2026-05-14T08:16:47.4763012Z hint: 	git branch -m <name>
+go-verification	Checkout	2026-05-14T08:16:47.4764109Z hint:
+go-verification	Checkout	2026-05-14T08:16:47.4765955Z hint: Disable this message with "git config set advice.defaultBranchName false"
+go-verification	Checkout	2026-05-14T08:16:47.4769017Z Initialized empty Git repository in /home/runner/work/AutoForge/AutoForge/.git/
+go-verification	Checkout	2026-05-14T08:16:47.4772574Z [command]/usr/bin/git remote add origin https://github.com/CRV5230/AutoForge
+go-verification	Checkout	2026-05-14T08:16:47.4783154Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:47.4785066Z ##[group]Disabling automatic garbage collection
+go-verification	Checkout	2026-05-14T08:16:47.4786935Z [command]/usr/bin/git config --local gc.auto 0
+go-verification	Checkout	2026-05-14T08:16:47.4814913Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:47.4817261Z ##[group]Setting up auth
+go-verification	Checkout	2026-05-14T08:16:47.4822934Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+go-verification	Checkout	2026-05-14T08:16:47.4850077Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+go-verification	Checkout	2026-05-14T08:16:47.5066918Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+go-verification	Checkout	2026-05-14T08:16:47.5090393Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+go-verification	Checkout	2026-05-14T08:16:47.5252926Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+go-verification	Checkout	2026-05-14T08:16:47.5284687Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+go-verification	Checkout	2026-05-14T08:16:47.5446281Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+go-verification	Checkout	2026-05-14T08:16:47.5472549Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:47.5474006Z ##[group]Fetching the repository
+go-verification	Checkout	2026-05-14T08:16:47.5481365Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +f81c840c218ca854d9308ef58a85cee6b82932a3:refs/remotes/origin/feature/v0.4.0-recoverable-run-kernel
+go-verification	Checkout	2026-05-14T08:16:48.1586114Z From https://github.com/CRV5230/AutoForge
+go-verification	Checkout	2026-05-14T08:16:48.1588403Z  * [new ref]         f81c840c218ca854d9308ef58a85cee6b82932a3 -> origin/feature/v0.4.0-recoverable-run-kernel
+go-verification	Checkout	2026-05-14T08:16:48.1609834Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:48.1611777Z ##[group]Determining the checkout info
+go-verification	Checkout	2026-05-14T08:16:48.1614372Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:48.1618016Z [command]/usr/bin/git sparse-checkout disable
+go-verification	Checkout	2026-05-14T08:16:48.1648088Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+go-verification	Checkout	2026-05-14T08:16:48.1669732Z ##[group]Checking out the ref
+go-verification	Checkout	2026-05-14T08:16:48.1675299Z [command]/usr/bin/git checkout --progress --force -B feature/v0.4.0-recoverable-run-kernel refs/remotes/origin/feature/v0.4.0-recoverable-run-kernel
+go-verification	Checkout	2026-05-14T08:16:48.1831445Z Switched to a new branch 'feature/v0.4.0-recoverable-run-kernel'
+go-verification	Checkout	2026-05-14T08:16:48.1833859Z branch 'feature/v0.4.0-recoverable-run-kernel' set up to track 'origin/feature/v0.4.0-recoverable-run-kernel'.
+go-verification	Checkout	2026-05-14T08:16:48.1837820Z ##[endgroup]
+go-verification	Checkout	2026-05-14T08:16:48.1864106Z [command]/usr/bin/git log -1 --format=%H
+go-verification	Checkout	2026-05-14T08:16:48.1881960Z f81c840c218ca854d9308ef58a85cee6b82932a3
+go-verification	Set up Go	﻿2026-05-14T08:16:48.2131471Z ##[group]Run actions/setup-go@v5
+go-verification	Set up Go	2026-05-14T08:16:48.2132332Z with:
+go-verification	Set up Go	2026-05-14T08:16:48.2132974Z   go-version-file: go.mod
+go-verification	Set up Go	2026-05-14T08:16:48.2133714Z   cache: true
+go-verification	Set up Go	2026-05-14T08:16:48.2134377Z   check-latest: false
+go-verification	Set up Go	2026-05-14T08:16:48.2135354Z   token: ***
+go-verification	Set up Go	2026-05-14T08:16:48.2135984Z ##[endgroup]
+go-verification	Set up Go	2026-05-14T08:16:48.3693679Z Setup go version spec 1.25.10
+go-verification	Set up Go	2026-05-14T08:16:48.3703057Z Attempting to download 1.25.10...
+go-verification	Set up Go	2026-05-14T08:16:49.3445431Z matching 1.25.10...
+go-verification	Set up Go	2026-05-14T08:16:49.3478370Z Acquiring 1.25.10 from https://github.com/actions/go-versions/releases/download/1.25.10-25533539539/go-1.25.10-linux-x64.tar.gz
+go-verification	Set up Go	2026-05-14T08:16:50.0256876Z Extracting Go...
+go-verification	Set up Go	2026-05-14T08:16:50.0343353Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/90509862-3a16-437f-b52d-44b3f86c815f -f /home/runner/work/_temp/3da569d8-ad3c-4aac-a0a7-7ee7b2a30381
+go-verification	Set up Go	2026-05-14T08:16:51.3286659Z Successfully extracted go to /home/runner/work/_temp/90509862-3a16-437f-b52d-44b3f86c815f
+go-verification	Set up Go	2026-05-14T08:16:51.3287451Z Adding to the cache ...
+go-verification	Set up Go	2026-05-14T08:16:55.8762318Z Successfully cached go to /opt/hostedtoolcache/go/1.25.10/x64
+go-verification	Set up Go	2026-05-14T08:16:55.8774414Z Added go to the path
+go-verification	Set up Go	2026-05-14T08:16:55.8788315Z Successfully set up Go version 1.25.10
+go-verification	Set up Go	2026-05-14T08:16:55.9030929Z [command]/opt/hostedtoolcache/go/1.25.10/x64/bin/go env GOMODCACHE
+go-verification	Set up Go	2026-05-14T08:16:55.9057239Z [command]/opt/hostedtoolcache/go/1.25.10/x64/bin/go env GOCACHE
+go-verification	Set up Go	2026-05-14T08:16:55.9083746Z /home/runner/go/pkg/mod
+go-verification	Set up Go	2026-05-14T08:16:55.9096739Z /home/runner/.cache/go-build
+go-verification	Set up Go	2026-05-14T08:16:56.1163974Z Cache is not found
+go-verification	Set up Go	2026-05-14T08:16:56.1186135Z go version go1.25.10 linux/amd64
+go-verification	Set up Go	2026-05-14T08:16:56.1186596Z 
+go-verification	Set up Go	2026-05-14T08:16:56.1186952Z ##[group]go env
+go-verification	Set up Go	2026-05-14T08:16:56.2217188Z AR='ar'
+go-verification	Set up Go	2026-05-14T08:16:56.2217660Z CC='gcc'
+go-verification	Set up Go	2026-05-14T08:16:56.2217845Z CGO_CFLAGS='-O2 -g'
+go-verification	Set up Go	2026-05-14T08:16:56.2218061Z CGO_CPPFLAGS=''
+go-verification	Set up Go	2026-05-14T08:16:56.2218248Z CGO_CXXFLAGS='-O2 -g'
+go-verification	Set up Go	2026-05-14T08:16:56.2218468Z CGO_ENABLED='1'
+go-verification	Set up Go	2026-05-14T08:16:56.2218672Z CGO_FFLAGS='-O2 -g'
+go-verification	Set up Go	2026-05-14T08:16:56.2218865Z CGO_LDFLAGS='-O2 -g'
+go-verification	Set up Go	2026-05-14T08:16:56.2219045Z CXX='g++'
+go-verification	Set up Go	2026-05-14T08:16:56.2219221Z GCCGO='gccgo'
+go-verification	Set up Go	2026-05-14T08:16:56.2219398Z GO111MODULE=''
+go-verification	Set up Go	2026-05-14T08:16:56.2219568Z GOAMD64='v1'
+go-verification	Set up Go	2026-05-14T08:16:56.2219779Z GOARCH='amd64'
+go-verification	Set up Go	2026-05-14T08:16:56.2219973Z GOAUTH='netrc'
+go-verification	Set up Go	2026-05-14T08:16:56.2220199Z GOBIN=''
+go-verification	Set up Go	2026-05-14T08:16:56.2220395Z GOCACHE='/home/runner/.cache/go-build'
+go-verification	Set up Go	2026-05-14T08:16:56.2220645Z GOCACHEPROG=''
+go-verification	Set up Go	2026-05-14T08:16:56.2220812Z GODEBUG=''
+go-verification	Set up Go	2026-05-14T08:16:56.2221016Z GOENV='/home/runner/.config/go/env'
+go-verification	Set up Go	2026-05-14T08:16:56.2221239Z GOEXE=''
+go-verification	Set up Go	2026-05-14T08:16:56.2221405Z GOEXPERIMENT=''
+go-verification	Set up Go	2026-05-14T08:16:56.2221580Z GOFIPS140='off'
+go-verification	Set up Go	2026-05-14T08:16:56.2221752Z GOFLAGS=''
+go-verification	Set up Go	2026-05-14T08:16:56.2222351Z GOGCCFLAGS='-fPIC -m64 -pthread -Wl,--no-gc-sections -fmessage-length=0 -ffile-prefix-map=/tmp/go-build3097710458=/tmp/go-build -gno-record-gcc-switches'
+go-verification	Set up Go	2026-05-14T08:16:56.2222955Z GOHOSTARCH='amd64'
+go-verification	Set up Go	2026-05-14T08:16:56.2223146Z GOHOSTOS='linux'
+go-verification	Set up Go	2026-05-14T08:16:56.2223323Z GOINSECURE=''
+go-verification	Set up Go	2026-05-14T08:16:56.2223557Z GOMOD='/home/runner/work/AutoForge/AutoForge/go.mod'
+go-verification	Set up Go	2026-05-14T08:16:56.2223884Z GOMODCACHE='/home/runner/go/pkg/mod'
+go-verification	Set up Go	2026-05-14T08:16:56.2224133Z GONOPROXY=''
+go-verification	Set up Go	2026-05-14T08:16:56.2224298Z GONOSUMDB=''
+go-verification	Set up Go	2026-05-14T08:16:56.2224464Z GOOS='linux'
+go-verification	Set up Go	2026-05-14T08:16:56.2224648Z GOPATH='/home/runner/go'
+go-verification	Set up Go	2026-05-14T08:16:56.2224852Z GOPRIVATE=''
+go-verification	Set up Go	2026-05-14T08:16:56.2225119Z GOPROXY='https://proxy.golang.org,direct'
+go-verification	Set up Go	2026-05-14T08:16:56.2225413Z GOROOT='/opt/hostedtoolcache/go/1.25.10/x64'
+go-verification	Set up Go	2026-05-14T08:16:56.2225678Z GOSUMDB='sum.golang.org'
+go-verification	Set up Go	2026-05-14T08:16:56.2225875Z GOTELEMETRY='local'
+go-verification	Set up Go	2026-05-14T08:16:56.2226111Z GOTELEMETRYDIR='/home/runner/.config/go/telemetry'
+go-verification	Set up Go	2026-05-14T08:16:56.2226499Z GOTMPDIR=''
+go-verification	Set up Go	2026-05-14T08:16:56.2226713Z GOTOOLCHAIN='auto'
+go-verification	Set up Go	2026-05-14T08:16:56.2227000Z GOTOOLDIR='/opt/hostedtoolcache/go/1.25.10/x64/pkg/tool/linux_amd64'
+go-verification	Set up Go	2026-05-14T08:16:56.2227328Z GOVCS=''
+go-verification	Set up Go	2026-05-14T08:16:56.2227537Z GOVERSION='go1.25.10'
+go-verification	Set up Go	2026-05-14T08:16:56.2228024Z GOWORK=''
+go-verification	Set up Go	2026-05-14T08:16:56.2228222Z PKG_CONFIG='pkg-config'
+go-verification	Set up Go	2026-05-14T08:16:56.2228383Z 
+go-verification	Set up Go	2026-05-14T08:16:56.2228940Z ##[endgroup]
+go-verification	Format check	﻿2026-05-14T08:16:56.2343906Z ##[group]Run test -z "$(gofmt -l $(find cmd internal pkg test -name '*.go' | sort))"
+go-verification	Format check	2026-05-14T08:16:56.2344593Z [36;1mtest -z "$(gofmt -l $(find cmd internal pkg test -name '*.go' | sort))"[0m
+go-verification	Format check	2026-05-14T08:16:56.2363361Z shell: /usr/bin/bash -e {0}
+go-verification	Format check	2026-05-14T08:16:56.2363653Z ##[endgroup]
+go-verification	Unit and integration tests	﻿2026-05-14T08:16:56.2890309Z ##[group]Run go test -count=1 ./...
+go-verification	Unit and integration tests	2026-05-14T08:16:56.2890634Z [36;1mgo test -count=1 ./...[0m
+go-verification	Unit and integration tests	2026-05-14T08:16:56.2904063Z shell: /usr/bin/bash -e {0}
+go-verification	Unit and integration tests	2026-05-14T08:16:56.2904331Z ##[endgroup]
+go-verification	Unit and integration tests	2026-05-14T08:16:56.3093671Z go: downloading gopkg.in/yaml.v3 v3.0.1
+go-verification	Unit and integration tests	2026-05-14T08:16:56.3127673Z go: downloading github.com/spf13/cobra v1.10.2
+go-verification	Unit and integration tests	2026-05-14T08:16:56.3155656Z go: downloading github.com/spf13/pflag v1.0.9
+go-verification	Unit and integration tests	2026-05-14T08:17:10.1746514Z ok  	github.com/autoforge/autoforge/cmd/autoforge	0.008s
+go-verification	Unit and integration tests	2026-05-14T08:17:10.9536696Z ok  	github.com/autoforge/autoforge/internal/cli	0.222s
+go-verification	Unit and integration tests	2026-05-14T08:17:10.9538600Z ok  	github.com/autoforge/autoforge/internal/config	0.003s
+go-verification	Unit and integration tests	2026-05-14T08:17:10.9539697Z ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+go-verification	Unit and integration tests	2026-05-14T08:17:10.9540529Z ok  	github.com/autoforge/autoforge/internal/core	0.006s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.4008230Z ok  	github.com/autoforge/autoforge/internal/mcp	0.017s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.4061450Z ok  	github.com/autoforge/autoforge/internal/memory	0.023s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.4062774Z ok  	github.com/autoforge/autoforge/internal/plan	0.004s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.4063811Z ok  	github.com/autoforge/autoforge/internal/spec	0.003s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.8116800Z ok  	github.com/autoforge/autoforge/internal/verify	0.045s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.8117542Z ok  	github.com/autoforge/autoforge/pkg/types	0.003s
+go-verification	Unit and integration tests	2026-05-14T08:17:11.9639705Z ok  	github.com/autoforge/autoforge/test/integration	0.127s
+go-verification	Race tests	﻿2026-05-14T08:17:11.9992801Z ##[group]Run go test -race -count=1 ./...
+go-verification	Race tests	2026-05-14T08:17:11.9993127Z [36;1mgo test -race -count=1 ./...[0m
+go-verification	Race tests	2026-05-14T08:17:12.0005817Z shell: /usr/bin/bash -e {0}
+go-verification	Race tests	2026-05-14T08:17:12.0006052Z ##[endgroup]
+go-verification	Race tests	2026-05-14T08:17:29.3009156Z ok  	github.com/autoforge/autoforge/cmd/autoforge	1.041s
+go-verification	Race tests	2026-05-14T08:17:31.4717939Z ok  	github.com/autoforge/autoforge/internal/cli	1.240s
+go-verification	Race tests	2026-05-14T08:17:31.4736720Z ok  	github.com/autoforge/autoforge/internal/config	1.012s
+go-verification	Race tests	2026-05-14T08:17:31.4738898Z ok  	github.com/autoforge/autoforge/internal/confirm	1.018s
+go-verification	Race tests	2026-05-14T08:17:31.4740053Z ok  	github.com/autoforge/autoforge/internal/core	1.031s
+go-verification	Race tests	2026-05-14T08:17:33.0885928Z ok  	github.com/autoforge/autoforge/internal/mcp	1.034s
+go-verification	Race tests	2026-05-14T08:17:33.1028496Z ok  	github.com/autoforge/autoforge/internal/memory	1.048s
+go-verification	Race tests	2026-05-14T08:17:33.1057319Z ok  	github.com/autoforge/autoforge/internal/plan	1.017s
+go-verification	Race tests	2026-05-14T08:17:33.1087128Z ok  	github.com/autoforge/autoforge/internal/spec	1.015s
+go-verification	Race tests	2026-05-14T08:17:35.0119377Z ok  	github.com/autoforge/autoforge/internal/verify	1.391s
+go-verification	Race tests	2026-05-14T08:17:35.0119910Z ok  	github.com/autoforge/autoforge/pkg/types	1.009s
+go-verification	Race tests	2026-05-14T08:17:35.0120344Z ok  	github.com/autoforge/autoforge/test/integration	1.316s
+go-verification	Vet	﻿2026-05-14T08:17:35.0455946Z ##[group]Run go vet ./...
+go-verification	Vet	2026-05-14T08:17:35.0456190Z [36;1mgo vet ./...[0m
+go-verification	Vet	2026-05-14T08:17:35.0468969Z shell: /usr/bin/bash -e {0}
+go-verification	Vet	2026-05-14T08:17:35.0469231Z ##[endgroup]
+go-verification	Vulnerability scan	﻿2026-05-14T08:17:37.1704033Z ##[group]Run go install golang.org/x/vuln/cmd/govulncheck@latest
+go-verification	Vulnerability scan	2026-05-14T08:17:37.1704810Z [36;1mgo install golang.org/x/vuln/cmd/govulncheck@latest[0m
+go-verification	Vulnerability scan	2026-05-14T08:17:37.1705358Z [36;1mgovulncheck ./...[0m
+go-verification	Vulnerability scan	2026-05-14T08:17:37.1724665Z shell: /usr/bin/bash -e {0}
+go-verification	Vulnerability scan	2026-05-14T08:17:37.1725077Z ##[endgroup]
+go-verification	Vulnerability scan	2026-05-14T08:17:37.5641587Z go: downloading golang.org/x/vuln v1.3.0
+go-verification	Vulnerability scan	2026-05-14T08:17:37.7882987Z go: downloading golang.org/x/telemetry v0.0.0-20260421165255-392afab6f40e
+go-verification	Vulnerability scan	2026-05-14T08:17:37.7929272Z go: downloading golang.org/x/mod v0.35.0
+go-verification	Vulnerability scan	2026-05-14T08:17:37.7932524Z go: downloading golang.org/x/tools v0.44.0
+go-verification	Vulnerability scan	2026-05-14T08:17:37.9420286Z go: downloading golang.org/x/sync v0.20.0
+go-verification	Vulnerability scan	2026-05-14T08:17:44.0344778Z No vulnerabilities found.
+go-verification	Post Set up Go	﻿2026-05-14T08:17:44.0431405Z Post job cleanup.
+go-verification	Post Set up Go	2026-05-14T08:17:44.1923284Z [command]/opt/hostedtoolcache/go/1.25.10/x64/bin/go env GOMODCACHE
+go-verification	Post Set up Go	2026-05-14T08:17:44.1960131Z [command]/opt/hostedtoolcache/go/1.25.10/x64/bin/go env GOCACHE
+go-verification	Post Set up Go	2026-05-14T08:17:44.1987129Z /home/runner/go/pkg/mod
+go-verification	Post Set up Go	2026-05-14T08:17:44.2017938Z /home/runner/.cache/go-build
+go-verification	Post Set up Go	2026-05-14T08:17:44.2224993Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/AutoForge/AutoForge --files-from manifest.txt --use-compress-program zstdmt
+go-verification	Post Set up Go	2026-05-14T08:17:46.2101419Z Sent 29753344 of 80336569 (37.0%), 28.3 MBs/sec
+go-verification	Post Set up Go	2026-05-14T08:17:47.1695231Z Sent 80336569 of 80336569 (100.0%), 39.1 MBs/sec
+go-verification	Post Set up Go	2026-05-14T08:17:47.4233428Z Cache saved with the key: setup-go-Linux-x64-ubuntu24-go-1.25.10-e83b8c1f582e6d931577fc73618a9a9b192b6857b1971d1da5ce8a7a9b35f205
+go-verification	Post Checkout	﻿2026-05-14T08:17:47.4338117Z Post job cleanup.
+go-verification	Post Checkout	2026-05-14T08:17:47.5222611Z [command]/usr/bin/git version
+go-verification	Post Checkout	2026-05-14T08:17:47.5253481Z git version 2.53.0
+go-verification	Post Checkout	2026-05-14T08:17:47.5290917Z Temporarily overriding HOME='/home/runner/work/_temp/d9630fba-9bb0-4a9d-80db-2707d4f29110' before making global git config changes
+go-verification	Post Checkout	2026-05-14T08:17:47.5293220Z Adding repository directory to the temporary git global config as a safe directory
+go-verification	Post Checkout	2026-05-14T08:17:47.5296555Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/AutoForge/AutoForge
+go-verification	Post Checkout	2026-05-14T08:17:47.5334578Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+go-verification	Post Checkout	2026-05-14T08:17:47.5360221Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+go-verification	Post Checkout	2026-05-14T08:17:47.5524965Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+go-verification	Post Checkout	2026-05-14T08:17:47.5540806Z http.https://github.com/.extraheader
+go-verification	Post Checkout	2026-05-14T08:17:47.5550656Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+go-verification	Post Checkout	2026-05-14T08:17:47.5573259Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+go-verification	Post Checkout	2026-05-14T08:17:47.5856815Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+go-verification	Post Checkout	2026-05-14T08:17:47.5857987Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+go-verification	Complete job	﻿2026-05-14T08:17:47.6027154Z Cleaning up orphan processes
+go-verification	Complete job	2026-05-14T08:17:47.6243051Z ##[warning]Node.js 20 actions are deprecated. The following actions are running on Node.js 20 and may not work as expected: actions/checkout@v4, actions/setup-go@v5. Actions will be forced to run with Node.js 24 by default starting June 2nd, 2026. Node.js 20 will be removed from the runner on September 16th, 2026. Please check if updated versions of these actions are available that support Node.js 24. To opt into Node.js 24 now, set the FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true environment variable on the runner or in your workflow file. Once Node.js 24 becomes the default, you can temporarily opt out by setting ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,39 @@
+# Final local release verification after remote CI proof
+2026-05-14T08:19:06Z
+$ git status --short --branch
+## feature/v0.4.0-recoverable-run-kernel...origin/feature/v0.4.0-recoverable-run-kernel
+$ go env GOMOD GOVERSION GOTOOLCHAIN
+/home/crv/project/project/Hermes/projects/AutoForge_V2/go.mod
+go1.25.10
+auto
+$ GOCACHE=/tmp/autoforge-release-final-gocache GOPROXY=off go test -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.009s
+ok  	github.com/autoforge/autoforge/internal/cli	0.797s
+ok  	github.com/autoforge/autoforge/internal/config	0.002s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+ok  	github.com/autoforge/autoforge/internal/core	0.003s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.303s
+ok  	github.com/autoforge/autoforge/internal/memory	0.518s
+ok  	github.com/autoforge/autoforge/internal/plan	0.004s
+ok  	github.com/autoforge/autoforge/internal/spec	0.002s
+ok  	github.com/autoforge/autoforge/internal/verify	0.186s
+ok  	github.com/autoforge/autoforge/pkg/types	0.002s
+ok  	github.com/autoforge/autoforge/test/integration	0.539s
+$ GOCACHE=/tmp/autoforge-release-final-racecache GOPROXY=off go test -race -count=1 ./...
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.033s
+ok  	github.com/autoforge/autoforge/internal/cli	1.785s
+ok  	github.com/autoforge/autoforge/internal/config	1.015s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.022s
+ok  	github.com/autoforge/autoforge/internal/core	1.030s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.342s
+ok  	github.com/autoforge/autoforge/internal/memory	1.482s
+ok  	github.com/autoforge/autoforge/internal/plan	1.016s
+ok  	github.com/autoforge/autoforge/internal/spec	1.018s
+ok  	github.com/autoforge/autoforge/internal/verify	1.349s
+ok  	github.com/autoforge/autoforge/pkg/types	1.016s
+ok  	github.com/autoforge/autoforge/test/integration	1.530s
+$ GOCACHE=/tmp/autoforge-release-final-gocache GOPROXY=off go vet ./...
+$ gofmt -l $(find cmd internal pkg test -name "*.go" | sort)
+$ GOCACHE=/tmp/autoforge-release-final-govulncache GOPROXY=https://proxy.golang.org,direct /tmp/autoforge-release-tools/govulncheck ./...
+No vulnerabilities found.
+final_local_verification_exit=0

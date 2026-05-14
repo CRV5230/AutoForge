@@ -2,7 +2,7 @@
 
 ## Executive verdict
 
-**APPROVE** — scoped local remediation and evidence artifacts are acceptable. This is not a release approval; remote CI evidence and human signoff remain external release gates.
+**APPROVE** — scoped local remediation and evidence artifacts are acceptable. This is not a release approval; remote CI evidence is now attached and human signoff remains the final external release gate.
 
 ## Architectural status
 
@@ -17,13 +17,13 @@
 
 ## Findings
 
-### CR-REL-001 — Remote CI evidence unavailable (external release gate)
+### CR-REL-001 — Remote CI evidence attached
 
-- **Severity:** MEDIUM / external release-process gate unless waived
-- **Evidence:** `.omx/audit/release-gate/remote-ci-check-20260514T0813Z.log` shows `gh run list --limit 5` failed with `failed to determine base repo: no git remotes found`.
-- **Risk:** Local evidence cannot prove GitHub Actions workflow execution.
-- **Fix:** Configure/push to a remote repository and attach successful workflow run evidence, or record an explicit human waiver.
-- **Verification:** `gh run list --limit 5` and `gh run view <run-id> --log` from a checkout with a configured base repo.
+- **Severity:** CLOSED
+- **Evidence:** `.omx/audit/release-gate/remote-ci-run-summary-20260514T0818Z.json` and `.omx/audit/release-gate/remote-ci-run-log-20260514T0818Z.log` show GitHub Actions run `25849632639` completed successfully for commit `f81c840c218ca854d9308ef58a85cee6b82932a3`.
+- **Risk:** Closed for CI execution.
+- **Fix:** None for CI evidence.
+- **Verification:** `gh run view 25849632639 --json status,conclusion,jobs` returned completed/success with `go-verification` success.
 
 ### CR-REL-002 — Release approval remains human-gated (external release gate)
 
@@ -38,7 +38,9 @@
 - `.omx/audit/release-gate/deterministic-verification-go12510-20260514T0800Z.log` — PASS.
 - `.omx/audit/release-gate/govulncheck-after-toolchain-bump-20260514T0801Z.log` — PASS, `No vulnerabilities found.`
 - `.omx/audit/release-gate/build-version-smoke-20260514T0812Z.log` — PASS for build/version/run/status/gate/report/event-log smoke; gate result is `ADVISORY` with hard checks passing.
+- `.omx/audit/release-gate/remote-ci-run-summary-20260514T0818Z.json` — PASS, GitHub Actions run `25849632639` successful.
+- `.omx/audit/release-gate/final-local-verification-20260514T0820Z.log` — PASS after CI proof, including tests/race/vet/gofmt/govulncheck.
 
 ## Final review decision
 
-APPROVE for the scoped local remediation and evidence changes with architectural status CLEAR. Not sufficient for release approval because remote CI and human signoff remain pending.
+APPROVE for the scoped local remediation and evidence changes with architectural status CLEAR. Not sufficient for release approval because human signoff remains pending.

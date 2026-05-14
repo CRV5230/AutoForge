@@ -17,7 +17,7 @@
 | Build/version smoke | PASS | `.omx/audit/release-gate/build-version-smoke-20260514T0812Z.log` (`autoforge version 0.4.0`) |
 | Disposable run/status/gate/report/event-log smoke | PASS with advisory gate result | `.omx/audit/release-gate/build-version-smoke-20260514T0812Z.log`; `.omx/audit/release-gate/smoke-20260514T0812Z/gate-release-smoke.json`; `.omx/audit/release-gate/smoke-20260514T0812Z/event.log` |
 | Event-log integrity proof in smoke | PASS | Smoke gate evidence includes `VERIFIED (7 entries, hash chain intact)` in `.omx/audit/release-gate/build-version-smoke-20260514T0812Z.log` |
-| Remote CI availability | BLOCKED by environment/repo setup | `.omx/audit/release-gate/remote-ci-check-20260514T0813Z.log` (`failed to determine base repo: no git remotes found`) |
+| Remote CI evidence | PASS | `.omx/audit/release-gate/remote-ci-run-summary-20260514T0818Z.json`; `.omx/audit/release-gate/remote-ci-run-log-20260514T0818Z.log`; GitHub Actions run `25849632639` succeeded |
 
 ## Superseded negative evidence retained
 
@@ -30,5 +30,5 @@ Earlier scans/builds are retained as audit trail:
 ## Residual release blockers
 
 1. Human release approval/signoff remains pending by policy.
-2. Remote CI execution evidence is unavailable from this checkout because no git remote/base repository is configured.
-3. The disposable gate result is `ADVISORY`, not `VERIFIED`, due expected review/advisory checks on a synthetic disposable project. Hard checks passed (`10/10 checks passed`), but release promotion still requires human review.
+2. The disposable gate result is `ADVISORY`, not `VERIFIED`, due expected review/advisory checks on a synthetic disposable project. Hard checks passed (`10/10 checks passed`), but release promotion still requires human review.
+3. Final local verification after CI passed in `.omx/audit/release-gate/final-local-verification-20260514T0820Z.log`.
