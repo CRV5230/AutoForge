@@ -82,3 +82,16 @@ func TestRedactSecrets_EmptyString(t *testing.T) {
 func containsUnredacted(s, secret string) bool {
 	return len(s) > 0 && len(secret) > 0 && containsAny(s, secret)
 }
+
+func TestRedactSecrets_KeyValuePairs(t *testing.T) {
+	input := "password=supersecret token=abc123 api_key=sk-live-secret safe=value"
+	got := redactSecrets(input)
+	for _, secret := range []string{"supersecret", "abc123", "sk-live-secret"} {
+		if containsUnredacted(got, secret) {
+			t.Fatalf("secret %q was not redacted: %s", secret, got)
+		}
+	}
+	if !containsUnredacted(got, "safe=value") {
+		t.Fatalf("non-secret value was not preserved: %s", got)
+	}
+}

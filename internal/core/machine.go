@@ -302,7 +302,9 @@ func (m *Machine) handleTaskFailure(taskID string, evidence json.RawMessage, res
 		}
 	}
 
-	fi := ClassifyFailure(fmt.Errorf("%s", errMsg), string(evidence), taskID)
+	redactedEvidence := redactSecrets(string(evidence))
+	redactedErrMsg := redactSecrets(errMsg)
+	fi := ClassifyFailure(fmt.Errorf("%s", redactedErrMsg), redactedEvidence, taskID)
 	rs := RecoveryStrategyFor(fi.Class)
 
 	if err := m.logFailureClassified(fi, rs); err != nil {
@@ -409,7 +411,7 @@ func (m *Machine) logFailureClassified(fi FailureInfo, rs types.RecoveryStrategy
 	}
 	payload, err := json.Marshal(map[string]any{
 		"class":        fi.Class.String(),
-		"message":      fi.Message,
+		"message":      redactSecrets(fi.Message),
 		"task_id":      fi.TaskID,
 		"auto_recover": rs.AutoRecover,
 		"action":       rs.Action,

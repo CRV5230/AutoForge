@@ -48,9 +48,13 @@ func BuildGateReportEnvelope(report *types.GateReport, meta ReportMetadata) (*ty
 		SourceEvidencePaths: append([]string(nil), meta.SourceEvidencePaths...),
 		EventLogCheckpoint:  cloneGateEventRef(meta.EventLogCheckpoint),
 		Invocation: types.GateInvocation{
-			Command: meta.Invocation.Command,
-			Args:    append([]string(nil), meta.Invocation.Args...),
-			CWD:     meta.Invocation.CWD,
+			Command:     meta.Invocation.Command,
+			Args:        append([]string(nil), meta.Invocation.Args...),
+			FlagArgs:    append([]string(nil), meta.Invocation.FlagArgs...),
+			CWD:         meta.Invocation.CWD,
+			ProjectRoot: meta.Invocation.ProjectRoot,
+			ReportPath:  meta.Invocation.ReportPath,
+			JSONOutput:  meta.Invocation.JSONOutput,
 		},
 		EvidenceRefs: append([]types.GateEvidenceRef(nil), meta.EvidenceRefs...),
 	}, nil

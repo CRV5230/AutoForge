@@ -34,9 +34,13 @@ func TestGateReportEnvelopeJSONContract(t *testing.T) {
 			LastHash:    "abc123",
 		},
 		Invocation: GateInvocation{
-			Command: "autoforge verify",
-			Args:    []string{"--json"},
-			CWD:     "/tmp/project",
+			Command:     "autoforge verify",
+			Args:        []string{"target"},
+			FlagArgs:    []string{"--dir", "/tmp/project", "--json", "--report", "/tmp/project/.autoforge/reports/verify.json"},
+			CWD:         "/tmp",
+			ProjectRoot: "/tmp/project",
+			ReportPath:  "/tmp/project/.autoforge/reports/verify.json",
+			JSONOutput:  true,
 		},
 		EvidenceRefs: []GateEvidenceRef{{Kind: "event_log", Path: ".autoforge/event.log"}},
 	}

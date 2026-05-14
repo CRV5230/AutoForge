@@ -35,9 +35,13 @@ type GateEvidenceRef struct {
 
 // GateInvocation records grep-friendly command metadata for the report.
 type GateInvocation struct {
-	Command string   `json:"command,omitempty"`
-	Args    []string `json:"args,omitempty"`
-	CWD     string   `json:"cwd,omitempty"`
+	Command     string   `json:"command,omitempty"`
+	Args        []string `json:"args,omitempty"`
+	FlagArgs    []string `json:"flag_args,omitempty"`
+	CWD         string   `json:"cwd,omitempty"`
+	ProjectRoot string   `json:"project_root,omitempty"`
+	ReportPath  string   `json:"report_path,omitempty"`
+	JSONOutput  bool     `json:"json_output,omitempty"`
 }
 
 // GateEventRef links a report to an append-only event-log checkpoint without

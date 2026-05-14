@@ -982,3 +982,26 @@ func TestFAILED_CLASSIFIED_UnrecoverableTriggerValid(t *testing.T) {
 		t.Error("BLOCKED --[unrecoverable]--> ABORTED should be valid")
 	}
 }
+
+func TestCompleteTaskAndAdvance_RedactsFailureClassificationSecrets(t *testing.T) {
+	logger := &testEventLogger{}
+	m := NewMachine(logger)
+	if err := m.Start(); err != nil {
+		t.Fatalf("Start() failed: %v", err)
+	}
+
+	_, err := m.CompleteTaskAndAdvance("T-secret",
+		json.RawMessage(`{"status":"failed","error":"verification fail password=supersecret token=abc123 api_key=sk-live-secret"}`), nil)
+	if err != nil {
+		t.Fatalf("CompleteTaskAndAdvance failed: %v", err)
+	}
+
+	for _, entry := range logger.entries {
+		payload := string(entry.Payload)
+		for _, secret := range []string{"supersecret", "abc123", "sk-live-secret"} {
+			if containsAny(payload, secret) {
+				t.Fatalf("%s payload leaked secret %q: %s", entry.EventType, secret, payload)
+			}
+		}
+	}
+}

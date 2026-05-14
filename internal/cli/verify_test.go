@@ -197,3 +197,43 @@ func writeJSON(t *testing.T, path string, v any) {
 		t.Fatal(err)
 	}
 }
+
+func TestVerifyCmd_ReportInvocationIncludesRuntimeContext(t *testing.T) {
+	projectDir := t.TempDir()
+	reportPath := filepath.Join(projectDir, ".autoforge", "reports", "verify.json")
+	report := &types.GateReport{Result: types.GateVERIFIED}
+	rt := &Runtime{VerifyGateway: &verifyTestGateway{report: report}, Version: "test"}
+	cmd := NewRootCmd(rt)
+	cmd.SetOut(new(bytes.Buffer))
+	cmd.SetArgs([]string{"--dir", projectDir, "verify", "--json", "--report", reportPath})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatalf("read report: %v", err)
+	}
+	var envelope types.GateReportEnvelope
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		t.Fatalf("report file is not valid JSON: %v\n%s", err, string(data))
+	}
+	if envelope.Invocation.Command != "autoforge verify" {
+		t.Fatalf("invocation.command = %q, want autoforge verify", envelope.Invocation.Command)
+	}
+	if envelope.Invocation.ProjectRoot != projectDir {
+		t.Fatalf("invocation.project_root = %q, want %q", envelope.Invocation.ProjectRoot, projectDir)
+	}
+	if envelope.Invocation.ReportPath != reportPath {
+		t.Fatalf("invocation.report_path = %q, want %q", envelope.Invocation.ReportPath, reportPath)
+	}
+	if !envelope.Invocation.JSONOutput {
+		t.Fatal("invocation.json_output = false, want true")
+	}
+	joined := strings.Join(envelope.Invocation.FlagArgs, " ")
+	for _, want := range []string{"--dir " + projectDir, "--json", "--report " + reportPath} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("invocation.flag_args = %q, missing %q", joined, want)
+		}
+	}
+}
