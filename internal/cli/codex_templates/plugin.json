@@ -1,0 +1,12 @@
+{
+  "name": "autoforge-codex",
+  "version": "{{VERSION}}",
+  "description": "AutoForge operator workflow package for Codex.",
+  "skills": [
+    "skills/autoforge-operator/SKILL.md"
+  ],
+  "interface": {
+    "displayName": "AutoForge Operator",
+    "shortDescription": "Manual scaffolded AutoForge workflow helpers for Codex operators."
+  }
+}
