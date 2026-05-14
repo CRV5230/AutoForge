@@ -79,6 +79,39 @@ func TestGateCmd_AppendsGateResultEvent(t *testing.T) {
 	}
 }
 
+func TestGateCmd_NoLogSkipsGateResultEvent(t *testing.T) {
+	dir := t.TempDir()
+	af := filepath.Join(dir, ".autoforge")
+	if err := os.MkdirAll(filepath.Join(af, "evidence"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeJSON(t, filepath.Join(af, "spec.json"), core.SpecHandoffPacket{
+		Goal:               "ship",
+		AcceptanceCriteria: []string{"criterion"},
+	})
+	writeJSON(t, filepath.Join(af, "plan.json"), types.TaskDAG{
+		Tasks: []types.Task{{ID: "T1", Intent: "criterion", Status: types.TaskPending, SpecRef: "spec:criterion"}},
+	})
+
+	log := &gateTestLog{}
+	rt := &Runtime{
+		ProjectDir: dir,
+		Machine:    core.NewMachine(log),
+		EventLog:   log,
+	}
+	cmd := NewGateCmd(rt)
+	cmd.SetOut(new(bytes.Buffer))
+	cmd.SetArgs([]string{"--no-log"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+	for _, entry := range log.entries {
+		if entry.EventType == types.EventGateResult {
+			t.Fatalf("--no-log appended gate result event: %#v", entry)
+		}
+	}
+}
+
 func TestGateCmd_ReportFlagWritesReportEnvelope(t *testing.T) {
 	dir := t.TempDir()
 	af := filepath.Join(dir, ".autoforge")

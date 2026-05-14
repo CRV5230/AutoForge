@@ -7,6 +7,7 @@ These files are templates for manual operator installation.
 - Repo-local only.
 - No automatic writes to `~/.codex`.
 - No release approval logic.
+- Advisory gate commands use `autoforge gate --no-log` so hook checks do not append gate-result events.
 
 ## Template intent
 - `session-start.template.json`: show current AutoForge status when a session begins.

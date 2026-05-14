@@ -1,0 +1,11 @@
+{
+  "hook": "PostToolUse",
+  "mode": "advisory",
+  "description": "Refresh evidence after tool actions using status and release views.",
+  "command": "autoforge --dir \"$PWD\" status && autoforge --dir \"$PWD\" release status",
+  "expectedEvidence": [
+    "updated status snapshot",
+    "release evidence summary"
+  ],
+  "installation": "manual-template"
+}

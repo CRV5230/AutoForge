@@ -5,13 +5,13 @@ This directory contains the canonical repo-local Codex operator package for Auto
 ## Included surfaces
 - `.codex-plugin/plugin.json`: plugin manifest metadata.
 - `skills/autoforge-operator/SKILL.md`: operator workflow and safety boundaries.
-- `hooks/*.template.json`: advisory hook templates for status/gate/release evidence prompts.
+- `hooks/*.template.json`: advisory hook templates for status/read-only-gate/release evidence prompts.
 - `agents/*.md`: bounded subagent presets for planning, implementation, verification, and release review.
 - `hooks.json`: aggregate hook manifest that points at template files only.
 
 ## Guardrails
 - Templates are repo-local artifacts only; nothing here auto-installs into `~/.codex`.
-- Hooks are advisory by default; they surface status/gate/release evidence but do not block or approve on their own.
+- Hooks are advisory by default; they surface status/read-only-gate/release evidence but do not block or approve on their own.
 - No product multi-agent scheduler is introduced here.
 - No GitHub API, GitHub CLI dependency, or release publishing automation is embedded here.
 - `tests green` is not release approval. Final release readiness still requires explicit human decision and `autoforge release status` evidence.

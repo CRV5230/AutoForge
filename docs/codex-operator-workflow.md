@@ -7,7 +7,7 @@ This document describes the v0.6.0 **Codex Usage Hardening** operator workflow f
 AutoForge provides a **repo-local Codex operator package** plus explicit CLI entry points:
 
 - `autoforge codex scaffold --out <dir>`
-- `autoforge codex doctor --plugin-dir <dir> [--codex-home <dir>] [--json]`
+- `autoforge codex doctor --plugin-dir <dir> [--codex-home <dir>] [--json] [--active-probe]`
 
 The package is meant to help an operator inspect, copy, and manually install AutoForge-aligned Codex assets.
 
@@ -43,7 +43,7 @@ Expected behavior:
 - `--out` is required.
 - Existing output is not overwritten unless `--force` is explicitly provided.
 - The scaffold is copied from canonical packaged templates rather than from hidden runtime state.
-- No global Codex config is modified.
+- No global Codex config is modified; `$HOME/.codex/**` output is rejected unless `--allow-codex-home-output` is explicitly provided.
 
 ### Step 3 — Inspect the scaffolded package
 
@@ -67,8 +67,8 @@ Doctor responsibilities:
 
 - verify the plugin directory exists and contains `.codex-plugin/plugin.json`
 - verify packaged hook templates and role presets exist
-- check whether the local `codex` CLI is discoverable
-- warn about compatibility drift such as unsupported `codex exec --task`
+- check whether the local `codex` CLI is discoverable on `PATH` without executing it by default
+- when `--active-probe` is explicitly supplied, execute isolated compatibility probes such as `codex exec --help`
 - remain observational only
 
 Doctor must not create the `--codex-home` path when it does not exist.

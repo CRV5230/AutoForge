@@ -9,7 +9,7 @@ Use this skill when running AutoForge from a scaffolded Codex plugin package.
 
 ## Primary workflows
 1. Check project health with `autoforge --dir "$PWD" status`.
-2. Re-check gate posture with `autoforge gate` before risky edits or when asked for readiness.
+2. Re-check gate posture with `autoforge gate --no-log` before risky edits or when asked for readiness.
 3. Run `autoforge verify` or project-specific verification commands to gather evidence.
 4. Use `autoforge release status` to review release evidence before any human approval step.
 

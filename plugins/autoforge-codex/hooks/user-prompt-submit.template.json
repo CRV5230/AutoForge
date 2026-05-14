@@ -2,7 +2,7 @@
   "hook": "UserPromptSubmit",
   "mode": "advisory",
   "description": "Detect prompts that imply gate/release workflow boundaries and remind the operator to refresh evidence.",
-  "command": "autoforge --dir \"$PWD\" status && autoforge gate",
+  "command": "autoforge --dir \"$PWD\" status && autoforge --dir \"$PWD\" gate --no-log",
   "expectedEvidence": [
     "status summary",
     "gate advisory when workflow boundaries are touched"

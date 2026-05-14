@@ -2,7 +2,7 @@
   "hook": "PreToolUse",
   "mode": "advisory",
   "description": "Warn before risky tool actions when gate posture looks unsafe; do not block by default in v0.6.0.",
-  "command": "autoforge gate",
+  "command": "autoforge --dir \"$PWD\" gate --no-log",
   "expectedEvidence": [
     "gate result for operator review"
   ],

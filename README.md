@@ -106,8 +106,8 @@ autoforge/
 AutoForge v0.6.0 adds a deliberate Codex operator workflow for users who want a canonical plugin package, hook templates, and role presets **without** hidden machine mutation.
 
 - `autoforge codex scaffold --out <dir>` materializes the packaged plugin/hook/agent templates into an operator-chosen directory.
-- `autoforge codex doctor --plugin-dir <dir> --json` performs read-only checks for the scaffolded package, local Codex CLI availability, and related operator-facing artifacts.
-- Manual installation stays manual: AutoForge does **not** auto-install into `~/.codex`, does **not** create a missing `--codex-home`, and does **not** repair global config on the user's behalf.
+- `autoforge codex doctor --plugin-dir <dir> --json` performs passive read-only checks for the scaffolded package, Codex CLI PATH availability, and related operator-facing artifacts. Active Codex execution probes require `--active-probe`.
+- Manual installation stays manual: AutoForge does **not** auto-install into `~/.codex`, refuses direct `$HOME/.codex/**` scaffold output unless explicitly allowed, does **not** create a missing `--codex-home`, and does **not** repair global config on the user's behalf.
 - Hook templates remain advisory/default-safe. Tests green is **not** release approval; release decisions still require explicit human review and `autoforge release status` evidence.
 
 See `docs/codex-operator-workflow.md` for the step-by-step workflow, rollback guidance, and boundary rules.

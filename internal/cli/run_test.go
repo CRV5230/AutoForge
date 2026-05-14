@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -846,6 +847,47 @@ func TestRunCodexUsesSelectedProjectRootAndSingleOwnerEvents(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(otherCWD, ".autoforge")); !os.IsNotExist(err) {
 		t.Fatalf("unexpected .autoforge created under cwd %s: %v", otherCWD, err)
+	}
+}
+
+func TestExecuteCodexTaskUsesCurrentExecPromptContract(t *testing.T) {
+	binDir := t.TempDir()
+	argsPath := filepath.Join(t.TempDir(), "codex-args.txt")
+	codexPath := filepath.Join(binDir, "codex")
+	script := fmt.Sprintf(`#!/bin/sh
+printf '%%s\n' "$@" > %q
+for arg in "$@"; do
+  if [ "$arg" = "--task" ]; then
+    echo "obsolete --task flag used" >&2
+    exit 42
+  fi
+done
+echo '{"status":"ok","codex":true}'
+`, argsPath)
+	if err := os.WriteFile(codexPath, []byte(script), 0755); err != nil {
+		t.Fatalf("write fake codex: %v", err)
+	}
+	t.Setenv("PATH", binDir)
+	projectRoot := t.TempDir()
+	evidence, err := executeCodexTask(context.Background(), nil, types.Task{
+		ID:     "T-current",
+		Intent: "verify current codex exec contract",
+	}, projectRoot)
+	if err != nil {
+		t.Fatalf("executeCodexTask: %v", err)
+	}
+	if !strings.Contains(evidence, `"codex":true`) {
+		t.Fatalf("evidence = %q, want codex JSON", evidence)
+	}
+	args := mustReadFile(t, argsPath)
+	if strings.Contains(args, "--task") {
+		t.Fatalf("codex args used obsolete --task: %s", args)
+	}
+	if !strings.Contains(args, "exec\n") || !strings.Contains(args, "--cd\n"+projectRoot) {
+		t.Fatalf("codex args = %q, want exec with --cd project root", args)
+	}
+	if !strings.Contains(args, "verify current codex exec contract") {
+		t.Fatalf("codex prompt args = %q, missing task intent", args)
 	}
 }
 

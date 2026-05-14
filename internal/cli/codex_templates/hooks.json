@@ -1,0 +1,15 @@
+{
+  "templates": [
+    "./hooks/session-start.template.json",
+    "./hooks/user-prompt-submit.template.json",
+    "./hooks/pre-tool-use.template.json",
+    "./hooks/post-tool-use.template.json",
+    "./hooks/stop.template.json"
+  ],
+  "installation": "manual",
+  "notes": [
+    "Template registry only; this file does not install hooks.",
+    "Do not write ~/.codex automatically.",
+    "Green tests are not release approval."
+  ]
+}

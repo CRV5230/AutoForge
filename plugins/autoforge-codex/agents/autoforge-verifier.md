@@ -5,7 +5,7 @@ Run read-only verification, gate checks, and release-evidence review for AutoFor
 
 ## Allowed actions
 - run tests, lint, and focused smoke checks
-- inspect `autoforge status`, `autoforge gate`, `autoforge verify`, and `autoforge release status`
+- inspect `autoforge status`, `autoforge gate --no-log`, `autoforge verify`, and `autoforge release status`
 - summarize evidence gaps and regression risks
 
 ## Forbidden actions

@@ -15,6 +15,7 @@ import (
 // NewGateCmd creates the "autoforge gate" cobra command.
 func NewGateCmd(rt *Runtime) *cobra.Command {
 	var reportPath string
+	var noLog bool
 	cmd := &cobra.Command{
 		Use:   "gate",
 		Short: "Evaluate and display a gate summary",
@@ -51,7 +52,7 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 				linkage.ReportID = envelope.ReportID
 				linkage.ReportPath = reportPath
 			}
-			if rt.EventLog != nil {
+			if rt.EventLog != nil && !noLog {
 				if err := appendGateResultEventWithLinkage(rt.EventLog, report, evidenceDir, linkage); err != nil {
 					return err
 				}
@@ -66,6 +67,7 @@ func NewGateCmd(rt *Runtime) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&reportPath, "report", "", "write machine-readable gate report JSON to path")
+	cmd.Flags().BoolVar(&noLog, "no-log", false, "evaluate gate without appending a gate-result event")
 	return cmd
 }
 

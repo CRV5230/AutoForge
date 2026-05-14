@@ -2,7 +2,7 @@
   "hook": "Stop",
   "mode": "advisory",
   "description": "Surface pending gate/release review before the session ends.",
-  "command": "autoforge gate && autoforge release status",
+  "command": "autoforge --dir \"$PWD\" gate --no-log && autoforge --dir \"$PWD\" release status",
   "expectedEvidence": [
     "pending gate or release warnings",
     "explicit reminder that tests green is not release approval",

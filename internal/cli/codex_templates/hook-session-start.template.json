@@ -1,0 +1,11 @@
+{
+  "hook": "SessionStart",
+  "mode": "advisory",
+  "description": "Show current AutoForge status and stale-workflow warnings at session start.",
+  "command": "autoforge --dir \"$PWD\" status",
+  "expectedEvidence": [
+    "project status snapshot",
+    "stale recovery warning when applicable"
+  ],
+  "installation": "manual-template"
+}

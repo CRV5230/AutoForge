@@ -397,10 +397,12 @@ func executeCodexTask(ctx context.Context, mcpClient *mcp.Client, task types.Tas
 		}
 	}
 
-	codexCmd := exec.CommandContext(ctx, "codex", "exec", "--task", task.Intent)
+	codexArgs := []string{"exec"}
 	if projectRoot != "" {
-		codexCmd.Dir = projectRoot
+		codexArgs = append(codexArgs, "--cd", projectRoot)
 	}
+	codexArgs = append(codexArgs, buildCodexTaskPrompt(task))
+	codexCmd := exec.CommandContext(ctx, "codex", codexArgs...)
 	codexOutput, codexErr := codexCmd.Output()
 	if codexErr != nil {
 		return "", fmt.Errorf("codex exec failed: %w (output: %s)", codexErr, string(codexOutput))
@@ -412,6 +414,21 @@ func executeCodexTask(ctx context.Context, mcpClient *mcp.Client, task types.Tas
 	}
 
 	return evidence, nil
+}
+
+func buildCodexTaskPrompt(task types.Task) string {
+	var b strings.Builder
+	b.WriteString("Execute this AutoForge task and return concise JSON evidence.\n\n")
+	b.WriteString("Task ID: ")
+	b.WriteString(task.ID)
+	b.WriteString("\nIntent: ")
+	b.WriteString(task.Intent)
+	if task.SpecRef != "" {
+		b.WriteString("\nSpecRef: ")
+		b.WriteString(task.SpecRef)
+	}
+	b.WriteString("\n\nDo not claim release approval from green tests. Include verification evidence or blockers.")
+	return b.String()
 }
 
 // loadOrBuildDAG loads a DAG from disk or builds one from spec.

@@ -25,10 +25,16 @@ type codexTemplateSpec struct {
 
 var codexTemplateSpecs = []codexTemplateSpec{
 	{EmbedName: "codex_templates/plugin.json", OutputPath: ".codex-plugin/plugin.json"},
+	{EmbedName: "codex_templates/plugin-readme.md", OutputPath: "README.md"},
+	{EmbedName: "codex_templates/implementation-notes.md", OutputPath: "IMPLEMENTATION-NOTES.md"},
 	{EmbedName: "codex_templates/skill.md", OutputPath: "skills/autoforge-operator/SKILL.md"},
 	{EmbedName: "codex_templates/hooks-readme.md", OutputPath: "hooks/README.md"},
-	{EmbedName: "codex_templates/hook-session-start.template.sh", OutputPath: "hooks/session-start.template.sh"},
-	{EmbedName: "codex_templates/hook-stop.template.sh", OutputPath: "hooks/stop.template.sh"},
+	{EmbedName: "codex_templates/hooks.json", OutputPath: "hooks.json"},
+	{EmbedName: "codex_templates/hook-session-start.template.json", OutputPath: "hooks/session-start.template.json"},
+	{EmbedName: "codex_templates/hook-user-prompt-submit.template.json", OutputPath: "hooks/user-prompt-submit.template.json"},
+	{EmbedName: "codex_templates/hook-pre-tool-use.template.json", OutputPath: "hooks/pre-tool-use.template.json"},
+	{EmbedName: "codex_templates/hook-post-tool-use.template.json", OutputPath: "hooks/post-tool-use.template.json"},
+	{EmbedName: "codex_templates/hook-stop.template.json", OutputPath: "hooks/stop.template.json"},
 	{EmbedName: "codex_templates/agent-planner.md", OutputPath: "agents/autoforge-planner.md"},
 	{EmbedName: "codex_templates/agent-implementer.md", OutputPath: "agents/autoforge-implementer.md"},
 	{EmbedName: "codex_templates/agent-verifier.md", OutputPath: "agents/autoforge-verifier.md"},
@@ -66,6 +72,7 @@ func newCodexScaffoldCmd(rt *Runtime) *cobra.Command {
 	var outDir string
 	var force bool
 	var printNextSteps bool
+	var allowCodexHomeOutput bool
 	cmd := &cobra.Command{
 		Use:   "scaffold",
 		Short: "Scaffold the AutoForge Codex operator package",
@@ -77,7 +84,7 @@ func newCodexScaffoldCmd(rt *Runtime) *cobra.Command {
 			if version == "" {
 				version = "dev"
 			}
-			written, err := scaffoldCodexPackage(outDir, force, version)
+			written, err := scaffoldCodexPackage(outDir, force, version, allowCodexHomeOutput)
 			if err != nil {
 				return err
 			}
@@ -85,7 +92,7 @@ func newCodexScaffoldCmd(rt *Runtime) *cobra.Command {
 			for _, path := range written {
 				cmd.Printf("- %s\n", path)
 			}
-			if printNextSteps || true {
+			if printNextSteps {
 				cmd.Printf("\nNext steps:\n")
 				cmd.Printf("1. Inspect %s manually before installation.\n", outDir)
 				cmd.Printf("2. Copy the package into your Codex plugin/workflow location manually.\n")
@@ -97,6 +104,7 @@ func newCodexScaffoldCmd(rt *Runtime) *cobra.Command {
 	cmd.Flags().StringVar(&outDir, "out", "", "explicit output directory for the scaffolded package")
 	cmd.Flags().BoolVar(&force, "force", false, "overwrite an existing output directory")
 	cmd.Flags().BoolVar(&printNextSteps, "print-next-steps", true, "print manual install and rollback guidance")
+	cmd.Flags().BoolVar(&allowCodexHomeOutput, "allow-codex-home-output", false, "allow writing directly under $HOME/.codex (dangerous; manual install only)")
 	return cmd
 }
 
@@ -104,11 +112,12 @@ func newCodexDoctorCmd(rt *Runtime) *cobra.Command {
 	var pluginDir string
 	var codexHome string
 	var jsonOut bool
+	var activeProbe bool
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Run read-only Codex environment checks",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			report := runCodexDoctor(pluginDir, codexHome)
+			report := runCodexDoctor(pluginDir, codexHome, activeProbe)
 			if jsonOut {
 				enc := json.NewEncoder(cmd.OutOrStdout())
 				enc.SetIndent("", "  ")
@@ -136,13 +145,19 @@ func newCodexDoctorCmd(rt *Runtime) *cobra.Command {
 	cmd.Flags().StringVar(&pluginDir, "plugin-dir", "", "plugin directory to inspect (default: current working directory)")
 	cmd.Flags().StringVar(&codexHome, "codex-home", "", "optional Codex home path to inspect only; never created")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "emit machine-readable JSON")
+	cmd.Flags().BoolVar(&activeProbe, "active-probe", false, "execute the discovered codex binary for version/exec compatibility checks")
 	return cmd
 }
 
-func scaffoldCodexPackage(outDir string, force bool, version string) ([]string, error) {
+func scaffoldCodexPackage(outDir string, force bool, version string, allowCodexHomeOutput bool) ([]string, error) {
 	cleanOut := filepath.Clean(outDir)
 	if cleanOut == "." || cleanOut == "" {
 		return nil, fmt.Errorf("--out must point to a destination directory")
+	}
+	if !allowCodexHomeOutput {
+		if err := rejectCodexHomeOutput(cleanOut); err != nil {
+			return nil, err
+		}
 	}
 	if info, err := os.Stat(cleanOut); err == nil {
 		if !force {
@@ -178,10 +193,34 @@ func scaffoldCodexPackage(outDir string, force bool, version string) ([]string, 
 	return written, nil
 }
 
-func runCodexDoctor(pluginDir, codexHome string) codexDoctorReport {
+func rejectCodexHomeOutput(outDir string) error {
+	home, err := os.UserHomeDir()
+	if err != nil || strings.TrimSpace(home) == "" {
+		return nil
+	}
+	absOut, err := filepath.Abs(outDir)
+	if err != nil {
+		return fmt.Errorf("resolve output directory: %w", err)
+	}
+	codexHome := filepath.Join(home, ".codex")
+	absCodexHome, err := filepath.Abs(codexHome)
+	if err != nil {
+		return fmt.Errorf("resolve codex home: %w", err)
+	}
+	rel, err := filepath.Rel(absCodexHome, absOut)
+	if err != nil {
+		return nil
+	}
+	if rel == "." || (!strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && rel != "..") {
+		return fmt.Errorf("--out must not write inside %s without --allow-codex-home-output", absCodexHome)
+	}
+	return nil
+}
+
+func runCodexDoctor(pluginDir, codexHome string, activeProbe bool) codexDoctorReport {
 	report := codexDoctorReport{}
 	pluginDir = resolveDoctorPluginDir(pluginDir)
-	report.Checks = append(report.Checks, checkCodexBinary())
+	report.Checks = append(report.Checks, checkCodexBinary(activeProbe))
 	report.Checks = append(report.Checks, checkPluginManifest(pluginDir))
 	report.Checks = append(report.Checks, checkHookTemplates(pluginDir))
 	report.Checks = append(report.Checks, checkAgentPresets(pluginDir))
@@ -225,10 +264,13 @@ func resolveDoctorPluginDir(pluginDir string) string {
 	return cwd
 }
 
-func checkCodexBinary() codexDoctorCheck {
+func checkCodexBinary(activeProbe bool) codexDoctorCheck {
 	path, err := exec.LookPath("codex")
 	if err != nil {
 		return codexDoctorCheck{Name: "codex_cli", Status: "warn", Message: "codex not found in PATH", Path: "codex"}
+	}
+	if !activeProbe {
+		return codexDoctorCheck{Name: "codex_cli", Status: "pass", Message: "codex found; active probe skipped", Path: path}
 	}
 	out, err := exec.Command(path, "--version").CombinedOutput()
 	if err != nil {
@@ -236,9 +278,9 @@ func checkCodexBinary() codexDoctorCheck {
 	}
 	check := codexDoctorCheck{Name: "codex_cli", Status: "pass", Message: strings.TrimSpace(string(out)), Path: path}
 	if helpOut, err := exec.Command(path, "exec", "--help").CombinedOutput(); err == nil {
-		if !bytes.Contains(helpOut, []byte("--task")) {
+		if !bytes.Contains(helpOut, []byte("codex exec")) || !bytes.Contains(helpOut, []byte("[PROMPT]")) || !bytes.Contains(helpOut, []byte("--cd")) {
 			check.Status = "warn"
-			check.Message = check.Message + "; codex exec --help did not mention --task"
+			check.Message = check.Message + "; codex exec --help did not expose prompt/--cd contract"
 		}
 	}
 	return check
@@ -264,18 +306,50 @@ func checkPluginManifest(pluginDir string) codexDoctorCheck {
 
 func checkHookTemplates(pluginDir string) codexDoctorCheck {
 	hookDir := filepath.Join(pluginDir, "hooks")
-	required := []string{"README.md", "session-start.template.sh", "stop.template.sh"}
+	hooksManifest := filepath.Join(pluginDir, "hooks.json")
+	if data, err := os.ReadFile(hooksManifest); err != nil {
+		return codexDoctorCheck{Name: "hook_templates", Status: "fail", Message: err.Error(), Path: hooksManifest}
+	} else if !json.Valid(data) {
+		return codexDoctorCheck{Name: "hook_templates", Status: "fail", Message: "invalid hooks.json", Path: hooksManifest}
+	}
+	required := []string{
+		"README.md",
+		"session-start.template.json",
+		"user-prompt-submit.template.json",
+		"pre-tool-use.template.json",
+		"post-tool-use.template.json",
+		"stop.template.json",
+	}
 	for _, name := range required {
 		path := filepath.Join(hookDir, name)
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return codexDoctorCheck{Name: "hook_templates", Status: "fail", Message: err.Error(), Path: path}
 		}
+		if name != "README.md" && !json.Valid(data) {
+			return codexDoctorCheck{Name: "hook_templates", Status: "fail", Message: "invalid hook template JSON", Path: path}
+		}
 		if name != "README.md" && !strings.Contains(string(data), "autoforge") {
 			return codexDoctorCheck{Name: "hook_templates", Status: "fail", Message: "template does not mention autoforge", Path: path}
 		}
+		if name != "README.md" && hookTemplateUsesMutatingGate(string(data)) {
+			return codexDoctorCheck{Name: "hook_templates", Status: "fail", Message: "advisory hook calls event-log-mutating gate without --no-log", Path: path}
+		}
 	}
 	return codexDoctorCheck{Name: "hook_templates", Status: "pass", Message: "hook templates exist and mention autoforge", Path: hookDir}
+}
+
+func hookTemplateUsesMutatingGate(template string) bool {
+	if !strings.Contains(template, "autoforge") || !strings.Contains(template, "gate") {
+		return false
+	}
+	if strings.Contains(template, "--no-log") {
+		return false
+	}
+	return strings.Contains(template, "autoforge gate") ||
+		strings.Contains(template, " gate ") ||
+		strings.Contains(template, " gate\"") ||
+		strings.Contains(template, " gate\\")
 }
 
 func checkAgentPresets(pluginDir string) codexDoctorCheck {

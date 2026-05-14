@@ -1,12 +1,33 @@
 {
   "name": "autoforge-codex",
   "version": "{{VERSION}}",
-  "description": "AutoForge operator workflow package for Codex.",
-  "skills": [
-    "skills/autoforge-operator/SKILL.md"
+  "description": "Codex operator plugin templates for AutoForge V2 workflows.",
+  "license": "MIT",
+  "keywords": [
+    "autoforge",
+    "codex",
+    "release-evidence",
+    "hooks",
+    "operator"
   ],
+  "skills": "./skills/",
+  "hooks": "./hooks.json",
   "interface": {
-    "displayName": "AutoForge Operator",
-    "shortDescription": "Manual scaffolded AutoForge workflow helpers for Codex operators."
+    "displayName": "AutoForge Codex",
+    "shortDescription": "Scaffoldable Codex operator package for AutoForge evidence workflows.",
+    "longDescription": "Provides a repo-local Codex plugin manifest, advisory hook templates, and operator presets for AutoForge status, gate, verify, and release evidence workflows. It never auto-installs hooks, never writes ~/.codex, and never turns green tests into release approval.",
+    "developerName": "AutoForge",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write",
+      "Command"
+    ],
+    "defaultPrompt": [
+      "Scaffold the AutoForge Codex operator package into a temp directory.",
+      "Run the AutoForge Codex doctor and summarize missing prerequisites.",
+      "Review release evidence without treating green tests as release approval."
+    ],
+    "brandColor": "#2563EB"
   }
 }
