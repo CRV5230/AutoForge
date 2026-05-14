@@ -1,0 +1,19 @@
+# autopilot focused verification after bounded fixes
+2026-05-14T06:59:18Z
+## gofmt changed go files
+## go test focused
+ok  	github.com/autoforge/autoforge/internal/cli	0.407s
+ok  	github.com/autoforge/autoforge/internal/verify	0.040s
+## go test all
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.010s
+ok  	github.com/autoforge/autoforge/internal/cli	0.506s
+ok  	github.com/autoforge/autoforge/internal/config	0.001s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+ok  	github.com/autoforge/autoforge/internal/core	0.004s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.266s
+ok  	github.com/autoforge/autoforge/internal/memory	0.219s
+ok  	github.com/autoforge/autoforge/internal/plan	0.002s
+ok  	github.com/autoforge/autoforge/internal/spec	0.002s
+ok  	github.com/autoforge/autoforge/internal/verify	0.049s
+ok  	github.com/autoforge/autoforge/pkg/types	0.002s
+ok  	github.com/autoforge/autoforge/test/integration	0.238s

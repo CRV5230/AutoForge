@@ -193,3 +193,47 @@ func TestStatusCmd_LatestReportFlag(t *testing.T) {
 		t.Fatalf("expected latest report, got:\n%s", out)
 	}
 }
+
+func TestStatusCmd_LatestReportFlagEmptyReportsDirErrors(t *testing.T) {
+	dir := t.TempDir()
+	reportsDir := dir + "/.autoforge/reports"
+	if err := os.MkdirAll(reportsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	rt := &Runtime{ProjectDir: dir, Machine: core.NewMachine(nil)}
+	cmd := NewStatusCmd(rt)
+	if err := cmd.Flags().Set("latest-report", "true"); err != nil {
+		t.Fatal(err)
+	}
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "no JSON gate reports found") {
+		t.Fatalf("RunE error = %v, want no JSON gate reports found", err)
+	}
+}
+
+func TestStatusCmd_LatestReportFlagMalformedReportErrors(t *testing.T) {
+	dir := t.TempDir()
+	reportsDir := dir + "/.autoforge/reports"
+	if err := os.MkdirAll(reportsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	reportPath := reportsDir + "/bad.json"
+	if err := os.WriteFile(reportPath, []byte("{not-json"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	rt := &Runtime{ProjectDir: dir, Machine: core.NewMachine(nil)}
+	cmd := NewStatusCmd(rt)
+	if err := cmd.Flags().Set("latest-report", "true"); err != nil {
+		t.Fatal(err)
+	}
+	buf := new(bytes.Buffer)
+	cmd.SetOut(buf)
+	err := cmd.RunE(cmd, nil)
+	if err == nil || !strings.Contains(err.Error(), "parse gate report") {
+		t.Fatalf("RunE error = %v, want parse gate report", err)
+	}
+}

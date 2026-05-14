@@ -280,7 +280,7 @@ func generateEvidence(useCodex bool, mcpClient *mcp.Client, task types.Task, pro
 		}
 		return executeCodexTaskIsolated(task, projectRoot)
 	}
-	return fmt.Sprintf(`{"status":"ok","output":"simulated completion of %s"}`, task.ID), nil
+	return fmt.Sprintf(`{"status":"ok","mode":"simulated","simulated":true,"release_evidence":false,"output":"simulated completion of %s"}`, task.ID), nil
 }
 
 // runLoop drives the continuous autonomous execution loop.
@@ -698,6 +698,7 @@ func writeTaskEvidence(evidenceDir string, ctx *runContext, taskID, attemptID st
 	if err != nil {
 		return "", err
 	}
+	data = memory.FilterSecrets(data)
 
 	legacyPath := filepath.Join(evidenceDir, taskID+".json")
 	if err := os.WriteFile(legacyPath, data, 0644); err != nil {

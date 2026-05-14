@@ -849,6 +849,60 @@ func TestRunCodexUsesSelectedProjectRootAndSingleOwnerEvents(t *testing.T) {
 	}
 }
 
+func TestRunSimulatedEvidenceIsMachineReadableNonReleaseEvidence(t *testing.T) {
+	got, err := generateEvidence(false, nil, types.Task{ID: "T1"}, t.TempDir())
+	if err != nil {
+		t.Fatalf("generateEvidence: %v", err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(got), &payload); err != nil {
+		t.Fatalf("simulated evidence is not JSON: %v\n%s", err, got)
+	}
+	if payload["mode"] != "simulated" {
+		t.Fatalf("mode = %v, want simulated; payload=%v", payload["mode"], payload)
+	}
+	if payload["simulated"] != true {
+		t.Fatalf("simulated = %v, want true; payload=%v", payload["simulated"], payload)
+	}
+	if payload["release_evidence"] != false {
+		t.Fatalf("release_evidence = %v, want false; payload=%v", payload["release_evidence"], payload)
+	}
+}
+
+func TestWriteTaskEvidenceRedactsSecretsInLegacyAndRunEvidence(t *testing.T) {
+	evidenceDir := t.TempDir()
+	storeRoot := t.TempDir()
+	store := memory.NewRunStore(filepath.Join(storeRoot, ".autoforge", "runs"))
+	runID := "redaction-run"
+	run := &types.RunProjection{
+		RunID:    runID,
+		Status:   "running",
+		Attempts: map[string]types.AttemptProjection{},
+	}
+	ctx := &runContext{run: run, store: store}
+	rawEvidence := json.RawMessage(`{"status":"failed","secret":"abcdefghijklmnop","output":"token=abcdefghijklmnop"}`)
+	path, err := writeTaskEvidence(evidenceDir, ctx, "T1", "attempt-1", rawEvidence, "failed", "password=abcdefghijklmnop")
+	if err != nil {
+		t.Fatalf("writeTaskEvidence: %v", err)
+	}
+	for _, p := range []string{
+		filepath.Join(evidenceDir, "T1.json"),
+		path,
+	} {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatalf("read evidence %s: %v", p, err)
+		}
+		text := string(data)
+		if strings.Contains(text, "abcdefghijklmnop") {
+			t.Fatalf("evidence %s contains raw secret:\n%s", p, text)
+		}
+		if !strings.Contains(text, "[REDACTED]") {
+			t.Fatalf("evidence %s missing redaction marker:\n%s", p, text)
+		}
+	}
+}
+
 func TestRunMissingPlanDoesNotFallbackToDemoDAG(t *testing.T) {
 	dir := t.TempDir()
 	rt := &Runtime{ProjectDir: dir, Machine: core.NewMachine(nil), PlanEngine: &emptyPlanEngine{}}
