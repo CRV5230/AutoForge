@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -50,9 +52,14 @@ func (s *stubPlanEngine) ActiveFrontier(dag *types.TaskDAG) ([]types.Task, error
 }
 
 // stubVerifyGateway implements core.VerificationGateway for tests.
-type stubVerifyGateway struct{}
+type stubVerifyGateway struct {
+	report *types.GateReport
+}
 
 func (s *stubVerifyGateway) RunChecks(handoff *core.SpecHandoffPacket, dag *types.TaskDAG) *types.GateReport {
+	if s.report != nil {
+		return s.report
+	}
 	return &types.GateReport{}
 }
 
@@ -98,6 +105,9 @@ func TestHandleTaskDispatch_DrivesMachine(t *testing.T) {
 	found := false
 	for _, e := range log.entries {
 		if e.EventType == types.EventTaskDispatched {
+			if e.Timestamp.IsZero() {
+				t.Fatal("task_dispatched timestamp is zero")
+			}
 			found = true
 			break
 		}
@@ -244,6 +254,9 @@ func TestHandleDecisionRespond_LogsReplaySafeOutcome(t *testing.T) {
 	if decisionEvent == nil {
 		t.Fatal("expected decision_responded event")
 	}
+	if decisionEvent.Timestamp.IsZero() {
+		t.Fatal("decision_responded timestamp is zero")
+	}
 	var payload struct {
 		Outcome string `json:"outcome"`
 	}
@@ -291,5 +304,124 @@ func TestHandleDecisionRespond_NoPendingCardDoesNotPanic(t *testing.T) {
 	raw, _ := json.Marshal(map[string]string{"card_id": "missing-card", "decision": "approve"})
 	if _, err := h.handleDecisionRespond(raw); err != nil {
 		t.Fatalf("handleDecisionRespond with no pending card should not panic/error from tracker path: %v", err)
+	}
+}
+
+func TestHandleVerifyRunFiltersCheckNames(t *testing.T) {
+	h := newTestHandler()
+	h.VerifyGateway = &stubVerifyGateway{report: &types.GateReport{
+		Result: types.GateFAILED,
+		HardBlocks: []types.HardBlock{
+			{Name: "Build Failure", Passed: false, Evidence: "failed"},
+			{Name: "DAG Valid", Passed: true, Evidence: "ok"},
+		},
+		AdvisoryFlags: []types.AdvisoryFlag{
+			{Name: "Security Concern", Severity: "high", Description: "risk"},
+		},
+	}}
+
+	raw, _ := json.Marshal(map[string]any{"check_names": []string{"DAG Valid", "Security Concern"}})
+	result, err := h.handleVerifyRun(raw)
+	if err != nil {
+		t.Fatalf("handleVerifyRun failed: %v", err)
+	}
+	r := result.(map[string]any)
+	blocks := r["hard_blocks"].([]map[string]any)
+	if len(blocks) != 1 || blocks[0]["name"] != "DAG Valid" {
+		t.Fatalf("hard_blocks = %#v, want only DAG Valid", blocks)
+	}
+	flags := r["advisory_flags"].([]map[string]any)
+	if len(flags) != 1 || flags[0]["name"] != "Security Concern" {
+		t.Fatalf("advisory_flags = %#v, want only Security Concern", flags)
+	}
+	if r["result"] != "ADVISORY" {
+		t.Fatalf("result = %v, want ADVISORY for selected advisory", r["result"])
+	}
+}
+
+func TestHandleVerifyRunRejectsUnknownCheckName(t *testing.T) {
+	h := newTestHandler()
+	h.VerifyGateway = &stubVerifyGateway{report: &types.GateReport{
+		HardBlocks: []types.HardBlock{{Name: "DAG Valid", Passed: true, Evidence: "ok"}},
+	}}
+
+	raw, _ := json.Marshal(map[string]any{"check_names": []string{"Not A Check"}})
+	_, err := h.handleVerifyRun(raw)
+	if err == nil {
+		t.Fatal("expected unknown check_names error")
+	}
+	if !strings.Contains(err.Error(), "unknown check_names") {
+		t.Fatalf("error = %v, want unknown check_names", err)
+	}
+}
+
+func TestHandleSpecSubmitPersistsHandoffAndUpdatesHandler(t *testing.T) {
+	h := newTestHandler()
+	specPath := filepath.Join(t.TempDir(), ".autoforge", "spec.json")
+	h.SpecPath = specPath
+
+	raw, _ := json.Marshal(map[string]any{
+		"goal": " Build API ",
+		"modules": []map[string]any{{
+			"name": "api", "purpose": "HTTP API",
+		}},
+		"acceptance_criteria": []string{"all tests pass"},
+	})
+	result, err := h.handleSpecSubmit(raw)
+	if err != nil {
+		t.Fatalf("handleSpecSubmit failed: %v", err)
+	}
+	r := result.(map[string]any)
+	if r["status"] != "persisted" {
+		t.Fatalf("status = %v, want persisted", r["status"])
+	}
+	if r["validated"] != true || r["ready_for_plan"] != true {
+		t.Fatalf("validated/ready fields = %#v", r)
+	}
+	if r["spec_path"] != specPath {
+		t.Fatalf("spec_path = %v, want %s", r["spec_path"], specPath)
+	}
+	if h.Handoff == nil || h.Handoff.Goal != "Build API" {
+		t.Fatalf("handler handoff = %#v, want trimmed goal", h.Handoff)
+	}
+
+	data, err := os.ReadFile(specPath)
+	if err != nil {
+		t.Fatalf("read persisted spec: %v", err)
+	}
+	var persisted core.SpecHandoffPacket
+	if err := json.Unmarshal(data, &persisted); err != nil {
+		t.Fatalf("unmarshal persisted spec: %v", err)
+	}
+	if persisted.Goal != "Build API" || len(persisted.Modules) != 1 || persisted.Modules[0].Name != "api" {
+		t.Fatalf("persisted = %#v", persisted)
+	}
+}
+
+func TestHandleSpecSubmitWarnsWhenNotReadyForPlan(t *testing.T) {
+	h := newTestHandler()
+	h.SpecPath = filepath.Join(t.TempDir(), ".autoforge", "spec.json")
+
+	result, err := h.handleSpecSubmit(json.RawMessage(`{"goal":"Build API"}`))
+	if err != nil {
+		t.Fatalf("handleSpecSubmit failed: %v", err)
+	}
+	r := result.(map[string]any)
+	if r["ready_for_plan"] != false {
+		t.Fatalf("ready_for_plan = %v, want false", r["ready_for_plan"])
+	}
+	warnings := r["warnings"].([]string)
+	if len(warnings) == 0 {
+		t.Fatalf("expected warnings for minimal spec")
+	}
+}
+
+func TestHandleSpecSubmitRejectsEmptyModuleName(t *testing.T) {
+	h := newTestHandler()
+	h.SpecPath = filepath.Join(t.TempDir(), ".autoforge", "spec.json")
+
+	_, err := h.handleSpecSubmit(json.RawMessage(`{"goal":"Build API","modules":[{"name":"  "}]}`))
+	if err == nil {
+		t.Fatal("expected empty module name error")
 	}
 }

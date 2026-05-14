@@ -1,0 +1,3 @@
+ok  	github.com/autoforge/autoforge/internal/mcp	0.330s
+ok  	github.com/autoforge/autoforge/test/integration	0.118s
+ok  	github.com/autoforge/autoforge/internal/cli	0.008s

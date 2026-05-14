@@ -2,8 +2,11 @@ package cli
 
 import (
 	"bytes"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/autoforge/autoforge/internal/mcp"
 
 	"github.com/autoforge/autoforge/internal/core"
 	"github.com/autoforge/autoforge/pkg/types"
@@ -129,5 +132,17 @@ func TestMCPCLI_EventLogIntegration(t *testing.T) {
 	// Event log should still be empty (no server started in --help).
 	if len(log.entries) != 0 {
 		t.Errorf("expected 0 log entries from --help, got %d", len(log.entries))
+	}
+}
+
+func TestLoadHandlerContextSetsSpecPath(t *testing.T) {
+	projectDir := t.TempDir()
+	handler := &mcp.Handler{}
+
+	loadHandlerContext(handler, projectDir)
+
+	want := filepath.Join(projectDir, ".autoforge", "spec.json")
+	if handler.SpecPath != want {
+		t.Fatalf("SpecPath = %q, want %q", handler.SpecPath, want)
 	}
 }

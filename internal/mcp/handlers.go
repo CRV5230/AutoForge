@@ -6,6 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/autoforge/autoforge/internal/confirm"
@@ -25,6 +28,9 @@ type Handler struct {
 	ConfirmSurface core.ConfirmationSurface
 	DAG            *types.TaskDAG
 	Handoff        *core.SpecHandoffPacket
+	// SpecPath is the durable .autoforge/spec.json path used by spec.submit.
+	// When empty, it defaults to .autoforge/spec.json under the current working directory.
+	SpecPath string
 }
 
 // NewHandler creates a new Handler with the given dependencies.
@@ -95,11 +101,14 @@ func (h *Handler) handleTaskDispatch(raw json.RawMessage) (any, error) {
 	if h.EventLog != nil {
 		id, _ := generateEventID()
 		payload, _ := json.Marshal(map[string]string{"task_id": p.TaskID})
-		h.EventLog.Append(types.EventLogEntry{
+		if err := h.EventLog.Append(types.EventLogEntry{
 			EventID:   id,
 			EventType: types.EventTaskDispatched,
+			Timestamp: time.Now(),
 			Payload:   payload,
-		})
+		}); err != nil {
+			return nil, fmt.Errorf("log task dispatch: %w", err)
+		}
 	}
 
 	return map[string]any{
@@ -179,6 +188,13 @@ func (h *Handler) handleVerifyRun(raw json.RawMessage) (any, error) {
 	} else {
 		report = (&verify.Gateway{}).RunChecks(h.Handoff, h.DAG)
 	}
+	if len(p.CheckNames) > 0 {
+		var err error
+		report, err = filterGateReport(report, p.CheckNames)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	// Convert report to a map for the MCP response.
 	hardBlocks := make([]map[string]any, 0, len(report.HardBlocks))
@@ -204,9 +220,81 @@ func (h *Handler) handleVerifyRun(raw json.RawMessage) (any, error) {
 		"hard_blocks":    hardBlocks,
 		"advisory_flags": advisoryFlags,
 		"drift_detected": report.DriftDetected,
+		"checks_run":     append(reportCheckNames(report.HardBlocks), advisoryCheckNames(report.AdvisoryFlags)...),
 	}
 
 	return result, nil
+}
+
+func filterGateReport(report *types.GateReport, requested []string) (*types.GateReport, error) {
+	if report == nil {
+		return report, nil
+	}
+	wanted := make(map[string]bool, len(requested))
+	for _, name := range requested {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return nil, fmt.Errorf("check_names must not contain empty names")
+		}
+		wanted[name] = false
+	}
+
+	filtered := &types.GateReport{
+		Result:        report.Result,
+		DriftDetected: report.DriftDetected,
+	}
+	for _, hb := range report.HardBlocks {
+		if _, ok := wanted[hb.Name]; ok {
+			wanted[hb.Name] = true
+			filtered.HardBlocks = append(filtered.HardBlocks, hb)
+		}
+	}
+	for _, af := range report.AdvisoryFlags {
+		if _, ok := wanted[af.Name]; ok {
+			wanted[af.Name] = true
+			filtered.AdvisoryFlags = append(filtered.AdvisoryFlags, af)
+		}
+	}
+
+	var unknown []string
+	for name, found := range wanted {
+		if !found {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(unknown) > 0 {
+		return nil, fmt.Errorf("unknown check_names: %s", strings.Join(unknown, ", "))
+	}
+	filtered.Result = aggregateFilteredResult(filtered)
+	return filtered, nil
+}
+
+func aggregateFilteredResult(report *types.GateReport) types.GateResult {
+	for _, hb := range report.HardBlocks {
+		if !hb.Passed {
+			return types.GateFAILED
+		}
+	}
+	if len(report.AdvisoryFlags) > 0 {
+		return types.GateADVISORY
+	}
+	return types.GateVERIFIED
+}
+
+func reportCheckNames(blocks []types.HardBlock) []string {
+	names := make([]string, 0, len(blocks))
+	for _, block := range blocks {
+		names = append(names, block.Name)
+	}
+	return names
+}
+
+func advisoryCheckNames(flags []types.AdvisoryFlag) []string {
+	names := make([]string, 0, len(flags))
+	for _, flag := range flags {
+		names = append(names, flag.Name)
+	}
+	return names
 }
 
 // specSubmitParams holds the parameters for autoforge.spec.submit.
@@ -232,12 +320,17 @@ func (h *Handler) handleSpecSubmit(raw json.RawMessage) (any, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, fmt.Errorf("invalid params: %w", err)
 	}
+	p.Goal = strings.TrimSpace(p.Goal)
 	if p.Goal == "" {
 		return nil, fmt.Errorf("goal is required")
 	}
 
 	modules := make([]core.ModuleSpec, len(p.Modules))
 	for i, m := range p.Modules {
+		m.Name = strings.TrimSpace(m.Name)
+		if m.Name == "" {
+			return nil, fmt.Errorf("modules[%d].name is required when modules are provided", i)
+		}
 		modules[i] = core.ModuleSpec{
 			Name:       m.Name,
 			Purpose:    m.Purpose,
@@ -255,17 +348,67 @@ func (h *Handler) handleSpecSubmit(raw json.RawMessage) (any, error) {
 		Assumptions:        p.Assumptions,
 	}
 
+	specPath, err := h.persistSpecHandoff(packet)
+	if err != nil {
+		return nil, err
+	}
+	h.Handoff = packet
+
+	warnings := specSubmitWarnings(packet)
+	readyForPlan := len(warnings) == 0
+	message := "Spec validated and persisted for explicit plan generation. Run 'autoforge plan' to build the task DAG."
+	if !readyForPlan {
+		message = "Spec validated and persisted, but additional detail is needed before plan generation."
+	}
+
 	_ = h.SpecEngine // Future: delegate to injected spec engine
 	_ = h.PlanEngine // Future: trigger plan generation
 
 	return map[string]any{
-		"status":              "received",
+		"status":              "persisted",
 		"goal":                packet.Goal,
 		"module_count":        len(packet.Modules),
 		"acceptance_criteria": len(packet.AcceptanceCriteria),
 		"risks":               len(packet.Risks),
-		"message":             "Spec submitted and ready for plan generation. Run 'autoforge plan' to build the task DAG.",
+		"spec_path":           specPath,
+		"validated":           true,
+		"ready_for_plan":      readyForPlan,
+		"warnings":            warnings,
+		"message":             message,
 	}, nil
+}
+
+func (h *Handler) persistSpecHandoff(packet *core.SpecHandoffPacket) (string, error) {
+	specPath := h.SpecPath
+	if specPath == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("resolve working directory: %w", err)
+		}
+		specPath = filepath.Join(wd, ".autoforge", "spec.json")
+	}
+	if err := os.MkdirAll(filepath.Dir(specPath), 0o755); err != nil {
+		return "", fmt.Errorf("create spec directory: %w", err)
+	}
+	data, err := json.MarshalIndent(packet, "", "  ")
+	if err != nil {
+		return "", fmt.Errorf("marshal spec handoff: %w", err)
+	}
+	if err := os.WriteFile(specPath, append(data, '\n'), 0o644); err != nil {
+		return "", fmt.Errorf("write spec handoff: %w", err)
+	}
+	return specPath, nil
+}
+
+func specSubmitWarnings(packet *core.SpecHandoffPacket) []string {
+	var warnings []string
+	if len(packet.Modules) == 0 {
+		warnings = append(warnings, "no modules provided; autoforge plan requires at least one module")
+	}
+	if len(packet.AcceptanceCriteria) == 0 {
+		warnings = append(warnings, "no acceptance_criteria provided; generated plan may lack coverage targets")
+	}
+	return warnings
 }
 
 // decisionRespondParams holds the parameters for autoforge.decision.respond.
@@ -314,11 +457,14 @@ func (h *Handler) handleDecisionRespond(raw json.RawMessage) (any, error) {
 			"outcome":  canonicalDecision,
 			"feedback": p.Feedback,
 		})
-		h.EventLog.Append(types.EventLogEntry{
+		if err := h.EventLog.Append(types.EventLogEntry{
 			EventID:   id,
 			EventType: types.EventDecisionResponded,
+			Timestamp: time.Now(),
 			Payload:   payload,
-		})
+		}); err != nil {
+			return nil, fmt.Errorf("log decision response: %w", err)
+		}
 	}
 
 	// Record decision in quality tracker if the surface has one.

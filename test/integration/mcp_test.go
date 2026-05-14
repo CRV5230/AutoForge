@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -19,7 +20,8 @@ func TestMCP_HandlerDispatchesAllTools(t *testing.T) {
 	machine.Start()
 
 	handler := &mcp.Handler{
-		Machine: machine,
+		Machine:  machine,
+		SpecPath: filepath.Join(t.TempDir(), ".autoforge", "spec.json"),
 	}
 
 	tests := []struct {
@@ -214,7 +216,10 @@ func TestMCP_StatusReturnsRunningState(t *testing.T) {
 func TestMCP_SpecSubmitReturnsModuleCount(t *testing.T) {
 	logger := &inMemLogger{}
 	machine := core.NewMachine(logger)
-	handler := &mcp.Handler{Machine: machine}
+	handler := &mcp.Handler{
+		Machine:  machine,
+		SpecPath: filepath.Join(t.TempDir(), ".autoforge", "spec.json"),
+	}
 
 	params := `{
 		"goal": "Build API",
@@ -245,8 +250,11 @@ func TestMCP_SpecSubmitReturnsModuleCount(t *testing.T) {
 		t.Errorf("expected acceptance_criteria=2, got %v", resultMap["acceptance_criteria"])
 	}
 
-	if status, ok := resultMap["status"].(string); !ok || status != "received" {
-		t.Errorf("expected status='received', got %v", resultMap["status"])
+	if status, ok := resultMap["status"].(string); !ok || status != "persisted" {
+		t.Errorf("expected status='persisted', got %v", resultMap["status"])
+	}
+	if ready, ok := resultMap["ready_for_plan"].(bool); !ok || !ready {
+		t.Errorf("expected ready_for_plan=true, got %v", resultMap["ready_for_plan"])
 	}
 }
 

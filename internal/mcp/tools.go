@@ -63,7 +63,7 @@ func ToolDefinitions() []ToolDefinition {
 		},
 		{
 			Name:        "autoforge.spec.submit",
-			Description: "Submit a project specification for processing by the Spec Engine. The spec will be validated and prepared for plan generation.",
+			Description: "Submit, validate, and persist a project specification handoff for explicit plan generation. This does not automatically generate a plan.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

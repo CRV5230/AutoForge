@@ -112,6 +112,7 @@ func loadHandlerContext(h *mcp.Handler, projectDir string) {
 	}
 
 	specPath := filepath.Join(projectDir, ".autoforge", "spec.json")
+	h.SpecPath = specPath
 	if data, err := os.ReadFile(specPath); err == nil {
 		var handoff core.SpecHandoffPacket
 		if err := json.Unmarshal(data, &handoff); err == nil && handoff.Goal != "" {
