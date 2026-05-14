@@ -1,0 +1,23 @@
+# Baseline evidence 20260514T062653Z
+## git status --short --branch
+## feature/v0.4.0-recoverable-run-kernel
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+## git diff --name-only
+internal/cli/gate.go
+internal/cli/gate_test.go
+internal/cli/root_test.go
+internal/cli/run.go
+internal/cli/run_test.go
+internal/mcp/handlers.go
+internal/mcp/handlers_test.go
+## go env
+/home/crv/project/project/Hermes/projects/AutoForge_V2/go.mod
+go1.22.2
+linux
+amd64

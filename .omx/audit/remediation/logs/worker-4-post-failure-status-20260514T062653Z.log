@@ -1,0 +1,146 @@
+# post-failure status 20260514T062653Z
+2026-05-14T06:28:28Z
+ M Makefile
+ M internal/cli/gate.go
+ M internal/cli/gate_test.go
+ M internal/cli/report.go
+ M internal/cli/root_test.go
+ M internal/cli/run.go
+ M internal/cli/run_test.go
+ M internal/mcp/handlers.go
+ M internal/mcp/handlers_test.go
+ M internal/plan/readiness.go
+ M internal/spec/readiness.go
+ M pkg/types/report.go
+diff names:
+Makefile
+internal/cli/gate.go
+internal/cli/gate_test.go
+internal/cli/report.go
+internal/cli/root_test.go
+internal/cli/run.go
+internal/cli/run_test.go
+internal/mcp/handlers.go
+internal/mcp/handlers_test.go
+internal/plan/readiness.go
+internal/spec/readiness.go
+pkg/types/report.go
+compile error loci:
+   250				Name:        "independent-review",
+   251				Passed:      false,
+   252				Evidence:    fmt.Sprintf("FAILED (independent review result %q; evidence: %s)", review.Result, review.EvidencePath),
+   253				Enforcement: "hard",
+   254			}
+   255		default:
+   256			return types.HardBlock{
+   257				Name:        "independent-review",
+   258				Passed:      false,
+   259				Evidence:    fmt.Sprintf("NOT_VERIFIED (unsupported independent review result %q)", review.Result),
+   260				Enforcement: "skip_if_missing",
+   261			}
+   262		}
+   263	}
+   264	
+   265	func specResultFromHardBlocks(blocks []types.HardBlock) types.GateResult {
+   266		result := types.GateVERIFIED
+   267		for _, block := range blocks {
+   268			if block.Passed {
+   269				continue
+   270			}
+   271			switch block.Enforcement {
+   272			case "skip_if_missing":
+   273				if result == types.GateVERIFIED {
+   274					result = types.GateNOTVERIFIED
+   275				}
+   276			default:
+   277				return types.GateFAILED
+   278			}
+   279		}
+   280		}
+   281		return result
+   282	}
+   283	
+   284	// startsWithVerb is a simple heuristic: checks if the string starts with a verb-like word.
+   285	func startsWithVerb(s string) bool {
+   286		if s == "" {
+   287			return false
+   288		}
+   289		firstWord := strings.Fields(s)[0]
+   290		// Common verbs used in acceptance criteria.
+   291		verbs := []string{"should", "shall", "must", "will", "can", "verify", "validate",
+   292			"ensure", "check", "test", "confirm", "assert", "expect", "run", "build",
+   293			"deploy", "create", "update", "delete", "add", "remove", "get", "post",
+   294			"send", "receive", "process", "handle", "generate", "produce", "return"}
+   295		for _, v := range verbs {
+--- report.go 50-90 ---
+    50		enc := json.NewEncoder(w)
+    51		enc.SetIndent("", "  ")
+    52		return enc.Encode(envelope)
+    53	}
+    54	
+    55	func collectGateEvidencePaths(report *types.GateReport) []string {
+    56		if report == nil {
+    57			return nil
+    58		}
+    59		paths := make([]string, 0, len(report.HardBlocks))
+    60		for _, hb := range report.HardBlocks {
+    61			if hb.Evidence != "" {
+    62				paths = append(paths, hb.Evidence)
+    63			}
+    64		}
+    65		return paths
+    66	}
+    67	
+    68	func buildGateInvocation(cmd *cobra.Command) types.GateInvocation {
+    69		inv := types.GateInvocation{
+    70			Command:  commandName(cmd),
+    71			Args:     commandArgs(cmd),
+    72			FlagArgs: commandFlagArgs(cmd),
+    73			CWD:      commandCWD(),
+    74		}
+    75		inv.ProjectRoot = commandProjectRoot(cmd)
+    76		inv.ReportPath = commandFlagString(cmd, "report")
+    77		inv.JSONOutput = commandFlagBool(cmd, "json")
+    78		return inv
+    79	}
+    80	
+    81	func commandName(cmd *cobra.Command) string {
+    82		if cmd == nil {
+    83			return "unknown"
+    84		}
+    85		if path := cmd.CommandPath(); path != "" {
+    86			return path
+    87		}
+    88		if cmd.Name() != "" {
+    89			return cmd.Name()
+    90		}
+    91		return "unknown"
+    92	}
+    93	
+    94	func commandArgs(cmd *cobra.Command) []string {
+    95		if cmd == nil {
+--- report type ---
+    30		Kind string `json:"kind"`
+    31		Path string `json:"path,omitempty"`
+    32		ID   string `json:"id,omitempty"`
+    33		Note string `json:"note,omitempty"`
+    34	}
+    35	
+    36	// GateInvocation records grep-friendly command metadata for the report.
+    37	type GateInvocation struct {
+    38		Command     string   `json:"command,omitempty"`
+    39		Args        []string `json:"args,omitempty"`
+    40		FlagArgs    []string `json:"flag_args,omitempty"`
+    41		CWD         string   `json:"cwd,omitempty"`
+    42		ProjectRoot string   `json:"project_root,omitempty"`
+    43		ReportPath  string   `json:"report_path,omitempty"`
+    44		JSONOutput  bool     `json:"json_output,omitempty"`
+    45	}
+    46	
+    47	// GateEventRef links a report to an append-only event-log checkpoint without
+    48	// making the report file canonical state.
+    49	type GateEventRef struct {
+    50		LogPath     string `json:"log_path,omitempty"`
+    51		LastEventID string `json:"last_event_id,omitempty"`
+    52		LastHash    string `json:"last_hash,omitempty"`
+    53	}

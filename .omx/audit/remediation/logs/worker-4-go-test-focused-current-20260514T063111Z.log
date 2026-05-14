@@ -1,0 +1,16 @@
+# focused remediation package tests current 20260514T063111Z
+2026-05-14T06:31:11Z
+ok  	github.com/autoforge/autoforge/internal/mcp	0.359s
+ok  	github.com/autoforge/autoforge/test/integration	0.263s
+ok  	github.com/autoforge/autoforge/internal/cli	0.575s
+ok  	github.com/autoforge/autoforge/internal/core	0.006s
+--- FAIL: TestReadinessGate_CompleteSpec (0.00s)
+    interview_test.go:398: hard block "independent-review" failed: NOT_VERIFIED (no independent review artifact provided)
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/spec	0.003s
+ok  	github.com/autoforge/autoforge/internal/plan	0.002s
+ok  	github.com/autoforge/autoforge/internal/verify	0.043s
+ok  	github.com/autoforge/autoforge/pkg/types	0.003s
+FAIL
+exit=1
+2026-05-14T06:31:12Z

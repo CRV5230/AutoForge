@@ -1,0 +1,24 @@
+# current compile check after concurrent lane edits 20260514T062946Z
+2026-05-14T06:29:46Z
+--- FAIL: TestReadinessGate_CompleteSpec (0.00s)
+    interview_test.go:398: hard block "independent-review" failed: NOT_VERIFIED (no independent review artifact provided)
+--- FAIL: TestReadinessGate_Pass (0.00s)
+    readiness_test.go:22: hard block "independent-review" failed: NOT_VERIFIED (no independent review artifact provided)
+--- FAIL: TestReadinessGate_Advisory_Unresolved (0.00s)
+    readiness_test.go:78: expected ADVISORY when unresolved items exist, got NOT_VERIFIED
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/spec	0.002s
+Initialized /tmp/TestRootDirFlag_InitUsesDisposableProjectRoot1342708691/002/.autoforge/ with event log and config
+Initialized /tmp/TestRootDirFlag_RunAndStatusBindParsedRoot1939577920/002/.autoforge/ with event log and config
+Run ID: run-20260514T062947Z-071b36f5
+Dispatching task: T1 — root-bound task
+  → T1, next: RUN_VERIFICATION
+Run pass complete: 1 task(s) executed, machine state: RUNNING
+--- FAIL: TestVerifyCmd_ReportInvocationIncludesRuntimeContext (0.00s)
+    verify_test.go:225: invocation.project_root = "", want "/tmp/TestVerifyCmd_ReportInvocationIncludesRuntimeContext931942895/001"
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/cli	0.575s
+ok  	github.com/autoforge/autoforge/pkg/types	0.001s
+FAIL
+exit=1
+2026-05-14T06:29:47Z

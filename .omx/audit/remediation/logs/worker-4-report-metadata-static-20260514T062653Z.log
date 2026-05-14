@@ -1,0 +1,60 @@
+# report metadata static probe 20260514T062653Z
+rg: internal/cli/verify.go: No such file or directory (os error 2)
+pkg/types/report.go:22:	Invocation          GateInvocation    `json:"invocation"`
+pkg/types/report.go:36:// GateInvocation records grep-friendly command metadata for the report.
+pkg/types/report.go:37:type GateInvocation struct {
+pkg/types/report.go:38:	Command string   `json:"command,omitempty"`
+pkg/types/report.go:39:	Args    []string `json:"args,omitempty"`
+internal/cli/run_test.go:119:	root.SetArgs([]string{"--dir", dir, "run", "--run-id", "run-test"})
+internal/cli/run_test.go:141:	status.SetArgs([]string{"--dir", dir, "status", "--run-id", "run-test"})
+internal/cli/run_test.go:161:	initCmd.SetArgs([]string{"--dir", dir, "init"})
+internal/cli/run_test.go:170:	first.SetArgs([]string{"--dir", dir, "run", "--run-id", "resume-real", "--max-tasks", "1"})
+internal/cli/run_test.go:179:	resume.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "resume-real", "--max-tasks", "1"})
+internal/cli/run_test.go:203:	root.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "run-stale"})
+internal/cli/run_test.go:241:	root.SetArgs([]string{"--dir", dir, "run", "--resume", "--run-id", "run-retry", "--stale-policy", "retry"})
+internal/cli/run_test.go:774:func TestRunCodexUsesSelectedProjectRootAndSingleOwnerEvents(t *testing.T) {
+internal/cli/run_test.go:809:	initCmd.SetArgs([]string{"--dir", projectDir, "init"})
+internal/cli/run_test.go:820:	runCmd.SetArgs([]string{"--dir", projectDir, "run", "--codex", "--run-id", "codex-root"})
+internal/cli/run_test.go:984:	initCmd.SetArgs([]string{"--dir", dir, "init"})
+internal/cli/run_test.go:997:	root.SetArgs([]string{"--dir", dir, "run", "--loop", "--resume", "--max-loops", "1"})
+internal/cli/root_test.go:18:func TestRootDirFlag_InitUsesDisposableProjectRoot(t *testing.T) {
+internal/cli/root_test.go:29:	cmd.SetArgs([]string{"--dir", projectRoot, "init"})
+internal/cli/root_test.go:52:	initCmd.SetArgs([]string{"--dir", projectRoot, "init"})
+internal/cli/root_test.go:62:	runCmd.SetArgs([]string{"--dir", projectRoot, "run", "--max-tasks", "1"})
+internal/cli/root_test.go:85:	statusCmd.SetArgs([]string{"--dir", projectRoot, "status"})
+internal/cli/memory_test.go:24:	checkCmd := cmd.Commands()[0]
+internal/cli/memory_test.go:45:	checkCmd := cmd.Commands()[0]
+internal/cli/memory_test.go:90:	checkCmd := cmd.Commands()[0]
+internal/cli/memory_test.go:117:	checkCmd := cmd.Commands()[0]
+internal/cli/mcp_test.go:68:	cmd.SetArgs([]string{"--help"})
+internal/cli/mcp_test.go:86:	cmd.SetArgs([]string{"--help"})
+internal/cli/mcp_test.go:110:	cmd.SetArgs([]string{"--help"})
+internal/cli/mcp_test.go:121:	cmd.SetArgs([]string{"--help"})
+internal/cli/verify_test.go:132:	cmd.SetArgs([]string{"--json"})
+internal/cli/verify_test.go:150:	if envelope.Invocation.Command != "verify" {
+internal/cli/verify_test.go:151:		t.Fatalf("invocation.command = %q, want verify", envelope.Invocation.Command)
+internal/cli/verify_test.go:169:	cmd.SetArgs([]string{"--report", reportPath})
+internal/cli/report.go:18:func buildCLIGateReportEnvelope(cmd *cobra.Command, report *types.GateReport, machineState string) (*types.GateReportEnvelope, error) {
+internal/cli/report.go:31:		Invocation: types.GateInvocation{
+internal/cli/report.go:32:			Command: commandName(cmd),
+internal/cli/report.go:33:			Args:    commandArgs(cmd),
+internal/cli/report.go:70:func commandName(cmd *cobra.Command) string {
+internal/cli/report.go:77:func commandArgs(cmd *cobra.Command) []string {
+internal/cli/report.go:81:	return append([]string(nil), cmd.Flags().Args()...)
+internal/cli/gate.go:16:func NewGateCmd(rt *Runtime) *cobra.Command {
+internal/cli/gate.go:18:	cmd := &cobra.Command{
+internal/cli/gate.go:22:		RunE: func(cmd *cobra.Command, args []string) error {
+internal/cli/gate.go:28:			root, err := rt.ProjectRoot()
+internal/cli/gate.go:52:				linkage.ReportPath = reportPath
+internal/cli/gate.go:82:	ReportPath string
+internal/cli/gate.go:109:	if linkage.ReportPath != "" {
+internal/cli/gate.go:110:		payloadFields["report_path"] = linkage.ReportPath
+internal/cli/gate_test.go:105:	cmd.SetArgs([]string{"--report", reportPath})
+internal/cli/gate_test.go:127:	if envelope.Invocation.Command != "gate" {
+internal/cli/gate_test.go:128:		t.Fatalf("invocation.command = %q, want gate", envelope.Invocation.Command)
+internal/cli/gate_test.go:141:			ReportPath string `json:"report_path"`
+internal/cli/gate_test.go:146:		if payload.ReportID == envelope.ReportID && payload.ReportPath == reportPath {
+internal/cli/gate_test.go:167:		ReportPath: ".autoforge/reports/report-123.json",
+internal/cli/gate_test.go:177:		ReportPath string   `json:"report_path"`
+internal/cli/gate_test.go:189:	if payload.ReportPath != ".autoforge/reports/report-123.json" {
+internal/cli/gate_test.go:190:		t.Fatalf("report_path = %q", payload.ReportPath)

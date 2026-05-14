@@ -1,0 +1,8 @@
+# version runtime smoke 20260514T062653Z
+2026-05-14T06:28:00Z
+go run version:
+autoforge version 0.4.0
+simulated Makefile ldflags to /tmp:
+autoforge version 0.3.0
+exit=0
+2026-05-14T06:28:01Z

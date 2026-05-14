@@ -1,0 +1,16 @@
+# go test ./... 20260514T062653Z
+2026-05-14T06:27:05Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.012s
+ok  	github.com/autoforge/autoforge/internal/cli	0.817s
+ok  	github.com/autoforge/autoforge/internal/config	0.006s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.008s
+ok  	github.com/autoforge/autoforge/internal/core	0.007s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.401s
+ok  	github.com/autoforge/autoforge/internal/memory	0.411s
+ok  	github.com/autoforge/autoforge/internal/plan	0.004s
+ok  	github.com/autoforge/autoforge/internal/spec	0.004s
+ok  	github.com/autoforge/autoforge/internal/verify	0.038s
+ok  	github.com/autoforge/autoforge/pkg/types	0.005s
+ok  	github.com/autoforge/autoforge/test/integration	0.361s
+exit=0
+2026-05-14T06:27:11Z

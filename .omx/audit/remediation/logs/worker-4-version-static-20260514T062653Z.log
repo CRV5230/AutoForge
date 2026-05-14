@@ -1,0 +1,7 @@
+# version consistency static check 20260514T062653Z
+2026-05-14T06:27:51Z
+Makefile ldflags:
+6:	go build -ldflags "-X main.Version=0.3.0" -o autoforge ./cmd/autoforge
+runtime default:
+21:var Version = "0.4.0"
+FAIL: Makefile stamps 0.3.0 while runtime default is 0.4.0

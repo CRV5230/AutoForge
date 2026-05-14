@@ -1,0 +1,20 @@
+# go test -race ./... current 20260514T063131Z
+2026-05-14T06:31:31Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	1.033s
+ok  	github.com/autoforge/autoforge/internal/cli	1.630s
+ok  	github.com/autoforge/autoforge/internal/config	1.019s
+ok  	github.com/autoforge/autoforge/internal/confirm	1.026s
+ok  	github.com/autoforge/autoforge/internal/core	1.032s
+ok  	github.com/autoforge/autoforge/internal/mcp	1.372s
+ok  	github.com/autoforge/autoforge/internal/memory	1.269s
+ok  	github.com/autoforge/autoforge/internal/plan	1.022s
+--- FAIL: TestReadinessGate_CompleteSpec (0.00s)
+    interview_test.go:398: hard block "independent-review" failed: NOT_VERIFIED (no independent review artifact provided)
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/spec	0.021s
+ok  	github.com/autoforge/autoforge/internal/verify	1.266s
+ok  	github.com/autoforge/autoforge/pkg/types	1.018s
+ok  	github.com/autoforge/autoforge/test/integration	1.379s
+FAIL
+exit=1
+2026-05-14T06:31:42Z

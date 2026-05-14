@@ -1,0 +1,5 @@
+# gofmt -l modified go files 20260514T062653Z
+2026-05-14T06:27:24Z
+files=internal/cli/gate.go internal/cli/gate_test.go internal/cli/root_test.go internal/cli/run.go internal/cli/run_test.go internal/mcp/handlers.go internal/mcp/handlers_test.go 
+exit=0
+2026-05-14T06:27:24Z

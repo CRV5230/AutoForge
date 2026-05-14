@@ -1,0 +1,37 @@
+# go test ./... current 20260514T063014Z
+2026-05-14T06:30:14Z
+ok  	github.com/autoforge/autoforge/cmd/autoforge	0.008s
+Initialized /tmp/TestRootDirFlag_InitUsesDisposableProjectRoot1907985157/002/.autoforge/ with event log and config
+Initialized /tmp/TestRootDirFlag_RunAndStatusBindParsedRoot1731749947/002/.autoforge/ with event log and config
+Run ID: run-20260514T063015Z-697c41f3
+Dispatching task: T1 — root-bound task
+  → T1, next: RUN_VERIFICATION
+Run pass complete: 1 task(s) executed, machine state: RUNNING
+--- FAIL: TestVerifyCmd_ReportInvocationIncludesRuntimeContext (0.00s)
+    verify_test.go:225: invocation.project_root = "", want "/tmp/TestVerifyCmd_ReportInvocationIncludesRuntimeContext3052852381/001"
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/cli	0.597s
+ok  	github.com/autoforge/autoforge/internal/config	0.004s
+ok  	github.com/autoforge/autoforge/internal/confirm	0.007s
+ok  	github.com/autoforge/autoforge/internal/core	0.007s
+ok  	github.com/autoforge/autoforge/internal/mcp	0.322s
+ok  	github.com/autoforge/autoforge/internal/memory	0.250s
+--- FAIL: TestPlanReadinessGate_Pass (0.00s)
+    readiness_test.go:19: readiness = NOT_VERIFIED, want VERIFIED. Checks:
+    readiness_test.go:22:   FAIL: Independent Review — NOT_VERIFIED (no independent review artifact provided)
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/plan	0.004s
+--- FAIL: TestReadinessGate_CompleteSpec (0.00s)
+    interview_test.go:398: hard block "independent-review" failed: NOT_VERIFIED (no independent review artifact provided)
+--- FAIL: TestReadinessGate_Pass (0.00s)
+    readiness_test.go:22: hard block "independent-review" failed: NOT_VERIFIED (no independent review artifact provided)
+--- FAIL: TestReadinessGate_Advisory_Unresolved (0.00s)
+    readiness_test.go:78: expected ADVISORY when unresolved items exist, got NOT_VERIFIED
+FAIL
+FAIL	github.com/autoforge/autoforge/internal/spec	0.003s
+ok  	github.com/autoforge/autoforge/internal/verify	0.042s
+ok  	github.com/autoforge/autoforge/pkg/types	0.005s
+ok  	github.com/autoforge/autoforge/test/integration	0.250s
+FAIL
+exit=1
+2026-05-14T06:30:16Z

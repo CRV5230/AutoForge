@@ -1,0 +1,186 @@
+# report metadata smoke current 20260514T063055Z
+TMPDIR=/tmp/autoforge-report-smoke.jCQwa6
+Initialized /tmp/autoforge-report-smoke.jCQwa6/.autoforge/ with event log and config
+{
+  "schema_version": "autoforge.gate_report.v1",
+  "report_id": "gate-6b84ca243192aa03",
+  "machine_state": "IDLE",
+  "gate_result": "FAILED",
+  "timestamp": "2026-05-14T06:30:56.271389819Z",
+  "hard_blocks": [
+    {
+      "name": "Test Failure",
+      "passed": false,
+      "evidence": "FAILED (go: warning: \"./...\" matched no packages\nno packages to test)",
+      "enforcement": "hard"
+    },
+    {
+      "name": "File Missing",
+      "passed": true,
+      "evidence": "VERIFIED (all required files present)",
+      "enforcement": "hard"
+    },
+    {
+      "name": "DAG Valid",
+      "passed": false,
+      "evidence": "NOT_VERIFIED (no DAG loaded)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Log Integrity",
+      "passed": true,
+      "evidence": "VERIFIED (empty event log)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "State Replay",
+      "passed": true,
+      "evidence": "ADVISORY (no state transitions in log)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Evidence Missing",
+      "passed": false,
+      "evidence": "NOT_VERIFIED (no task evidence found)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Coverage",
+      "passed": false,
+      "evidence": "NOT_VERIFIED (no handoff or DAG available)",
+      "enforcement": "skip_if_missing"
+    },
+    {
+      "name": "Traceability",
+      "passed": false,
+      "evidence": "NOT_VERIFIED (no DAG loaded)",
+      "enforcement": "advisory"
+    },
+    {
+      "name": "Build Failure",
+      "passed": true,
+      "evidence": "VERIFIED (go build ./... succeeds)",
+      "enforcement": "hard"
+    },
+    {
+      "name": "Human Decision Required",
+      "passed": false,
+      "evidence": "NOT_VERIFIED (no evidence directory found)",
+      "enforcement": "hard"
+    }
+  ],
+  "advisory_flags": [
+    {
+      "name": "No DAG loaded",
+      "severity": "medium",
+      "description": "No task DAG available — drift detection skipped"
+    },
+    {
+      "name": "Architecture Drift",
+      "severity": "medium",
+      "description": "No drift detected — all directories follow expected layout"
+    },
+    {
+      "name": "Module Boundaries",
+      "severity": "low",
+      "description": "No cross-module import violations detected"
+    },
+    {
+      "name": "Weak Abstraction",
+      "severity": "low",
+      "description": "No obvious duplicate code patterns detected"
+    },
+    {
+      "name": "Suspicious Complexity",
+      "severity": "medium",
+      "description": "No files exceed 500 lines"
+    },
+    {
+      "name": "Security Concern",
+      "severity": "high",
+      "description": "No obvious security concerns detected"
+    },
+    {
+      "name": "Performance Risk",
+      "severity": "low",
+      "description": "No benchmark files found — performance regression risk"
+    },
+    {
+      "name": "Maintainability",
+      "severity": "medium",
+      "description": "All source files have corresponding tests"
+    },
+    {
+      "name": "Independent Review Skipped",
+      "severity": "medium",
+      "description": "No external independent review has been performed"
+    },
+    {
+      "name": "Spec-Plan Drift: spec",
+      "severity": "medium",
+      "description": "Cannot check spec-plan consistency: missing handoff or DAG"
+    },
+    {
+      "name": "Plan-Task Drift: plan",
+      "severity": "medium",
+      "description": "Cannot check plan-task consistency: empty or nil DAG"
+    },
+    {
+      "name": "Task-Memory Drift: DAG",
+      "severity": "low",
+      "description": "No DAG tasks to check against memory"
+    }
+  ],
+  "drift_detected": true,
+  "source_evidence_paths": [
+    "FAILED (go: warning: \"./...\" matched no packages\nno packages to test)",
+    "VERIFIED (all required files present)",
+    "NOT_VERIFIED (no DAG loaded)",
+    "VERIFIED (empty event log)",
+    "ADVISORY (no state transitions in log)",
+    "NOT_VERIFIED (no task evidence found)",
+    "NOT_VERIFIED (no handoff or DAG available)",
+    "NOT_VERIFIED (no DAG loaded)",
+    "VERIFIED (go build ./... succeeds)",
+    "NOT_VERIFIED (no evidence directory found)"
+  ],
+  "invocation": {
+    "command": "autoforge verify",
+    "flag_args": [
+      "--json",
+      "--report",
+      "/tmp/autoforge-report-smoke.jCQwa6/.autoforge/reports/verify.json",
+      "--dir",
+      "/tmp/autoforge-report-smoke.jCQwa6"
+    ],
+    "cwd": "/home/crv/project/project/Hermes/projects/AutoForge_V2",
+    "project_root": "/tmp/autoforge-report-smoke.jCQwa6",
+    "report_path": "/tmp/autoforge-report-smoke.jCQwa6/.autoforge/reports/verify.json",
+    "json_output": true
+  }
+}
+Error: gate verification FAILED
+Usage:
+  autoforge verify [flags]
+
+Flags:
+  -h, --help            help for verify
+      --json            emit machine-readable gate report JSON
+      --report string   write machine-readable gate report JSON to path
+
+Global Flags:
+      --dir string   project directory (default: current working directory)
+
+gate verification FAILED
+exit status 1
+144:    "invocation": {
+145:        "command": "autoforge verify",
+146:        "flag_args": [
+149:            "/tmp/autoforge-report-smoke.jCQwa6/.autoforge/reports/verify.json",
+150:            "--dir",
+153:        "cwd": "/home/crv/project/project/Hermes/projects/AutoForge_V2",
+154:        "project_root": "/tmp/autoforge-report-smoke.jCQwa6",
+155:        "report_path": "/tmp/autoforge-report-smoke.jCQwa6/.autoforge/reports/verify.json",
+invocation= {'command': 'autoforge verify', 'flag_args': ['--json', '--report', '/tmp/autoforge-report-smoke.jCQwa6/.autoforge/reports/verify.json', '--dir', '/tmp/autoforge-report-smoke.jCQwa6'], 'cwd': '/home/crv/project/project/Hermes/projects/AutoForge_V2', 'project_root': '/tmp/autoforge-report-smoke.jCQwa6', 'report_path': '/tmp/autoforge-report-smoke.jCQwa6/.autoforge/reports/verify.json', 'json_output': True}
+PASS invocation fields present
+exit=0

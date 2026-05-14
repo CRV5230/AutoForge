@@ -1,0 +1,12 @@
+# focused remediation package tests 20260514T062653Z
+2026-05-14T06:27:30Z
+ok  	github.com/autoforge/autoforge/internal/mcp	0.356s
+ok  	github.com/autoforge/autoforge/test/integration	0.229s
+ok  	github.com/autoforge/autoforge/internal/cli	0.531s
+ok  	github.com/autoforge/autoforge/internal/core	0.003s
+ok  	github.com/autoforge/autoforge/internal/spec	0.002s
+ok  	github.com/autoforge/autoforge/internal/plan	0.003s
+ok  	github.com/autoforge/autoforge/internal/verify	0.024s
+ok  	github.com/autoforge/autoforge/pkg/types	0.003s
+exit=0
+2026-05-14T06:27:31Z

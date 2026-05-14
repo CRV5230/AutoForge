@@ -1,0 +1,9 @@
+# version consistency current 20260514T063104Z
+2026-05-14T06:31:04Z
+cmd/autoforge/main.go:21:var Version = "0.4.0"
+Makefile:4:VERSION ?= 0.4.0
+Makefile:7:	go build -ldflags "-X main.Version=$(VERSION)" -o autoforge ./cmd/autoforge
+go build -ldflags "-X main.Version=0.4.0" -o autoforge ./cmd/autoforge
+autoforge version 0.4.0
+ M Makefile
+exit=0
